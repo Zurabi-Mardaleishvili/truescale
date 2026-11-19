@@ -1,0 +1,171 @@
+"""Async queries for the end-to-end slice (plan sections 5 and 6).
+
+Every function takes a connection, so callers decide the transaction:
+    async with pool.connection() as conn:
+        scan_id = await create_scan(conn, ...)
+The pool's connections are autocommit, so each call commits on its own.
+"""
+
+import secrets
+from collections.abc import Sequence
+from datetime import datetime
+from typing import Any, Literal, NotRequired, TypedDict
+
+from psycopg import AsyncConnection, sql
+from psycopg.rows import DictRow
+from psycopg.types.json import Jsonb
+
+Conn = AsyncConnection[DictRow]
+
+ScanStatus = Literal["running", "awaiting_confirmation", "done", "failed"]
+TraceKind = Literal[
+    "node_start", "tool_call", "tool_result", "decision", "retry", "warning", "error", "node_end"
+]
+
+SCAN_ID_BYTES = 6  # 8 URL-safe characters
+
+
+class ScanUpdate(TypedDict, total=False):
+    status: ScanStatus
+    identity: dict[str, Any]
+    dims: dict[str, Any]
+    confidence: float
+    confirmed: dict[str, Any]
+    fitbox_url: str
+    model_url: str
+    input_tokens: int
+    output_tokens: int
+    cost_usd_estimate: float
+
+
+class TraceEvent(TypedDict):
+    scan_id: str
+    seq: int
+    ts: datetime
+    node: str
+    kind: TraceKind
+    summary: str
+    duration_ms: NotRequired[int | None]
+    input_tokens: NotRequired[int | None]
+    output_tokens: NotRequired[int | None]
+    cost_usd_estimate: NotRequired[float | None]
+
+
+class NewConfirmation(TypedDict):
+    scan_id: str | None
+    canonical_url: str
+    identifier: str | None
+    title: str | None
+    category_id: str | None
+    dims: dict[str, Any]
+    source_method: str
+    source_url: str | None
+
+
+_SCAN_UPDATABLE = frozenset(ScanUpdate.__annotations__)
+_SCAN_JSONB = frozenset({"identity", "dims", "confirmed"})
+
+
+def new_scan_id() -> str:
+    return secrets.token_urlsafe(SCAN_ID_BYTES)
+
+
+async def create_scan(conn: Conn, url: str, canonical_url: str, domain: str) -> str:
+    """Insert a running scan and return its new public id."""
+    scan_id = new_scan_id()
+    await conn.execute(
+        "insert into scans (id, url, canonical_url, domain) values (%s, %s, %s, %s)",
+        (scan_id, url, canonical_url, domain),
+    )
+    return scan_id
+
+
+async def get_scan(conn: Conn, scan_id: str) -> DictRow | None:
+    cur = await conn.execute("select * from scans where id = %s", (scan_id,))
+    return await cur.fetchone()
+
+
+def _scan_update_query(columns: Sequence[str]) -> sql.Composed:
+    assignments = sql.SQL(", ").join(
+        sql.SQL("{} = {}").format(sql.Identifier(column), sql.Placeholder()) for column in columns
+    )
+    return sql.SQL("update scans set {} where id = {}").format(assignments, sql.Placeholder())
+
+
+def _adapt_scan_value(column: str, value: Any) -> Any:
+    return Jsonb(value) if column in _SCAN_JSONB and value is not None else value
+
+
+async def update_scan(conn: Conn, scan_id: str, fields: ScanUpdate) -> bool:
+    """Set the given columns; return False if no scan has this id."""
+    unknown = set(fields) - _SCAN_UPDATABLE
+    if unknown:
+        raise ValueError(f"Not updatable scan columns: {sorted(unknown)}")
+    if not fields:
+        return False
+    columns = list(fields.keys())
+    params = [_adapt_scan_value(c, v) for c, v in fields.items()] + [scan_id]
+    cur = await conn.execute(_scan_update_query(columns), params)
+    return cur.rowcount == 1
+
+
+async def find_cached_scan(conn: Conn, canonical_url: str) -> DictRow | None:
+    """The newest finished scan of this canonical URL (result cache, plan 3.8)."""
+    cur = await conn.execute(
+        "select * from scans where canonical_url = %s and status = 'done'"
+        " order by created_at desc limit 1",
+        (canonical_url,),
+    )
+    return await cur.fetchone()
+
+
+_TRACE_COLUMNS = (
+    "scan_id", "seq", "ts", "node", "kind", "summary",
+    "duration_ms", "input_tokens", "output_tokens", "cost_usd_estimate",
+)
+_INSERT_TRACE = (
+    f"insert into trace_events ({', '.join(_TRACE_COLUMNS)})"
+    f" values ({', '.join(['%s'] * len(_TRACE_COLUMNS))})"
+    " on conflict (scan_id, seq) do nothing"
+)
+
+
+async def insert_trace_events(conn: Conn, events: Sequence[TraceEvent]) -> None:
+    """Insert a batch in one round trip; events already saved are skipped."""
+    if not events:
+        return
+    rows = [tuple(event.get(column) for column in _TRACE_COLUMNS) for event in events]
+    async with conn.cursor() as cur:
+        await cur.executemany(_INSERT_TRACE, rows)
+
+
+async def list_trace_events(conn: Conn, scan_id: str, after_seq: int = -1) -> list[DictRow]:
+    """Events of a scan with seq > after_seq, in order (for reconnects)."""
+    cur = await conn.execute(
+        f"select {', '.join(_TRACE_COLUMNS)} from trace_events"
+        " where scan_id = %s and seq > %s order by seq",
+        (scan_id, after_seq),
+    )
+    return await cur.fetchall()
+
+
+async def insert_confirmation(conn: Conn, confirmation: NewConfirmation) -> int:
+    """Store confirmed dimensions; return the new row id."""
+    cur = await conn.execute(
+        "insert into confirmations (scan_id, canonical_url, identifier, title, category_id,"
+        " dims, source_method, source_url) values (%s, %s, %s, %s, %s, %s, %s, %s)"
+        " returning id",
+        (
+            confirmation["scan_id"],
+            confirmation["canonical_url"],
+            confirmation["identifier"],
+            confirmation["title"],
+            confirmation["category_id"],
+            Jsonb(confirmation["dims"]),
+            confirmation["source_method"],
+            confirmation["source_url"],
+        ),
+    )
+    row = await cur.fetchone()
+    assert row is not None
+    return row["id"]
