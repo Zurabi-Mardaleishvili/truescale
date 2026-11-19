@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./.env)",
+      "Read(./agent-service/.env)",
+      "Read(./frontend/.env.local)",
+      "Read(./**/.env)",
+      "Edit(./agent-service/.env)",
+      "Edit(./frontend/.env.local)"
+    ]
+  }
+}
