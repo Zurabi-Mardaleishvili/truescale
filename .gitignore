@@ -12,3 +12,4 @@ agent-service/check_env.py
 agent-service/make_box.py
 agent-service/upload_box.py
 
+.pytest_cache/

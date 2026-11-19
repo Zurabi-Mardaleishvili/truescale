@@ -25,10 +25,10 @@ Source of truth: `docs/plan.md` (technical plan v4.1). Read the relevant section
 ```powershell
 # Backend (development, auto-reload)
 cd C:\Users\User\Desktop\Projects\truescale\agent-service
-uv run --env-file .env uvicorn app.main:app --host 127.0.0.1 --port 8765 --reload
+uv run --env-file .env uvicorn app.main:app --host 127.0.0.1 --port 8765 --loop asyncio:SelectorEventLoop --reload
 
 # Backend (Demo Day and rehearsals: no --reload)
-uv run --env-file .env uvicorn app.main:app --host 127.0.0.1 --port 8765
+uv run --env-file .env uvicorn app.main:app --host 127.0.0.1 --port 8765 --loop asyncio:SelectorEventLoop
 
 # Frontend
 cd C:\Users\User\Desktop\Projects\truescale\frontend
@@ -49,6 +49,7 @@ uv add <package>            # backend, from agent-service/
 uv add --dev <package>      # backend dev-only (e.g. pytest)
 pnpm add <package>          # frontend, from frontend/
 ```
+Always pass `--loop asyncio:SelectorEventLoop`: async psycopg can't run on Windows' default Proactor loop.
 Use `curl.exe`, not `curl` (a PowerShell alias). Restart the backend after any `.env` change; `--reload` only watches code.
 
 ## Rules
@@ -62,6 +63,7 @@ Use `curl.exe`, not `curl` (a PowerShell alias). Restart the backend after any `
 - **Every backend call from the frontend goes through `frontend/lib/api.ts`** (it adds the ngrok header and the `x-access-code` header).
 - **Units:** store dimensions in millimetres; glTF is metres, Y-up. Convert once at export. Always set `ar-scale="fixed"`.
 - **Backend code:** every piece of logic gets pytest tests; keep functions small and typed.
+- **Playwright:** run all Playwright code through `browser_loop.run(...)` in `app/tools/browser.py` (its own Proactor loop in a thread); never call it directly on the server loop.
 - **Safety:** fetch the user's URL only through `safe_fetch` (SSRF guard); external pages go through Claude's web fetch tool.
 - **Retries:** only on timeouts, 429, 5xx and Anthropic overload; never retry 403/404 on the user's page (plan §3.7).
 
