@@ -1,0 +1,164 @@
+"use client";
+
+import { useState } from "react";
+import { AccessCodeField, saveTypedCode } from "@/components/AccessCodeField";
+import { EvidencePanel, ProductPhotos } from "@/components/EvidencePanel";
+import type { ConfirmBody, ConfirmRequest, DimField, Shape } from "@/lib/types";
+import { FIELD_LABELS, MAX_CM, SHAPE_FIELDS, cmTextToMm, mmToCmText } from "@/lib/units";
+
+type Props = {
+  request: ConfirmRequest;
+  busy: boolean;
+  error: string | null;
+  onConfirm: (body: ConfirmBody) => void;
+};
+
+const ALL_FIELDS: DimField[] = ["length_mm", "width_mm", "height_mm", "diameter_mm"];
+
+function prefill(request: ConfirmRequest): Record<DimField, string> {
+  const values = {} as Record<DimField, string>;
+  for (const field of ALL_FIELDS) {
+    const mm = request.dims?.[field];
+    values[field] = mm != null ? mmToCmText(mm) : "";
+  }
+  return values;
+}
+
+function confidenceLabel(confidence: number | null): string | null {
+  if (confidence == null) return null;
+  if (confidence >= 0.85) return "High confidence";
+  if (confidence >= 0.6) return "Medium confidence";
+  return "Low confidence";
+}
+
+/** Shows what was found and lets the user confirm or correct it, in centimetres. */
+export function ConfirmForm({ request, busy, error, onConfirm }: Props) {
+  const [shape, setShape] = useState<Shape>(request.dims?.shape ?? "box");
+  const [values, setValues] = useState(() => prefill(request));
+  const [invalid, setInvalid] = useState<DimField[]>([]);
+  const [code, setCode] = useState("");
+
+  const fields = SHAPE_FIELDS[shape];
+  const foundSomething = request.dims != null && Object.keys(request.dims).some((k) => k !== "shape");
+  const missingFields = new Set(request.missing);
+  const confidence = confidenceLabel(request.confidence);
+
+  function submit(event: React.FormEvent) {
+    event.preventDefault();
+    const dims: ConfirmBody["dims"] = {};
+    const bad: DimField[] = [];
+    for (const field of fields) {
+      const mm = cmTextToMm(values[field]);
+      if (mm == null) bad.push(field);
+      else dims[field] = mm;
+    }
+    setInvalid(bad);
+    if (bad.length > 0) return;
+    saveTypedCode(code);
+    onConfirm({ shape, dims });
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-5 rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900">
+      <div>
+        <h2 className="text-lg font-semibold">{request.name ?? "Check the dimensions"}</h2>
+        <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
+          {foundSomething
+            ? missingFields.size > 0
+              ? "We found some of the size on the page. Fill in the rest, then build the Fit Box."
+              : "Here's what the store lists. Correct anything that looks wrong."
+            : "The page doesn't list the size. Enter it from the listing or a tape measure."}
+        </p>
+        {confidence && (
+          <span className="mt-2 inline-block rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+            {confidence}
+          </span>
+        )}
+      </div>
+
+      <ProductPhotos images={request.images} name={request.name} />
+
+      <fieldset>
+        <legend className="text-sm font-medium">Shape</legend>
+        <div className="mt-1 grid grid-cols-2 gap-2" role="radiogroup">
+          {(["box", "cylinder"] as const).map((option) => (
+            <button
+              key={option}
+              type="button"
+              role="radio"
+              aria-checked={shape === option}
+              onClick={() => {
+                setShape(option);
+                setInvalid([]);
+              }}
+              className={`rounded-xl border px-4 py-3 text-sm font-medium ${
+                shape === option
+                  ? "border-blue-600 bg-blue-50 text-blue-700 dark:border-blue-400 dark:bg-blue-950 dark:text-blue-300"
+                  : "border-neutral-300 dark:border-neutral-700"
+              }`}
+            >
+              {option === "box" ? "Box" : "Cylinder"}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        {fields.map((field) => {
+          const notFound = missingFields.has(field) && !values[field];
+          const isInvalid = invalid.includes(field);
+          return (
+            <label key={field} className="block">
+              <span className="text-sm font-medium">{FIELD_LABELS[field]}</span>
+              <div className="relative mt-1">
+                <input
+                  inputMode="decimal"
+                  autoComplete="off"
+                  value={values[field]}
+                  onChange={(e) => setValues((v) => ({ ...v, [field]: e.target.value }))}
+                  aria-invalid={isInvalid}
+                  className={`block w-full rounded-xl border bg-white py-3 pl-4 pr-10 text-base tabular-nums outline-none focus:ring-2 focus:ring-blue-500/30 dark:bg-neutral-950 ${
+                    isInvalid
+                      ? "border-red-500"
+                      : notFound
+                        ? "border-amber-400 dark:border-amber-500"
+                        : "border-neutral-300 focus:border-blue-500 dark:border-neutral-700"
+                  }`}
+                />
+                <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-neutral-500">cm</span>
+              </div>
+              {isInvalid ? (
+                <span className="mt-1 block text-xs text-red-600 dark:text-red-400">Between 0 and {MAX_CM} cm</span>
+              ) : notFound ? (
+                <span className="mt-1 block text-xs text-amber-700 dark:text-amber-400">Not on the page</span>
+              ) : null}
+            </label>
+          );
+        })}
+      </div>
+
+      <AccessCodeField value={code} onChange={setCode} disabled={busy} />
+
+      {error && (
+        <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
+          {error}
+        </p>
+      )}
+
+      <button
+        type="submit"
+        disabled={busy}
+        className="w-full rounded-xl bg-blue-600 px-4 py-3.5 text-base font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+      >
+        {busy ? "Building your Fit Box…" : "Build my Fit Box"}
+      </button>
+
+      <details className="text-sm">
+        <summary className="cursor-pointer font-medium">Where these numbers came from</summary>
+        <div className="mt-3">
+          <EvidencePanel evidence={request.evidence} />
+        </div>
+      </details>
+    </form>
+  );
+}

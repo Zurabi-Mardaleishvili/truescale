@@ -1,0 +1,71 @@
+// Shapes of the backend's scan API (agent-service/app/api/runs.py). Millimetres.
+
+export type Shape = "box" | "cylinder";
+
+export type DimField = "length_mm" | "width_mm" | "height_mm" | "diameter_mm";
+
+export type Dims = Partial<Record<DimField, number>> & { shape?: Shape };
+
+export type Evidence = {
+  axis: string;
+  value_mm: number;
+  method: string;
+  field: string;
+  evidence: string;
+  source_url: string;
+};
+
+export type TraceKind =
+  | "node_start"
+  | "tool_call"
+  | "tool_result"
+  | "decision"
+  | "retry"
+  | "warning"
+  | "error"
+  | "node_end";
+
+export type TraceEvent = {
+  seq: number;
+  ts: string;
+  node: string;
+  kind: TraceKind;
+  summary: string;
+  duration_ms?: number;
+};
+
+/** What the confirm form needs: the interrupt payload, or the GET view while awaiting. */
+export type ConfirmRequest = {
+  dims: Dims | null;
+  missing: string[]; // e.g. ["height_mm"], or ["shape"] when the shape is unknown
+  confidence: number | null;
+  evidence: Evidence[];
+  images: string[];
+  name: string | null;
+};
+
+export type ScanStatus = "running" | "awaiting_confirmation" | "done" | "failed";
+
+/** GET /scans/{id} */
+export type ScanView = ConfirmRequest & {
+  scan_id: string;
+  status: ScanStatus;
+  domain: string;
+  confirmed: boolean;
+  fitbox_url: string | null;
+  model_url: string | null;
+  trace: TraceEvent[];
+};
+
+/** One NDJSON line of POST /scans or POST /scans/{id}/confirm. */
+export type StreamEvent =
+  | { type: "scan"; scan_id: string; status: ScanStatus }
+  | ({ type: "trace"; scan_id: string } & TraceEvent)
+  | ({ type: "awaiting_confirmation"; scan_id: string } & ConfirmRequest)
+  | { type: "done"; scan_id: string; fitbox_url: string; result_path: string }
+  | { type: "error"; scan_id: string; message: string };
+
+export type ConfirmBody = {
+  shape: Shape;
+  dims: Partial<Record<DimField, number>>;
+};

@@ -1,0 +1,74 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { AccessCodeField, saveTypedCode } from "@/components/AccessCodeField";
+import { networkErrorMessage } from "@/lib/api";
+import { startScan } from "@/lib/live-scan";
+
+/** "isurve.ge/products/x" → "https://isurve.ge/products/x" (the backend wants a scheme). */
+export function withScheme(raw: string): string {
+  const url = raw.trim();
+  return /^https?:\/\//i.test(url) ? url : `https://${url}`;
+}
+
+export function PasteForm() {
+  const router = useRouter();
+  const [url, setUrl] = useState("");
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    setError(null);
+    setBusy(true);
+    saveTypedCode(code);
+    try {
+      const id = await startScan(withScheme(url));
+      router.push(`/scan/${encodeURIComponent(id)}`);
+    } catch (err) {
+      setError(networkErrorMessage(err));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-4">
+      <label className="block">
+        <span className="text-sm font-medium">Product link</span>
+        <input
+          type="text"
+          inputMode="url"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          autoComplete="off"
+          required
+          value={url}
+          disabled={busy}
+          onChange={(e) => setUrl(e.target.value)}
+          onBlur={() => url.trim() && setUrl(withScheme(url))}
+          placeholder="https://store.example/products/…"
+          className="mt-1 block w-full rounded-xl border border-neutral-300 bg-white px-4 py-3 text-base outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 dark:border-neutral-700 dark:bg-neutral-900"
+        />
+      </label>
+
+      <AccessCodeField value={code} onChange={setCode} disabled={busy} />
+
+      {error && (
+        <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
+          {error}
+        </p>
+      )}
+
+      <button
+        type="submit"
+        disabled={busy}
+        className="w-full rounded-xl bg-blue-600 px-4 py-3.5 text-base font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+      >
+        {busy ? "Starting…" : "Show me the real size"}
+      </button>
+    </form>
+  );
+}

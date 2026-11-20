@@ -13,3 +13,5 @@ agent-service/make_box.py
 agent-service/upload_box.py
 
 .pytest_cache/
+
+.playwright-mcp/
