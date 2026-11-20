@@ -2,6 +2,7 @@
 
 import asyncio
 import gzip
+import json
 from pathlib import Path
 from typing import Any
 
@@ -271,19 +272,41 @@ def test_storage_4xx_fails_the_run():
 # --- a real store page -------------------------------------------------------
 
 
+def fixture_page(name: str):
+    meta = json.loads((FIXTURES / f"{name}.json").read_text(encoding="utf-8"))
+    html = gzip.decompress((FIXTURES / f"{name}.html.gz").read_bytes()).decode("utf-8")
+    return page(html, url=meta["final_url"])
+
+
 @pytest.mark.skipif(not (FIXTURES / "isurve_wardrobe_is0012.html.gz").exists(), reason="fixture missing")
 def test_wardrobe_fixture_becomes_a_box():
-    html = gzip.decompress((FIXTURES / "isurve_wardrobe_is0012.html.gz").read_bytes()).decode("utf-8")
-    first, _, _ = scan(FakeWeb([page(html, url="https://isurve.ge/products/garderobi-is0012")]))
+    web = FakeWeb([fixture_page("isurve_wardrobe_is0012")])
+    first, _, _ = scan(web)
     assert first.interrupt is not None
     assert first.interrupt["dims"] == {"shape": "box", "length_mm": 600.0, "width_mm": 425.0, "height_mm": 1700.0}
 
 
 @pytest.mark.skipif(not (FIXTURES / "isurve_enamel_pot_arshia.html.gz").exists(), reason="fixture missing")
 def test_pot_fixture_pauses_with_its_diameter_and_missing_height():
-    html = gzip.decompress((FIXTURES / "isurve_enamel_pot_arshia.html.gz").read_bytes()).decode("utf-8")
-    first, _, _ = scan(FakeWeb([page(html, url="https://isurve.ge/products/pot")]))
+    web = FakeWeb([fixture_page("isurve_enamel_pot_arshia")])
+    first, _, _ = scan(web)
     assert first.interrupt is not None
     assert first.interrupt["dims"] == {"shape": "cylinder", "diameter_mm": 200.0}
     assert first.interrupt["missing"] == ["height_mm"]
-    assert first.interrupt["identity"] == {"brand": "ARSHIA", "model": "287674008"}
+    assert first.interrupt["identity"] == {"brand": "ARSHIA", "model": "287674008", "sku": "26568"}
+    assert len(web.fetched) == 1  # Shopify data embedded in the page: no API request
+
+
+@pytest.mark.skipif(not (FIXTURES / "isurve_minifridge_midea.html.gz").exists(), reason="fixture missing")
+def test_minifridge_fixture_reads_the_combined_size_line():
+    """'ზომები (სიგანეxსიღრმეxსიმაღლე): 440*430*850 მმ': the regex step, with the page's axis order."""
+    web = FakeWeb([fixture_page("isurve_minifridge_midea")])
+    first, _, _ = scan(web)
+    assert first.interrupt is not None
+    assert first.interrupt["dims"] == {"shape": "box", "length_mm": 440.0, "width_mm": 430.0, "height_mm": 850.0}
+    assert first.interrupt["confidence"] == pytest.approx(0.8)  # plan 3.5: page text, regex match
+    chosen = [c for c in first.interrupt["evidence"] if c.get("chosen")]
+    assert {c["method"] for c in chosen} == {"regex"}
+    assert chosen[0]["evidence"] == "440*430*850 მმ"
+    assert first.interrupt["identity"]["model"] == "MERD86FGG01"
+    assert len(web.fetched) == 1

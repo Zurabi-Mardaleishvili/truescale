@@ -1,0 +1,42 @@
+{
+  "url": "https://ashleyhome.ge/ka/product/%E1%83%9F%E1%83%A3%E1%83%A0%E1%83%9C%E1%83%90%E1%83%9A%E1%83%98%E1%83%A1-%E1%83%9B%E1%83%90%E1%83%92%E1%83%98%E1%83%93%E1%83%90-roanhowe/t769-1",
+  "final_url": "https://ashleyhome.ge/ka/product/%E1%83%9F%E1%83%A3%E1%83%A0%E1%83%9C%E1%83%90%E1%83%9A%E1%83%98%E1%83%A1-%E1%83%9B%E1%83%90%E1%83%92%E1%83%98%E1%83%93%E1%83%90-roanhowe/t769-1",
+  "source": "safe_fetch",
+  "fetched_at": "2026-11-20T19:27:25+00:00",
+  "canonical_url": "https://ashleyhome.ge/ka/product/%E1%83%9F%E1%83%A3%E1%83%A0%E1%83%9C%E1%83%90%E1%83%9A%E1%83%98%E1%83%A1-%E1%83%9B%E1%83%90%E1%83%92%E1%83%98%E1%83%93%E1%83%90-roanhowe/t769-1",
+  "found": {
+    "name": "ჟურნალის მაგიდა Roanhowe",
+    "platform": null,
+    "identity": {
+      "brand": "Ashley",
+      "sku": "T769-1"
+    },
+    "dims": {
+      "shape": "box",
+      "length_mm": 750.0,
+      "width_mm": 1350.0,
+      "height_mm": 490.0
+    },
+    "missing": [],
+    "chosen": [
+      {
+        "axis": "length",
+        "value_mm": 1350.0,
+        "method": "regex",
+        "evidence": "სიგრძე: 135 სმ\nსიგანე: 75 სმ\nსიმაღლე: 49 სმ"
+      },
+      {
+        "axis": "width",
+        "value_mm": 750.0,
+        "method": "regex",
+        "evidence": "სიგრძე: 135 სმ\nსიგანე: 75 სმ\nსიმაღლე: 49 სმ"
+      },
+      {
+        "axis": "height",
+        "value_mm": 490.0,
+        "method": "regex",
+        "evidence": "სიგრძე: 135 სმ\nსიგანე: 75 სმ\nსიმაღლე: 49 სმ"
+      }
+    ]
+  }
+}

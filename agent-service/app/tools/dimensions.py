@@ -7,12 +7,16 @@ MM_PER_UNIT: dict[str, float] = {
     "cm": 10, "centimeter": 10, "centimeters": 10, "centimetre": 10, "centimetres": 10,
     "dm": 100,
     "m": 1000, "meter": 1000, "meters": 1000, "metre": 1000, "metres": 1000,
-    "in": 25.4, "inch": 25.4, "inches": 25.4, '"': 25.4, "″": 25.4,
+    "in": 25.4, "inch": 25.4, "inches": 25.4, '"': 25.4, "″": 25.4, "”": 25.4,
     "ft": 304.8, "foot": 304.8, "feet": 304.8, "'": 304.8, "′": 304.8,
     # Russian
     "мм": 1, "см": 10, "дм": 100, "м": 1000,
+    "миллиметр": 1, "миллиметров": 1, "миллиметра": 1,
+    "сантиметр": 10, "сантиметров": 10, "сантиметра": 10,
+    "метр": 1000, "метров": 1000, "метра": 1000,
     # Georgian
     "მმ": 1, "სმ": 10, "მ": 1000,
+    "მილიმეტრი": 1, "სანტიმეტრი": 10, "მეტრი": 1000,
 }
 
 # UN/CEFACT codes used by schema.org QuantitativeValue.unitCode
@@ -25,6 +29,11 @@ _VALUE_WITH_UNIT = re.compile(rf"({_NUMBER})\s*({_UNITS})(?![{_LETTER}])", re.IG
 _BARE_NUMBER = re.compile(rf"^\s*({_NUMBER})\s*$")
 _ANY_NUMBER = re.compile(_NUMBER)
 _UNIT_IN_LABEL = re.compile(rf"(?:^|[\s(,\[/])({_UNITS})(?![{_LETTER}])\s*\)?\s*$", re.IGNORECASE)
+
+# Shared with the regex parser (app/tools/regex_dims.py).
+NUMBER_PATTERN = _NUMBER
+UNITS_PATTERN = _UNITS
+LETTER_CLASS = _LETTER
 
 
 def _comma_is_thousands(text: str) -> bool:

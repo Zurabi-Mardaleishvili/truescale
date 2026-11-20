@@ -1,0 +1,35 @@
+# Evaluation URLs (plan section 9): "<fixture name> <url>", one per line.
+# Hand-verified sizes live in fixtures/expected.yaml. Save a page with:
+#   uv run python ../scripts/save_fixture.py <name> <url>            (from agent-service/)
+# isurve.ge blocks the fetcher: save from Chrome (view-source: + Ctrl+S) and add --offline.
+
+# Already saved (isurve.ge, from the browser)
+isurve_wardrobe_is0012 https://isurve.ge/products/garderobi-is0012
+isurve_minifridge_midea https://isurve.ge/collections/mini-macivari/products/mini-macivari-midea-merd86fgg01-klasi-a
+isurve_enamel_pot_arshia https://isurve.ge/collections/emalis-qvabebi/products/%E1%83%94%E1%83%9B%E1%83%90%E1%83%9A%E1%83%98%E1%83%A1-%E1%83%A5%E1%83%95%E1%83%90%E1%83%91%E1%83%98-arshia-287674008-26568
+
+# Georgia
+jysk_gribskov_table https://jysk.ge/product/dining-table-gribskov-%C3%B8120-oak-3640295/
+jysk_jegind_table https://jysk.ge/en/product/dining-table-jegind-80x130-whitenatural-3690561
+ashley_heartcort_sofa https://ashleyhome.ge/ka/product/%E1%83%93%E1%83%98%E1%83%95%E1%83%90%E1%83%9C%E1%83%98-heartcort/4460438
+ashley_roanhowe_coffee_table https://ashleyhome.ge/ka/product/%E1%83%9F%E1%83%A3%E1%83%A0%E1%83%9C%E1%83%90%E1%83%9A%E1%83%98%E1%83%A1-%E1%83%9B%E1%83%90%E1%83%92%E1%83%98%E1%83%93%E1%83%90-roanhowe/t769-1
+alta_electrolux_washer https://alta.ge/washing-machine/electrolux-lfr6d844e-p49466
+alta_samsung_fridge https://alta.ge/refrigerator/samsung-rb34c7b4e22-wt-bespoke-black-p38225
+merlons_orina_coffee_table https://merlons.ge/products/%E1%83%A7%E1%83%90%E1%83%95%E1%83%98%E1%83%A1-%E1%83%9B%E1%83%90%E1%83%92%E1%83%98%E1%83%93%E1%83%90-hinlim-orina-%E1%83%9B%E1%83%90%E1%83%9A%E1%83%90%E1%83%98%E1%83%96%E1%83%98%E1%83%A3%E1%83%A0%E1%83%98-%E1%83%9B%E1%83%A3%E1%83%AE%E1%83%90-%E1%83%A7%E1%83%90%E1%83%95%E1%83%98%E1%83%A1%E1%83%A4%E1%83%94%E1%83%A0%E1%83%98
+zoommer_kingsmith_desk https://zoommer.ge/gaming-aqsesuarebi/xiaomi-kingsmith-pneumatic-height-adjustable-table-etd2-dark-walnut-p50703
+
+# Russian-language
+hoff_torri_table https://hoff.ru/catalog/kuhnya/obedennye_gruppy/kuhonnye_stoly/stol_razdvizhnoy_torri_id10159743/?articul=80627161
+divan_target_round_table https://www.divan.ru/product/kuhonnyj-stol-target-round-white
+divan_slipson_sofa https://www.divan.ru/product/divan-pryamoj-slipson-p-velyur-seryj
+onliner_samsung_washer https://catalog.onliner.by/washingmachine/samsung/ww70aas25aelp
+
+# English
+floyd_bedside_table https://floydhome.com/products/bedside-table
+floyd_bed_frame https://floydhome.com/products/the-bed-frame
+thebrick_astro_table https://www.thebrick.com/products/astro-dining-table
+westwing_libby_side_table https://www.westwing.co.uk/oak-wood-side-table-libby-2-en-24wes72604.html
+ikea_lack_side_table https://www.ikea.com/us/en/p/lack-side-table-black-brown-80104268/
+kavehome_lotus_coffee_table https://gr.kavehome.com/gr/en/p/lotus-wood-coffee-table-in-solid-oak-wood-o-65-cm
+mozaik_eames_elephant https://mozaikdesign.com/en/product/eames-elephant/
+mozaik_nonaro_table https://mozaikdesign.com/en/product/nonaro-table/

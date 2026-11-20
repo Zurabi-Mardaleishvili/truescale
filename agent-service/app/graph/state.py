@@ -1,6 +1,6 @@
 """Graph state (plan section 3.6). All dimensions are millimetres."""
 
-from typing import Any, Literal, TypedDict
+from typing import Any, Literal, NotRequired, TypedDict
 
 Shape = Literal["box", "cylinder"]
 
@@ -22,11 +22,14 @@ class Candidate(TypedDict):
     """One dimension value and where it came from (the evidence panel)."""
 
     axis: str  # width | height | depth | length | diameter
-    value_mm: float
-    method: str  # json-ld | microdata (later: regex, llm, research)
-    field: str  # e.g. "description: სიმაღლე"
+    value_mm: float  # for a range, the upper end
+    method: str  # shopify | woocommerce | json-ld | microdata | regex | llm (later: research)
+    field: str  # e.g. "description: სიმაღლე" or "page text"
     evidence: str  # the value as it appears in the source
     source_url: str
+    chosen: NotRequired[bool]  # this value is in the found dims
+    packed: NotRequired[bool]  # packed-size words sit next to it (plan 3.4)
+    min_mm: NotRequired[float]  # the lower end of a range ("120-150 cm")
 
 
 class ScanState(TypedDict, total=False):

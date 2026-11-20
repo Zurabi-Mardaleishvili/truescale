@@ -1,0 +1,41 @@
+{
+  "url": "https://jysk.ge/en/product/dining-table-jegind-80x130-whitenatural-3690561",
+  "final_url": "https://jysk.ge/en/product/dining-table-jegind-80x130-whitenatural-3690561",
+  "source": "safe_fetch",
+  "fetched_at": "2026-11-20T19:27:16+00:00",
+  "canonical_url": "https://jysk.ge/en/product/dining-table-jegind-80x130-whitenatural-3690561",
+  "found": {
+    "name": "Dining table JEGIND 80x130 white/natural",
+    "platform": null,
+    "identity": {
+      "sku": "3690561"
+    },
+    "dims": {
+      "shape": "box",
+      "length_mm": 800.0,
+      "width_mm": 1300.0,
+      "height_mm": 750.0
+    },
+    "missing": [],
+    "chosen": [
+      {
+        "axis": "width",
+        "value_mm": 800.0,
+        "method": "regex",
+        "evidence": "Width: 80 cm, Length: 130 cm, Height: 75 cm"
+      },
+      {
+        "axis": "length",
+        "value_mm": 1300.0,
+        "method": "regex",
+        "evidence": "Width: 80 cm, Length: 130 cm, Height: 75 cm"
+      },
+      {
+        "axis": "height",
+        "value_mm": 750.0,
+        "method": "regex",
+        "evidence": "Width: 80 cm, Length: 130 cm, Height: 75 cm"
+      }
+    ]
+  }
+}

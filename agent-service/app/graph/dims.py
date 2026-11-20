@@ -10,18 +10,25 @@ from app.tools.jsonld import Dimension, ProductData
 HORIZONTAL_AXES = ("width", "length", "depth")
 
 
+def to_candidate(d: Dimension, source_url: str, chosen: bool = False) -> Candidate:
+    candidate: Candidate = {
+        "axis": d.axis,
+        "value_mm": d.value_mm,
+        "method": d.syntax,
+        "field": d.field,
+        "evidence": d.raw,
+        "source_url": source_url,
+        "chosen": chosen,
+    }
+    if d.packed:
+        candidate["packed"] = True
+    if d.min_mm is not None:
+        candidate["min_mm"] = d.min_mm
+    return candidate
+
+
 def candidates_from(product: ProductData, source_url: str) -> list[Candidate]:
-    return [
-        {
-            "axis": d.axis,
-            "value_mm": d.value_mm,
-            "method": d.syntax,
-            "field": d.field,
-            "evidence": d.raw,
-            "source_url": source_url,
-        }
-        for d in product.dimensions
-    ]
+    return [to_candidate(d, source_url) for d in product.dimensions]
 
 
 def first_values(dimensions: Iterable[Dimension]) -> tuple[dict[str, float], list[str]]:

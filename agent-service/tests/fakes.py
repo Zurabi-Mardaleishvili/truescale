@@ -7,6 +7,7 @@ from typing import Any
 
 from app.db.queries import TraceEvent
 from app.graph.context import PublishedScan, ScanContext
+from app.tools.jsonld import Dimension
 from app.tools.safe_fetch import FetchResult
 
 PRODUCT_URL = "https://shop.test/products/wardrobe?utm_source=x"
@@ -52,6 +53,8 @@ class FakeWeb:
         self.uploads: list[tuple[str, bytes]] = []
         self.published: list[PublishedScan] = []
         self.save_error: Exception | None = None
+        self.llm_dims: list[Dimension] = []  # what the Haiku stand-in returns
+        self.llm_calls: list[str] = []
 
     async def fetch(self, url: str) -> FetchResult:
         self.fetched.append(url)
@@ -71,8 +74,15 @@ class FakeWeb:
             raise self.save_error
         self.published.append(result)
 
+    async def extract_with_llm(self, text: str) -> list[Dimension]:
+        self.llm_calls.append(text)
+        return self.llm_dims
+
     def context(self) -> ScanContext:
-        return ScanContext(fetch=self.fetch, upload_glb=self.upload_glb, save_result=self.save_result)
+        return ScanContext(
+            fetch=self.fetch, upload_glb=self.upload_glb, save_result=self.save_result,
+            extract_with_llm=self.extract_with_llm,
+        )
 
 
 class MemoryStore:

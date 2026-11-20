@@ -1,0 +1,42 @@
+{
+  "url": "https://alta.ge/refrigerator/samsung-rb34c7b4e22-wt-bespoke-black-p38225",
+  "final_url": "https://alta.ge/macivari/samsung-rb34c7b4e22-wt-bespoke-black-p38225",
+  "source": "safe_fetch",
+  "fetched_at": "2026-11-20T19:27:34+00:00",
+  "canonical_url": "https://alta.ge/macivari/samsung-rb34c7b4e22-wt-bespoke-black-p38225",
+  "found": {
+    "name": "Samsung RB34C7B4E22/WT BESPOKE - Black",
+    "platform": null,
+    "identity": {
+      "brand": "Samsung",
+      "sku": "157502"
+    },
+    "dims": {
+      "shape": "box",
+      "length_mm": 595.0,
+      "width_mm": 658.0,
+      "height_mm": 1853.0
+    },
+    "missing": [],
+    "chosen": [
+      {
+        "axis": "height",
+        "value_mm": 1853.0,
+        "method": "regex",
+        "evidence": "185.3 x 59.5 x 65.8 cm"
+      },
+      {
+        "axis": "width",
+        "value_mm": 595.0,
+        "method": "regex",
+        "evidence": "185.3 x 59.5 x 65.8 cm"
+      },
+      {
+        "axis": "depth",
+        "value_mm": 658.0,
+        "method": "regex",
+        "evidence": "185.3 x 59.5 x 65.8 cm"
+      }
+    ]
+  }
+}

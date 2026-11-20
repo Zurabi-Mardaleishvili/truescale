@@ -1,0 +1,42 @@
+{
+  "url": "https://www.thebrick.com/products/astro-dining-table",
+  "final_url": "https://www.thebrick.com/products/astro-dining-table",
+  "source": "browser (view-source)",
+  "fetched_at": "2026-11-20T20:04:14+00:00",
+  "canonical_url": "https://www.thebrick.com/products/astro-dining-table",
+  "found": {
+    "name": "Astro Dining Table, Tapered Legs, 59.1\"W - Black",
+    "platform": "shopify",
+    "identity": {
+      "brand": "Wa Cushion Sdn Bhd",
+      "sku": "ASTRBDTL"
+    },
+    "dims": {
+      "shape": "box",
+      "length_mm": 1500.0,
+      "width_mm": 900.0,
+      "height_mm": 750.0
+    },
+    "missing": [],
+    "chosen": [
+      {
+        "axis": "width",
+        "value_mm": 1500.0,
+        "method": "regex",
+        "evidence": "Width: 59.06\" (150.0 cm)\nHeight: 29.53\" (75.0 cm)\nDepth: 35.43\" (90.0 cm)"
+      },
+      {
+        "axis": "height",
+        "value_mm": 750.0,
+        "method": "regex",
+        "evidence": "Width: 59.06\" (150.0 cm)\nHeight: 29.53\" (75.0 cm)\nDepth: 35.43\" (90.0 cm)"
+      },
+      {
+        "axis": "depth",
+        "value_mm": 900.0,
+        "method": "regex",
+        "evidence": "Width: 59.06\" (150.0 cm)\nHeight: 29.53\" (75.0 cm)\nDepth: 35.43\" (90.0 cm)"
+      }
+    ]
+  }
+}

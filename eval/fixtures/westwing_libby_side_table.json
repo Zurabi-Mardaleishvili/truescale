@@ -1,0 +1,43 @@
+{
+  "url": "https://www.westwing.co.uk/oak-wood-side-table-libby-2-en-24wes72604.html",
+  "final_url": "https://www.westwing.co.uk/oak-wood-side-table-libby-2-en-24wes72604.html",
+  "source": "safe_fetch",
+  "fetched_at": "2026-11-20T19:28:30+00:00",
+  "canonical_url": "https://www.westwing.co.uk/oak-wood-side-table-libby-2-en-24wes72604.html",
+  "found": {
+    "name": "Wooden Side Table Libby",
+    "platform": null,
+    "identity": {
+      "brand": "Westwing Collection",
+      "mpn": "DEQ24WES72604-208452",
+      "sku": "DEQ24WES72604"
+    },
+    "dims": {
+      "shape": "box",
+      "length_mm": 500.0,
+      "width_mm": 450.0,
+      "height_mm": 500.0
+    },
+    "missing": [],
+    "chosen": [
+      {
+        "axis": "width",
+        "value_mm": 500.0,
+        "method": "json-ld",
+        "evidence": "{\"@type\": \"QuantitativeValue\", \"unitCode\": \"CMT\", \"value\": 50}"
+      },
+      {
+        "axis": "height",
+        "value_mm": 500.0,
+        "method": "json-ld",
+        "evidence": "{\"@type\": \"QuantitativeValue\", \"unitCode\": \"CMT\", \"value\": 50}"
+      },
+      {
+        "axis": "depth",
+        "value_mm": 450.0,
+        "method": "json-ld",
+        "evidence": "{\"@type\": \"QuantitativeValue\", \"unitCode\": \"CMT\", \"value\": 45}"
+      }
+    ]
+  }
+}

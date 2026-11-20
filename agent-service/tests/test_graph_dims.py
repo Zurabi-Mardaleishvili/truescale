@@ -68,7 +68,7 @@ def test_candidates_carry_their_evidence():
     (candidate,) = candidates_from(product, "https://shop.test/p")
     assert candidate == {
         "axis": "height", "value_mm": 1700, "method": "json-ld", "field": "height",
-        "evidence": "170 cm", "source_url": "https://shop.test/p",
+        "evidence": "170 cm", "source_url": "https://shop.test/p", "chosen": False,
     }
 
 

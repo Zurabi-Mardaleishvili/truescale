@@ -1,0 +1,34 @@
+{
+  "url": "https://jysk.ge/product/dining-table-gribskov-%C3%B8120-oak-3640295/",
+  "final_url": "https://jysk.ge/product/dining-table-gribskov-%C3%B8120-oak-3640295/",
+  "source": "safe_fetch",
+  "fetched_at": "2026-11-20T19:27:12+00:00",
+  "canonical_url": "https://jysk.ge/product/dining-table-gribskov-%C3%B8120-oak-3640295/",
+  "found": {
+    "name": "სასადილო მაგიდა GRIBSKOV Ø120სმ ხისფერი",
+    "platform": null,
+    "identity": {
+      "sku": "3640295"
+    },
+    "dims": {
+      "shape": "cylinder",
+      "diameter_mm": 1200.0,
+      "height_mm": 750.0
+    },
+    "missing": [],
+    "chosen": [
+      {
+        "axis": "diameter",
+        "value_mm": 1200.0,
+        "method": "regex",
+        "evidence": "დიამეტრი: 120 სმ, სიმაღლე: 75 სმ"
+      },
+      {
+        "axis": "height",
+        "value_mm": 750.0,
+        "method": "regex",
+        "evidence": "დიამეტრი: 120 სმ, სიმაღლე: 75 სმ"
+      }
+    ]
+  }
+}

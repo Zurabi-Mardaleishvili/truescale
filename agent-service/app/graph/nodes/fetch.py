@@ -39,10 +39,11 @@ async def _fetch_once(context: ScanContext, url: str) -> FetchResult:
     return result
 
 
-async def _fetch(runtime: Runtime[ScanContext], url: str) -> FetchResult:
+async def fetch_store_url(runtime: Runtime[ScanContext], url: str, node: str = NODE) -> FetchResult:
+    """A store URL through the context's fetch, with the store-fetch retry policy (CLAUDE.md)."""
     return await with_retries(
         lambda: _fetch_once(runtime.context, url),
-        retry_reporter(runtime.stream_writer, NODE),
+        retry_reporter(runtime.stream_writer, node),
         attempts=STORE_FETCH_ATTEMPTS,
         retryable=is_retryable_store_fetch,
     )
@@ -54,7 +55,7 @@ async def fetch_page(state: ScanState, runtime: Runtime[ScanContext]) -> dict[st
     writer = runtime.stream_writer
     emit(writer, NODE, "tool_call", f"Fetching {domain_of(url)}")
     try:
-        result = await _fetch(runtime, url)
+        result = await fetch_store_url(runtime, url)
     except (FetchError, BlockedURL, RetryableStatus) as exc:
         emit(writer, NODE, "warning", f"Couldn't read the page ({exc}). {MANUAL_HINT}")
         return {"page": {"url": url, "status": getattr(exc, "status", None)}}

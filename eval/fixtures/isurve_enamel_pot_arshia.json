@@ -4,19 +4,28 @@
   "source": "browser (view-source)",
   "fetched_at": "2026-11-20T00:08:27+00:00",
   "canonical_url": "https://isurve.ge/collections/emalis-qvabebi/products/%E1%83%94%E1%83%9B%E1%83%90%E1%83%9A%E1%83%98%E1%83%A1-%E1%83%A5%E1%83%95%E1%83%90%E1%83%91%E1%83%98-arshia-287674008-26568",
-  "verified": true,
-  "expected": {
+  "found": {
     "name": "ემალის ქვაბი ARSHIA 287674008 26568",
+    "platform": "shopify",
     "identity": {
       "brand": "ARSHIA",
-      "model": "287674008"
+      "model": "287674008",
+      "sku": "26568"
     },
-    "dimensions_mm": {
-      "diameter": 200.0
-    }
-  },
-  "truth_dimensions_mm": {
-    "diameter": 200
-  },
-  "notes": "Only diameter (20 სმ) and volume (2.6 ლ) are given; height is unknown, so the cylinder Fit Box needs the research agent or the user. Description says 'ბრენდი: ARSHIA მოდელი: 287674008'."
+    "dims": {
+      "shape": "cylinder",
+      "diameter_mm": 200.0
+    },
+    "missing": [
+      "height_mm"
+    ],
+    "chosen": [
+      {
+        "axis": "diameter",
+        "value_mm": 200.0,
+        "method": "shopify",
+        "evidence": "დიამეტრი: 20 სმ"
+      }
+    ]
+  }
 }

@@ -1,0 +1,42 @@
+{
+  "url": "https://floydhome.com/products/bedside-table",
+  "final_url": "https://floydhome.com/products/bedside-table",
+  "source": "browser (view-source)",
+  "fetched_at": "2026-11-20T20:04:17+00:00",
+  "canonical_url": "https://floydhome.com/products/bedside-table",
+  "found": {
+    "name": "Bedside Table - White / No Power",
+    "platform": "shopify",
+    "identity": {
+      "brand": "Floyd",
+      "sku": "FNS-WHWH-NP"
+    },
+    "dims": {
+      "shape": "box",
+      "length_mm": 406.4,
+      "width_mm": 330.2,
+      "height_mm": 177.8
+    },
+    "missing": [],
+    "chosen": [
+      {
+        "axis": "width",
+        "value_mm": 406.4,
+        "method": "regex",
+        "evidence": "16” W x 13” L x 7” H"
+      },
+      {
+        "axis": "length",
+        "value_mm": 330.2,
+        "method": "regex",
+        "evidence": "16” W x 13” L x 7” H"
+      },
+      {
+        "axis": "height",
+        "value_mm": 177.8,
+        "method": "regex",
+        "evidence": "16” W x 13” L x 7” H"
+      }
+    ]
+  }
+}

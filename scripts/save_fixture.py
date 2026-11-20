@@ -4,37 +4,44 @@ Usage (PowerShell, from agent-service/):
     uv run python ../scripts/save_fixture.py <name> <url>
     uv run python ../scripts/save_fixture.py <name> <url> --offline
 
-Writes eval/fixtures/<name>.html.gz (the raw HTML, scripts included, UTF-8)
-and eval/fixtures/<name>.json.
+Writes, in eval/fixtures/:
+- <name>.html.gz: the raw HTML, scripts included, UTF-8;
+- <name>.api.json: the Shopify or WooCommerce product API answer, only when the
+  page is on one of those platforms and doesn't embed the product data itself
+  (one extra request to the store);
+- <name>.json: fetch details and "found", a snapshot of what the deterministic
+  pipeline reads (platform → JSON-LD → regex). tests/test_fixtures.py checks
+  that the pipeline still finds the same; re-run with --offline after a
+  deliberate parser change to update it.
+- a blank entry in eval/fixtures/expected.yaml for a new name. That file holds
+  the hand-verified sizes and is only ever edited by hand after that.
 
---offline fetches nothing. It reads eval/fixtures/<name>.html if present
-(a page saved from the browser with view-source: + Ctrl+S, used when a store
-blocks the fetcher), compresses it to <name>.html.gz and deletes the .html;
-otherwise it re-reads the existing <name>.html.gz (e.g. after a parser change).
-
-The JSON's "expected" block is what the extractor finds. Hand-written fields
-("verified", "truth_dimensions_mm", "notes") survive a re-run; "verified" is
-reset to false, with a warning, if "expected" changes.
+--offline fetches nothing. It reads eval/fixtures/<name>.html if present (a
+page saved from the browser with view-source: + Ctrl+S, for stores that block
+the fetcher, like isurve.ge), compresses it to <name>.html.gz and deletes the
+.html; otherwise it re-reads the existing <name>.html.gz (and <name>.api.json).
 """
 
 import asyncio
 import gzip
 import json
 import sys
-from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "agent-service"))
 
-from app.tools.jsonld import extract_product  # noqa: E402
+from app.graph.ingest import analyse_page, offline_result  # noqa: E402
 from app.tools.safe_fetch import decode_html, safe_fetch  # noqa: E402
 from app.tools.urls import canonical_url  # noqa: E402
 
 FIXTURES = ROOT / "eval" / "fixtures"
-KEPT_FIELDS = ("verified", "truth_dimensions_mm", "notes")
+EXPECTED = FIXTURES / "expected.yaml"
+KEPT_FETCH_FIELDS = ("final_url", "source", "fetched_at", "api_url", "api_status")
 
 
 def write_gz(path: Path, html: str) -> None:
@@ -46,68 +53,90 @@ def read_gz(path: Path) -> str:
     return gzip.decompress(path.read_bytes()).decode("utf-8")
 
 
-async def _fetch(name: str, url: str) -> tuple[str, dict[str, str]]:
+def now() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+async def _fetch(name: str, url: str) -> tuple[str, dict[str, Any]]:
     result = await safe_fetch(url)
     if result.status != 200:
-        raise SystemExit(f"HTTP {result.status} for {url}; not saved.")
+        raise SystemExit(f"HTTP {result.status} for {url}; not saved. Save it from the browser and use --offline.")
     FIXTURES.mkdir(parents=True, exist_ok=True)
     write_gz(FIXTURES / f"{name}.html.gz", result.html)
-    fetched = {"final_url": result.url, "source": "safe_fetch",
-               "fetched_at": datetime.now(UTC).isoformat(timespec="seconds")}
-    return result.html, fetched
+    return result.html, {"final_url": result.url, "source": "safe_fetch", "fetched_at": now()}
 
 
-def _read_offline(name: str, url: str) -> tuple[str, dict[str, str]]:
+async def _fetch_api(name: str, api_url: str) -> dict[str, Any]:
+    """The platform API answer, saved as <name>.api.json when it is JSON with HTTP 200."""
+    try:
+        result = await safe_fetch(api_url)
+    except Exception as exc:  # recorded, not fatal: the page itself is saved
+        return {"api_url": api_url, "api_status": f"error: {exc}"}
+    if result.status == 200:
+        try:
+            payload = json.loads(result.html)
+        except ValueError:
+            return {"api_url": api_url, "api_status": "200, not JSON"}
+        text = json.dumps(payload, ensure_ascii=False, indent=1) + "\n"
+        (FIXTURES / f"{name}.api.json").write_text(text, encoding="utf-8", newline="")
+    return {"api_url": api_url, "api_status": result.status}
+
+
+def _read_offline(name: str, url: str) -> tuple[str, dict[str, Any]]:
     plain, packed = FIXTURES / f"{name}.html", FIXTURES / f"{name}.html.gz"
     if plain.exists():  # a fresh browser save: convert it
         html = decode_html(plain.read_bytes(), "")
         write_gz(packed, html)
         plain.unlink()
-        return html, {"final_url": url, "source": "browser (view-source)",
-                      "fetched_at": datetime.now(UTC).isoformat(timespec="seconds")}
+        return html, {"final_url": url, "source": "browser (view-source)", "fetched_at": now()}
     if packed.exists():
         return read_gz(packed), {"final_url": url}
     raise SystemExit(f"Neither {plain.name} nor {packed.name} exists in {FIXTURES}.")
 
 
-def _merge(old: dict[str, Any], new: dict[str, Any], offline: bool) -> dict[str, Any]:
-    """Keep hand-written fields (and, offline, the original fetch details); flag changed results."""
-    merged = dict(new)
-    if offline:
-        merged.update({k: old[k] for k in ("final_url", "source", "fetched_at") if k in old})
-    for key in KEPT_FIELDS:
-        if key in old:
-            merged[key] = old[key]
-    if old.get("expected") not in (None, new["expected"]) and merged.get("verified"):
-        merged["verified"] = False
-        print("WARNING: extractor output changed; 'verified' reset to false. Re-check it.")
-    return merged
+def add_expected_entry(name: str, url: str) -> bool:
+    """Append a blank entry for a new fixture; existing entries are never touched."""
+    text = EXPECTED.read_text(encoding="utf-8") if EXPECTED.exists() else ""
+    if name in (yaml.safe_load(text) or {}):
+        return False
+    entry = (
+        f"\n{name}:\n"
+        f"  url: {json.dumps(url)}\n"
+        f"  shape:  # box or cylinder\n"
+        f"  dims_mm: {{}}  # box: width, depth, height; cylinder: diameter, height\n"
+        f"  verified: false\n"
+        f'  notes: ""\n'
+    )
+    with EXPECTED.open("a", encoding="utf-8", newline="") as f:
+        f.write(entry)
+    return True
+
+
+def _api_payload(name: str) -> Any:
+    path = FIXTURES / f"{name}.api.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
 
 
 async def save(name: str, url: str, offline: bool = False) -> None:
     html, fetched = _read_offline(name, url) if offline else await _fetch(name, url)
     json_path = FIXTURES / f"{name}.json"
     old = json.loads(json_path.read_text(encoding="utf-8")) if json_path.exists() else {}
+    if offline:  # keep the original fetch details
+        fetched = {**fetched, **{k: old[k] for k in KEPT_FETCH_FIELDS if k in old}}
     final_url = fetched.get("final_url", url)
-    product = extract_product(html, final_url)
-    new = {
-        "url": url,
-        **fetched,
-        "canonical_url": canonical_url(final_url),
-        "verified": False,
-        "expected": {
-            "name": product.name,
-            "identity": product.identity(),
-            "dimensions_mm": {d.axis: d.value_mm for d in product.dimensions},
-        },
-    }
-    meta = _merge(old, new, offline)
+
+    analysis = analyse_page(html, final_url)
+    if not offline and analysis.platform and analysis.embedded is None:
+        fetched.update(await _fetch_api(name, analysis.platform.api_url))
+
+    meta = {"url": url, **fetched, "canonical_url": canonical_url(final_url),
+            "found": offline_result(html, final_url, _api_payload(name))}
+    if old.get("found") not in (None, meta["found"]):
+        print("NOTE: the pipeline's result changed for this fixture; check the diff.")
     json_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="")
-    print(f"{name}: {len(html):,} chars, syntaxes {product.syntaxes}, verified {meta['verified']}")
-    print(f"  name: {product.name}\n  identity: {product.identity()}")
-    print(json.dumps([asdict(d) for d in product.dimensions], ensure_ascii=False, indent=1))
-    if product.dimension_texts:
-        print("  unparsed dimension texts:", product.dimension_texts)
+    added = add_expected_entry(name, url)
+    print(f"{name}: {len(html):,} chars{', new expected.yaml entry' if added else ''}")
+    print(json.dumps(meta["found"], ensure_ascii=False, indent=1))
 
 
 if __name__ == "__main__":

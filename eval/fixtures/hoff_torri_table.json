@@ -1,0 +1,42 @@
+{
+  "url": "https://hoff.ru/catalog/kuhnya/obedennye_gruppy/kuhonnye_stoly/stol_razdvizhnoy_torri_id10159743/?articul=80627161",
+  "final_url": "https://hoff.ru/catalog/kuhnya/obedennye_gruppy/kuhonnye_stoly/stol_razdvizhnoy_torri_id10159743/?articul=80627161",
+  "source": "browser (view-source)",
+  "fetched_at": "2026-11-20T20:04:27+00:00",
+  "canonical_url": "https://hoff.ru/catalog/kuhnya/obedennye_gruppy/kuhonnye_stoly/stol_razdvizhnoy_torri_id10159743/?articul=80627161",
+  "found": {
+    "name": "Стол раздвижной Торри 80х75х80 см",
+    "platform": null,
+    "identity": {
+      "brand": "Hoff",
+      "sku": "80627161"
+    },
+    "dims": {
+      "shape": "box",
+      "length_mm": 800.0,
+      "width_mm": 800.0,
+      "height_mm": 750.0
+    },
+    "missing": [],
+    "chosen": [
+      {
+        "axis": "width",
+        "value_mm": 800.0,
+        "method": "regex",
+        "evidence": "80х75х80 см"
+      },
+      {
+        "axis": "height",
+        "value_mm": 750.0,
+        "method": "regex",
+        "evidence": "80х75х80 см"
+      },
+      {
+        "axis": "depth",
+        "value_mm": 800.0,
+        "method": "regex",
+        "evidence": "80х75х80 см"
+      }
+    ]
+  }
+}

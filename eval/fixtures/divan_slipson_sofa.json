@@ -1,0 +1,43 @@
+{
+  "url": "https://www.divan.ru/product/divan-pryamoj-slipson-p-velyur-seryj",
+  "final_url": "https://www.divan.ru/product/divan-pryamoj-slipson-p-velyur-seryj",
+  "source": "safe_fetch",
+  "fetched_at": "2026-11-20T19:28:03+00:00",
+  "canonical_url": "https://www.divan.ru/product/divan-pryamoj-slipson-p-velyur-seryj",
+  "found": {
+    "name": "Диван прямой Слипсон-П Велюр Серый",
+    "platform": null,
+    "identity": {
+      "brand": "divan.ru",
+      "mpn": "381284",
+      "sku": "381284"
+    },
+    "dims": {
+      "shape": "box",
+      "length_mm": 1100.0,
+      "width_mm": 2200.0,
+      "height_mm": 950.0
+    },
+    "missing": [],
+    "chosen": [
+      {
+        "axis": "length",
+        "value_mm": 2200.0,
+        "method": "regex",
+        "evidence": "Длина 220 смхШирина 110 смхВысота 95 см"
+      },
+      {
+        "axis": "width",
+        "value_mm": 1100.0,
+        "method": "regex",
+        "evidence": "Длина 220 смхШирина 110 смхВысота 95 см"
+      },
+      {
+        "axis": "height",
+        "value_mm": 950.0,
+        "method": "regex",
+        "evidence": "Длина 220 смхШирина 110 смхВысота 95 см"
+      }
+    ]
+  }
+}

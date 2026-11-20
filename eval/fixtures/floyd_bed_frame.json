@@ -1,0 +1,42 @@
+{
+  "url": "https://floydhome.com/products/the-bed-frame",
+  "final_url": "https://floydhome.com/products/the-bed-frame",
+  "source": "browser (view-source)",
+  "fetched_at": "2026-11-20T20:04:20+00:00",
+  "canonical_url": "https://floydhome.com/products/the-bed-frame",
+  "found": {
+    "name": "The Floyd Bed - Original - Full/Queen + Headboard / Walnut / Black",
+    "platform": "shopify",
+    "identity": {
+      "brand": "Floyd",
+      "sku": "FB-CBQAH-WN-CBO"
+    },
+    "dims": {
+      "shape": "box",
+      "length_mm": 1143.0,
+      "width_mm": 2184.4,
+      "height_mm": 190.5
+    },
+    "missing": [],
+    "chosen": [
+      {
+        "axis": "width",
+        "value_mm": 1143.0,
+        "method": "regex",
+        "evidence": "45” W x 86\" L x 7.5” H"
+      },
+      {
+        "axis": "length",
+        "value_mm": 2184.4,
+        "method": "regex",
+        "evidence": "45” W x 86\" L x 7.5” H"
+      },
+      {
+        "axis": "height",
+        "value_mm": 190.5,
+        "method": "regex",
+        "evidence": "45” W x 86\" L x 7.5” H"
+      }
+    ]
+  }
+}

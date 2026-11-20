@@ -1,0 +1,175 @@
+# Hand-verified product sizes for the evaluation set (plan section 9: ~20-30 URLs).
+#
+# One entry per fixture in this folder (<name>.html.gz + <name>.json), keyed by the fixture name.
+#   url:      the product page as pasted
+#   shape:    box or cylinder
+#   dims_mm:  the assembled product, in millimetres
+#             box: height and two horizontal sides, named as the page names them
+#             (width, depth or length); cylinder: diameter, height
+#             leave out a side the store doesn't give, and say so in notes
+#   verified: true only after checking the numbers against the live page by hand
+#   notes:    where the numbers are on the page, traps (packed sizes, variants), what the
+#             pipeline needs to get them (regex, research agent, ...)
+#
+# save_fixture.py adds a blank entry for a new fixture and never edits existing ones.
+
+isurve_wardrobe_is0012:
+  url: "https://isurve.ge/products/garderobi-is0012"
+  shape: box
+  dims_mm: {width: 600, depth: 425, height: 1700}
+  verified: true
+  notes: "Dimensions are description lines (სიმაღლე/სიგანე/სიღრმე). JSON-LD brand is a warranty note; real brand/model only in the name: Gelens IS0012."
+
+isurve_minifridge_midea:
+  url: "https://isurve.ge/collections/mini-macivari/products/mini-macivari-midea-merd86fgg01-klasi-a"
+  shape: box
+  dims_mm: {width: 440, depth: 430, height: 850}
+  verified: true
+  notes: "One combined line 'ზომები (სიგანეxსიღრმეxსიმაღლე): 440*430*850 მმ' (W x D x H): needs the regex parser. Description also says 'მწარმოებელი: MIDEA მოდელი: MERD86FGG01'."
+
+isurve_enamel_pot_arshia:
+  url: "https://isurve.ge/collections/emalis-qvabebi/products/%E1%83%94%E1%83%9B%E1%83%90%E1%83%9A%E1%83%98%E1%83%A1-%E1%83%A5%E1%83%95%E1%83%90%E1%83%91%E1%83%98-arshia-287674008-26568"
+  shape: cylinder
+  dims_mm: {diameter: 200}
+  verified: true
+  notes: "Only diameter (20 სმ) and volume (2.6 ლ) are given; height is unknown, so the cylinder Fit Box needs the research agent or the user. Description says 'ბრენდი: ARSHIA მოდელი: 287674008'."
+
+jysk_gribskov_table:
+  url: "https://jysk.ge/product/dining-table-gribskov-%C3%B8120-oak-3640295/"
+  shape: cylinder
+  dims_mm: {diameter: 1200, height: 750}
+  verified: true
+  notes: "Row 'ზომა აწყობილი: დიამეტრი: 120 სმ, სიმაღლე: 75 სმ'. The next rows give the flat-pack size (ზომა ასაწყობი: 127 x 127 x 27 სმ): a packed-size trap."
+
+jysk_jegind_table:
+  url: "https://jysk.ge/en/product/dining-table-jegind-80x130-whitenatural-3690561"
+  shape: box
+  dims_mm: {width: 800, length: 1300, height: 750}
+  verified: true
+  notes: "'Size assembled: Width: 80 cm, Length: 130 cm, Height: 75 cm'; 'Size unassembled: 85 x 138 x 11 cm' is the flat-pack trap."
+
+ashley_heartcort_sofa:
+  url: "https://ashleyhome.ge/ka/product/%E1%83%93%E1%83%98%E1%83%95%E1%83%90%E1%83%9C%E1%83%98-heartcort/4460438"
+  shape: box
+  dims_mm: {length: 2480, width: 990, height: 990}
+  verified: true
+  notes: "Spec rows სიგრძე/სიგანე/სიმაღლე: 248 / 99 / 99 სმ."
+
+ashley_roanhowe_coffee_table:
+  url: "https://ashleyhome.ge/ka/product/%E1%83%9F%E1%83%A3%E1%83%A0%E1%83%9C%E1%83%90%E1%83%9A%E1%83%98%E1%83%A1-%E1%83%9B%E1%83%90%E1%83%92%E1%83%98%E1%83%93%E1%83%90-roanhowe/t769-1"
+  shape: box
+  dims_mm: {length: 1350, width: 750, height: 490}
+  verified: true
+  notes: "Spec rows სიგრძე/სიგანე/სიმაღლე: 135 / 75 / 49 სმ."
+
+alta_electrolux_washer:
+  url: "https://alta.ge/washing-machine/electrolux-lfr6d844e-p49466"
+  shape: box
+  dims_mm: {height: 847, width: 596, depth: 547}
+  verified: true
+  notes: "'ზომები (სიმაღლე x სიგანე x სიღრმე):' heading, then '84.7 × 59.6 × 54.7 cm' on the next line: H x W x D, not the usual W x D x H. Page names it AEG LFR6D844E."
+
+alta_samsung_fridge:
+  url: "https://alta.ge/refrigerator/samsung-rb34c7b4e22-wt-bespoke-black-p38225"
+  shape: box
+  dims_mm: {height: 1853, width: 595, depth: 658}
+  verified: true
+  notes: "Same layout as the washer: H x W x D order from the heading line above '185.3 x 59.5 x 65.8 cm'."
+
+merlons_orina_coffee_table:
+  url: "https://merlons.ge/products/%E1%83%A7%E1%83%90%E1%83%95%E1%83%98%E1%83%A1-%E1%83%9B%E1%83%90%E1%83%92%E1%83%98%E1%83%93%E1%83%90-hinlim-orina-%E1%83%9B%E1%83%90%E1%83%9A%E1%83%90%E1%83%98%E1%83%96%E1%83%98%E1%83%A3%E1%83%A0%E1%83%98-%E1%83%9B%E1%83%A3%E1%83%AE%E1%83%90-%E1%83%A7%E1%83%90%E1%83%95%E1%83%98%E1%83%A1%E1%83%A4%E1%83%94%E1%83%A0%E1%83%98"
+  shape: cylinder
+  dims_mm: {diameter: 800, height: 450}
+  verified: true
+  notes: "Page text 'დიამეტრი 80 სმ, სიმაღლე 45 სმ'. Shopify, product JSON not embedded; the store's API answered 429."
+
+zoommer_kingsmith_desk:
+  url: "https://zoommer.ge/gaming-aqsesuarebi/xiaomi-kingsmith-pneumatic-height-adjustable-table-etd2-dark-walnut-p50703"
+  shape:  # box or cylinder
+  dims_mm: {}
+  verified: false
+  notes: "No product size on the page, only 'სიმაღლის რეგულირება: Mechanical 72 - 108 cm' (height range). A research-agent case; fill in from the manufacturer's spec."
+
+divan_target_round_table:
+  url: "https://www.divan.ru/product/kuhonnyj-stol-target-round-white"
+  shape: cylinder
+  dims_mm: {diameter: 900, height: 750}
+  verified: true
+  notes: "'Длина 90 смхШирина 90 смхВысота 75 см' (glued Cyrillic х) plus 'Форма: Круглая': equal sides on a round table."
+
+divan_slipson_sofa:
+  url: "https://www.divan.ru/product/divan-pryamoj-slipson-p-velyur-seryj"
+  shape: box
+  dims_mm: {length: 2200, width: 1100, height: 950}
+  verified: true
+  notes: "'Размеры: Длина 220 смхШирина 110 смхВысота 95 см'. Traps: rows for the sleeping area, the seat and the unfolded size."
+
+onliner_samsung_washer:
+  url: "https://catalog.onliner.by/washingmachine/samsung/ww70aas25aelp"
+  shape: box
+  dims_mm: {width: 600, depth: 450, height: 850}
+  verified: true
+  notes: "JSON-LD width/depth/height in см."
+
+westwing_libby_side_table:
+  url: "https://www.westwing.co.uk/oak-wood-side-table-libby-2-en-24wes72604.html"
+  shape: box
+  dims_mm: {width: 500, depth: 450, height: 500}
+  verified: true
+  notes: "JSON-LD, matching 'Overall dimensions: W 50 cm, H 50 cm, D 45 cm'. A 'Shelf:' row lists the shelf size."
+
+ikea_lack_side_table:
+  url: "https://www.ikea.com/us/en/p/lack-side-table-black-brown-80104268/"
+  shape: box
+  dims_mm: {length: 549.275, width: 549.275, height: 450.85}
+  verified: true
+  notes: "US page in inches with fractions: 'Length21 5/8 \"', 'Width21 5/8 \"', 'Height17 3/4 \"'. The Packaging section lists 21 3/4 x 29 1/2 x 2 in."
+
+kavehome_lotus_coffee_table:
+  url: "https://gr.kavehome.com/gr/en/p/lotus-wood-coffee-table-in-solid-oak-wood-o-65-cm"
+  shape: cylinder
+  dims_mm: {diameter: 650, height: 450}
+  verified: true
+  notes: "JSON-LD gives width 65 and length 65; the name says 'Ø 65 cm': a round table."
+
+thebrick_astro_table:
+  url: "https://www.thebrick.com/products/astro-dining-table"
+  shape: box
+  dims_mm: {width: 1500, depth: 900, height: 750}
+  verified: true
+  notes: "Spec rows 'Width: 59.06\" (150.0 cm)', Height, Depth: the metric figure in brackets is exact. 'Shipping Dimensions' rows below are the packed-size trap."
+
+floyd_bedside_table:
+  url: "https://floydhome.com/products/bedside-table"
+  shape: box
+  dims_mm: {width: 406.4, length: 330.2, height: 177.8}
+  verified: true
+  notes: "'Overall 16” W x 13” L x 7” H' (curly inch marks, axis letters after the values). 'Package 1 Bedside Table: 18” x 14” x 8”' is the packed size."
+
+floyd_bed_frame:
+  url: "https://floydhome.com/products/the-bed-frame"
+  shape: box
+  dims_mm: {width: 1701.8, depth: 2184.4, height: 800.1}
+  verified: true
+  notes: "Variant Full/Queen + Headboard (the page's selected variant): 'Overall: 67” W x 86\" D x 31.5” H'. The page lists five sizes, one per variant (Twin 45 W, Full/Queen 67 W, King 89 W; 7.5 H without headboard): needs variant matching."
+
+mozaik_eames_elephant:
+  url: "https://mozaikdesign.com/en/product/eames-elephant/"
+  shape: box
+  dims_mm: {height: 415, width: 410, length: 785}
+  verified: true
+  notes: "'Dimensions (cm): Height: 41.5 x Width: 41 x Length: 78.5': the unit is in the row title. WooCommerce, saved from the browser (the fetcher got 403)."
+
+mozaik_nonaro_table:
+  url: "https://mozaikdesign.com/en/product/nonaro-table/"
+  shape:  # box or cylinder
+  dims_mm: {}  # box: width, depth, height; cylinder: diameter, height
+  verified: false
+  notes: ""
+
+hoff_torri_table:
+  url: "https://hoff.ru/catalog/kuhnya/obedennye_gruppy/kuhonnye_stoly/stol_razdvizhnoy_torri_id10159743/?articul=80627161"
+  shape: box
+  dims_mm: {width: 800, height: 750, depth: 800}
+  verified: true
+  notes: "Spec row 'Размер (ШхВхГ): 80х75х80 см' (W x H x D). The title repeats '80х75х80 см' without the order; 'Размер в разложенном виде' 110х75х80 is the extended table."

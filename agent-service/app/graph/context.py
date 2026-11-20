@@ -13,8 +13,10 @@ import httpx
 
 from app.config import Settings
 from app.graph.state import Dims
+from app.llm.extract import extract_dimensions
 from app.storage.supabase import upload_bytes
 from app.tools.fixtures import FixtureLibrary
+from app.tools.jsonld import Dimension
 from app.tools.safe_fetch import FetchResult, safe_fetch
 
 log = logging.getLogger(__name__)
@@ -38,6 +40,8 @@ class ScanContext:
     fetch: Callable[[str], Awaitable[FetchResult]]
     upload_glb: Callable[[str, bytes], Awaitable[str]]  # (path in bucket, bytes) -> public URL
     save_result: Callable[[PublishedScan], Awaitable[None]]
+    # Haiku extraction from page text, used only when the rules find nothing (a stub for now).
+    extract_with_llm: Callable[[str], Awaitable[list[Dimension]]] = extract_dimensions
 
 
 def live_context(

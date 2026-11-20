@@ -120,3 +120,17 @@ def test_scan_in_fixture_mode_pauses_with_the_pots_diameter(library):
     assert any(s.startswith("Got ") and s.endswith(f"from fixture {POT} (HTTP 200)") for s in summaries)
     assert interrupt["dims"] == {"shape": "cylinder", "diameter_mm": 200.0}
     assert interrupt["missing"] == ["height_mm"]
+
+
+def test_platform_api_answer_is_served_from_its_api_json(tmp_path):
+    page_url = "https://shop.test/products/desk"
+    api_url = "https://shop.test/products/desk.json"
+    (tmp_path / "desk.html.gz").write_bytes(gzip.compress(b"<html>desk</html>"))
+    (tmp_path / "desk.api.json").write_text('{"product": {"title": "Desk"}}', encoding="utf-8")
+    (tmp_path / "desk.json").write_text(json.dumps({"url": page_url, "api_url": api_url}), encoding="utf-8")
+    library = FixtureLibrary(tmp_path)
+    assert library.names() == ["desk"]
+    page = asyncio.run(library.fetch(page_url))
+    api = asyncio.run(library.fetch(api_url))
+    assert page.html == "<html>desk</html>"
+    assert (api.url, json.loads(api.html)) == (api_url, {"product": {"title": "Desk"}})

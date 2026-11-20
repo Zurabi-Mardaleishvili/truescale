@@ -1,0 +1,43 @@
+{
+  "url": "https://catalog.onliner.by/washingmachine/samsung/ww70aas25aelp",
+  "final_url": "https://catalog.onliner.by/washingmachine/samsung/ww70aas25aelp",
+  "source": "safe_fetch",
+  "fetched_at": "2026-11-20T19:28:09+00:00",
+  "canonical_url": "https://catalog.onliner.by/washingmachine/samsung/ww70aas25aelp",
+  "found": {
+    "name": "Стиральная машина Samsung WW70AAS25AE/LP",
+    "platform": null,
+    "identity": {
+      "brand": "Samsung",
+      "model": "WW70AAS25AE/LP",
+      "sku": "2751869"
+    },
+    "dims": {
+      "shape": "box",
+      "length_mm": 600.0,
+      "width_mm": 450.0,
+      "height_mm": 850.0
+    },
+    "missing": [],
+    "chosen": [
+      {
+        "axis": "width",
+        "value_mm": 600.0,
+        "method": "json-ld",
+        "evidence": "60 см"
+      },
+      {
+        "axis": "depth",
+        "value_mm": 450.0,
+        "method": "json-ld",
+        "evidence": "45 см"
+      },
+      {
+        "axis": "height",
+        "value_mm": 850.0,
+        "method": "json-ld",
+        "evidence": "85 см"
+      }
+    ]
+  }
+}

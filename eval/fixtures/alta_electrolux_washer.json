@@ -1,0 +1,42 @@
+{
+  "url": "https://alta.ge/washing-machine/electrolux-lfr6d844e-p49466",
+  "final_url": "https://alta.ge/sareckhi-manqana/aeg-lfr6d844e-p49466",
+  "source": "safe_fetch",
+  "fetched_at": "2026-11-20T19:27:30+00:00",
+  "canonical_url": "https://alta.ge/sareckhi-manqana/aeg-lfr6d844e-p49466",
+  "found": {
+    "name": "AEG LFR6D844E",
+    "platform": null,
+    "identity": {
+      "brand": "AEG",
+      "sku": "174660"
+    },
+    "dims": {
+      "shape": "box",
+      "length_mm": 596.0,
+      "width_mm": 547.0,
+      "height_mm": 847.0
+    },
+    "missing": [],
+    "chosen": [
+      {
+        "axis": "height",
+        "value_mm": 847.0,
+        "method": "regex",
+        "evidence": "84.7 × 59.6 × 54.7 cm"
+      },
+      {
+        "axis": "width",
+        "value_mm": 596.0,
+        "method": "regex",
+        "evidence": "84.7 × 59.6 × 54.7 cm"
+      },
+      {
+        "axis": "depth",
+        "value_mm": 547.0,
+        "method": "regex",
+        "evidence": "84.7 × 59.6 × 54.7 cm"
+      }
+    ]
+  }
+}

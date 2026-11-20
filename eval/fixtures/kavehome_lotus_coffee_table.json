@@ -1,0 +1,36 @@
+{
+  "url": "https://gr.kavehome.com/gr/en/p/lotus-wood-coffee-table-in-solid-oak-wood-o-65-cm",
+  "final_url": "https://gr.kavehome.com/gr/en/p/lotus-wood-coffee-table-in-solid-oak-wood-o-65-cm",
+  "source": "safe_fetch",
+  "fetched_at": "2026-11-20T19:28:44+00:00",
+  "canonical_url": "https://gr.kavehome.com/gr/en/p/lotus-wood-coffee-table-in-solid-oak-wood-o-65-cm",
+  "found": {
+    "name": "Lotus wood coffee table in solid oak wood, Ø 65 cm",
+    "platform": null,
+    "identity": {
+      "brand": "Kave",
+      "gtin": "8433840472089",
+      "sku": "CC0741M33"
+    },
+    "dims": {
+      "shape": "cylinder",
+      "diameter_mm": 650.0,
+      "height_mm": 450.0
+    },
+    "missing": [],
+    "chosen": [
+      {
+        "axis": "height",
+        "value_mm": 450.0,
+        "method": "json-ld",
+        "evidence": "45 cm"
+      },
+      {
+        "axis": "diameter",
+        "value_mm": 650.0,
+        "method": "json-ld",
+        "evidence": "65 cm"
+      }
+    ]
+  }
+}

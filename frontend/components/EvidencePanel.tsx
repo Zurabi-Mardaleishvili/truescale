@@ -5,6 +5,10 @@ const METHOD_LABELS: Record<string, string> = {
   "json-ld": "the store's structured data (JSON-LD)",
   microdata: "the store's structured data (microdata)",
   opengraph: "the page's Open Graph tags",
+  shopify: "the store's Shopify product data",
+  woocommerce: "the store's WooCommerce product data",
+  regex: "the page text",
+  llm: "the page text (read by AI)",
 };
 
 function host(url: string): string {
@@ -34,7 +38,13 @@ export function EvidencePanel({ evidence }: { evidence: Evidence[] }) {
         <li key={`${item.axis}-${i}`} className="text-sm">
           <p>
             <span className="font-medium">{capitalize(item.axis)}</span>{" "}
-            <span className="tabular-nums">{mmToCmText(item.value_mm)} cm</span>
+            <span className="tabular-nums">
+              {item.min_mm != null ? `${mmToCmText(item.min_mm)}–` : ""}
+              {mmToCmText(item.value_mm)} cm
+            </span>
+            {item.packed && (
+              <span className="ml-2 text-xs text-amber-700 dark:text-amber-400">may be the packed size</span>
+            )}
           </p>
           <blockquote className="mt-1 border-l-2 border-neutral-300 pl-3 text-neutral-700 dark:border-neutral-700 dark:text-neutral-300">
             “{item.evidence}”

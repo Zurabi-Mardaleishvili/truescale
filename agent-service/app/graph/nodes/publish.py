@@ -1,17 +1,24 @@
 """publish: upload the GLB to Supabase Storage, then save the result and the confirmation."""
 
+from collections.abc import Sequence
 from typing import Any
 
 from langgraph.runtime import Runtime
 
 from app.graph.context import PublishedScan, ScanContext
 from app.graph.dims import same_dims
+from app.graph.nodes.verify import chosen
 from app.graph.retry import with_retries
-from app.graph.state import ScanState
+from app.graph.state import Candidate, ScanState
 from app.observability.trace import emit, retry_reporter, traced
 
 NODE = "publish"
 IDENTIFIER_KEYS = ("gtin", "mpn", "model", "sku")  # most specific first
+
+
+def source_method(candidates: Sequence[Candidate]) -> str:
+    """'json-ld', or 'json-ld+regex' when the dims combine sources."""
+    return "+".join(dict.fromkeys(c["method"] for c in chosen(candidates))) or candidates[0]["method"]
 
 
 def published_scan(state: ScanState, fitbox_url: str) -> PublishedScan:
@@ -29,7 +36,7 @@ def published_scan(state: ScanState, fitbox_url: str) -> PublishedScan:
         "confirmed": confirmed,
         "identifier": next((identity[k] for k in IDENTIFIER_KEYS if identity.get(k)), None),
         "title": page.get("name"),
-        "source_method": candidates[0]["method"] if from_page else "user",
+        "source_method": source_method(candidates) if from_page else "user",
         "source_url": page.get("url") if from_page else None,
     }
 

@@ -1,0 +1,43 @@
+{
+  "url": "https://www.ikea.com/us/en/p/lack-side-table-black-brown-80104268/",
+  "final_url": "https://www.ikea.com/us/en/p/lack-side-table-black-brown-80104268/",
+  "source": "safe_fetch",
+  "fetched_at": "2026-11-20T19:28:40+00:00",
+  "canonical_url": "https://www.ikea.com/us/en/p/lack-side-table-black-brown-80104268/",
+  "found": {
+    "name": "LACK Side table - black-brown 21 5/8x21 5/8 \"",
+    "platform": null,
+    "identity": {
+      "brand": "IKEA",
+      "mpn": "801.042.68",
+      "sku": "801.042.68"
+    },
+    "dims": {
+      "shape": "box",
+      "length_mm": 549.275,
+      "width_mm": 549.275,
+      "height_mm": 450.85
+    },
+    "missing": [],
+    "chosen": [
+      {
+        "axis": "length",
+        "value_mm": 549.275,
+        "method": "regex",
+        "evidence": "Length21 5/8 \"\nWidth21 5/8 \"\nHeight17 3/4 \""
+      },
+      {
+        "axis": "width",
+        "value_mm": 549.275,
+        "method": "regex",
+        "evidence": "Length21 5/8 \"\nWidth21 5/8 \"\nHeight17 3/4 \""
+      },
+      {
+        "axis": "height",
+        "value_mm": 450.85,
+        "method": "regex",
+        "evidence": "Length21 5/8 \"\nWidth21 5/8 \"\nHeight17 3/4 \""
+      }
+    ]
+  }
+}

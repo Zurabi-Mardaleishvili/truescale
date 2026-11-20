@@ -23,6 +23,8 @@ from app.tools.dimensions import normalize_unit, parse_length, unit_in_label
 
 Axis = Literal["width", "height", "depth", "length", "diameter"]
 Syntax = Literal["json-ld", "microdata", "opengraph"]
+# Where a dimension came from (plan 3.5 sets a base confidence per method).
+Method = Literal["shopify", "woocommerce", "json-ld", "microdata", "opengraph", "regex", "llm"]
 
 PRODUCT_TYPES = frozenset({"Product", "ProductModel", "IndividualProduct", "SomeProducts", "ProductGroup"})
 DIMENSION_KEYS: tuple[Axis, ...] = ("width", "height", "depth", "length", "diameter")
@@ -57,10 +59,12 @@ _LABELLED_LINE = re.compile(r"^\s*[-•*–]?\s*([^:\n]{2,60}?)\s*:\s*(.+?)\s*$"
 @dataclass(frozen=True)
 class Dimension:
     axis: Axis
-    value_mm: float
-    syntax: Syntax
+    value_mm: float  # for a range ("120-150 cm"), the upper end: the space the product can need
+    syntax: Method
     field: str  # e.g. "width" or "additionalProperty: Ширина, см"
-    raw: str  # the value as it appears in the structured data (evidence)
+    raw: str  # the value as it appears in the source (evidence)
+    packed: bool = False  # packed-size words ("package", "შეფუთვა", "упаковка") sit next to it
+    min_mm: float | None = None  # the lower end of a range
 
 
 @dataclass
@@ -100,13 +104,13 @@ def _text(value: Any) -> str | None:
 _CODE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9._\-/ ]{0,38}[A-Za-z0-9])?$")
 
 
-def _code(value: Any) -> str | None:
+def clean_code(value: Any) -> str | None:
     """An SKU/MPN-like code, or None for text that isn't one (e.g. '/ თვეში 21 ლარი')."""
     text = _text(value)
     return text if text and _CODE.match(text) else None
 
 
-def _brand(value: Any) -> str | None:
+def clean_brand(value: Any) -> str | None:
     """A brand name, or None for a warranty note or a sentence posing as one."""
     text = _text(value)
     if not text or len(text) > MAX_BRAND_LENGTH:
@@ -124,7 +128,7 @@ def gtin_is_valid(digits: str) -> bool:
     return (10 - total % 10) % 10 == check
 
 
-def _gtin(value: Any) -> str | None:
+def clean_gtin(value: Any) -> str | None:
     text = _text(value)
     digits = re.sub(r"[\s\-]", "", text) if text else ""
     return digits if gtin_is_valid(digits) else None
@@ -229,14 +233,14 @@ def description_identity(text: str) -> dict[str, str]:
     found: dict[str, str] = {}
     for line in _description_lines(text):
         for label, value in _labelled_values(line):
-            if label in BRAND_LABELS and "brand" not in found and (brand := _brand(value)):
+            if label in BRAND_LABELS and "brand" not in found and (brand := clean_brand(value)):
                 found["brand"] = brand
-            elif label in MODEL_LABELS and "model" not in found and (model := _code(value)):
+            elif label in MODEL_LABELS and "model" not in found and (model := clean_code(value)):
                 found["model"] = model
     return found
 
 
-def _description_dimensions(text: str, syntax: Syntax) -> tuple[list[Dimension], list[str]]:
+def description_dimensions(text: str, syntax: Method) -> tuple[list[Dimension], list[str]]:
     """'სიმაღლე: 170 სმ' style lines: one axis label, a colon, one length."""
     found: list[Dimension] = []
     texts: list[str] = []
@@ -254,7 +258,7 @@ def _description_dimensions(text: str, syntax: Syntax) -> tuple[list[Dimension],
     return found, texts
 
 
-def _dimensions(node: dict[str, Any], syntax: Syntax) -> tuple[list[Dimension], list[str]]:
+def _dimensions(node: dict[str, Any], syntax: Method) -> tuple[list[Dimension], list[str]]:
     found: list[Dimension] = []
     texts: list[str] = []
     for axis in DIMENSION_KEYS:
@@ -276,7 +280,7 @@ def _dimensions(node: dict[str, Any], syntax: Syntax) -> tuple[list[Dimension], 
         elif _mentions_dimensions(name):
             texts.append(f"{name}: {_raw(prop.get('value'))}")
     if description := _text(node.get("description")):
-        more, more_texts = _description_dimensions(description, syntax)
+        more, more_texts = description_dimensions(description, syntax)
         found += more
         texts += more_texts
     return found, texts
@@ -296,24 +300,24 @@ def _add_unique_dimensions(product: ProductData, dims: list[Dimension]) -> None:
 
 def _fill_identity(product: ProductData, node: dict[str, Any], base_url: str) -> None:
     product.name = product.name or _text(node.get("name"))
-    product.brand = product.brand or _brand(node.get("brand")) or _brand(node.get("manufacturer"))
+    product.brand = product.brand or clean_brand(node.get("brand")) or clean_brand(node.get("manufacturer"))
     product.model = product.model or _text(node.get("model"))
     if not (product.brand and product.model) and (description := _text(node.get("description"))):
         from_text = description_identity(description)
         product.brand = product.brand or from_text.get("brand")
         product.model = product.model or from_text.get("model")
-    product.mpn = product.mpn or _code(node.get("mpn"))
-    product.sku = product.sku or _code(node.get("sku"))
+    product.mpn = product.mpn or clean_code(node.get("mpn"))
+    product.sku = product.sku or clean_code(node.get("sku"))
     if not product.gtin:
-        product.gtin = next((g for k in GTIN_KEYS if (g := _gtin(node.get(k)))), None)
+        product.gtin = next((g for k in GTIN_KEYS if (g := clean_gtin(node.get(k)))), None)
     product.images += [u for u in _images(node.get("image"), base_url) if u not in product.images]
 
 
 def _fill_from_opengraph(product: ProductData, og: dict[str, Any], base_url: str) -> None:
     product.name = product.name or _text(og.get("og:title"))
-    product.brand = product.brand or _brand(og.get("product:brand"))
-    product.sku = product.sku or _code(og.get("product:retailer_item_id"))
-    product.gtin = product.gtin or _gtin(og.get("product:gtin") or og.get("product:upc") or og.get("product:ean"))
+    product.brand = product.brand or clean_brand(og.get("product:brand"))
+    product.sku = product.sku or clean_code(og.get("product:retailer_item_id"))
+    product.gtin = product.gtin or clean_gtin(og.get("product:gtin") or og.get("product:upc") or og.get("product:ean"))
     for key in ("og:image", "og:image:secure_url", "og:image:url"):
         product.images += [u for u in _images(og.get(key), base_url) if u not in product.images]
 

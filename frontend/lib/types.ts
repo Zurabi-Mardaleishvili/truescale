@@ -13,6 +13,9 @@ export type Evidence = {
   field: string;
   evidence: string;
   source_url: string;
+  chosen?: boolean; // this value is in the found dimensions
+  packed?: boolean; // packed-size words sit next to it
+  min_mm?: number; // the lower end of a range ("120-150 cm")
 };
 
 export type TraceKind =

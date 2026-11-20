@@ -1,18 +1,29 @@
-"""parse_structured: JSON-LD, microdata and Open Graph only (fast paths and regex come later).
+"""parse_structured: platform API → JSON-LD → regex → Haiku (plan section 3.2).
 
-Drops the page HTML from the state, so it never reaches a checkpoint.
+The rules live in app/graph/ingest.py (no I/O, shared with the eval scripts);
+this node adds the two steps that need I/O: the platform API request (only
+when the page doesn't embed the product data) and Haiku (only when the rules
+found nothing). Identity is gathered from every source. The page HTML is
+dropped from the state here, so it never reaches a checkpoint.
 """
 
 import asyncio
+import json
 from typing import Any
 
 from langgraph.runtime import Runtime
 
 from app.graph.context import ScanContext
-from app.graph.dims import assemble_dims, candidates_from, describe_dims, describe_partial, first_values
+from app.graph.dims import assemble_dims, describe_dims, describe_partial
+from app.graph.ingest import PLATFORM_NAMES, PageAnalysis, Selection, add_structured, analyse_page, page_identity, run_rules
+from app.graph.nodes.fetch import fetch_store_url, status_text
+from app.graph.retry import RetryableStatus
 from app.graph.state import ScanState
-from app.observability.trace import emit, traced
-from app.tools.jsonld import ProductData, extract_product
+from app.observability.trace import StreamWriter, emit, traced
+from app.safety.ssrf import BlockedURL
+from app.tools.jsonld import ProductData
+from app.tools.platforms import PlatformPage, PlatformProduct, platform_product
+from app.tools.safe_fetch import FetchError
 from app.tools.urls import canonical_url
 
 NODE = "parse_structured"
@@ -28,7 +39,67 @@ def found_summary(product: ProductData) -> str:
     return f"Found {name} in {', '.join(product.syntaxes)}: {count} dimension {values}"
 
 
-@traced(NODE, "Reading the page's structured data")
+async def _read_platform_api(runtime: Runtime[ScanContext], page: PlatformPage, url: str) -> PlatformProduct | None:
+    writer, name = runtime.stream_writer, PLATFORM_NAMES[page.platform]
+    emit(writer, NODE, "tool_call", f"{name} store: reading its product API")
+    try:
+        result = await fetch_store_url(runtime, page.api_url, NODE)
+    except (FetchError, BlockedURL, RetryableStatus) as exc:
+        emit(writer, NODE, "warning", f"Couldn't read the {name} product API ({exc}); using the page itself")
+        return None
+    if not 200 <= result.status < 300:
+        emit(writer, NODE, "warning", f"The {name} product API answered {status_text(result.status)}; using the page itself")
+        return None
+    try:
+        product = platform_product(page, json.loads(result.html), url)
+    except ValueError:
+        product = None
+    if product is None:
+        emit(writer, NODE, "warning", f"The {name} product API had no product data; using the page itself")
+    return product
+
+
+async def platform_step(runtime: Runtime[ScanContext], analysis: PageAnalysis, url: str) -> PlatformProduct | None:
+    """The platform fast path: embedded product JSON if present, else one request to the store's API."""
+    page = analysis.platform
+    if page is None:
+        return None
+    name = PLATFORM_NAMES[page.platform]
+    if analysis.embedded is not None:
+        product = platform_product(page, analysis.embedded, url)
+        source = "the product data embedded in the page"
+    else:
+        product = await _read_platform_api(runtime, page, url)
+        source = "its product API"
+    if product is not None:
+        count = len(product.dimensions)
+        emit(runtime.stream_writer, NODE, "tool_result",
+             f"{name} store: read {source}; {count} dimension value{'s' if count != 1 else ''}")
+    return product
+
+
+async def _llm_step(selection: Selection, runtime: Runtime[ScanContext], text: str) -> None:
+    """Haiku, only when the rules found nothing at all (a stub for now: app/llm/extract.py)."""
+    if selection.values or not text:
+        return
+    found = await runtime.context.extract_with_llm(text)
+    add_structured(selection, found)
+    if not found:
+        selection.notes.append(("decision", "No dimensions in the store's data or the page text"))
+
+
+def _report(writer: StreamWriter, selection: Selection) -> tuple[Any, list[str]]:
+    for kind, summary in selection.notes:
+        emit(writer, NODE, kind, summary)
+    dims, missing = assemble_dims(selection.mm())
+    if not missing:
+        emit(writer, NODE, "decision", f"Complete dimensions: {describe_dims(dims)}")  # type: ignore[arg-type]
+    else:
+        emit(writer, NODE, "decision", f"{describe_partial(dims, missing)}; asking you to fill in the rest")
+    return dims, missing
+
+
+@traced(NODE, "Reading the page's data")
 async def parse_structured(state: ScanState, runtime: Runtime[ScanContext]) -> dict[str, Any]:
     writer = runtime.stream_writer
     page = dict(state.get("page") or {})
@@ -37,25 +108,23 @@ async def parse_structured(state: ScanState, runtime: Runtime[ScanContext]) -> d
         emit(writer, NODE, "decision", "No page content to read; asking you for the dimensions")
         return {"page": page, "identity": {}, "candidates": [], "dims": None, "missing": ["shape"]}
 
-    # extruct parses the whole page: keep it off the event loop.
-    product = await asyncio.to_thread(extract_product, html, page["url"])
+    url = page["url"]
+    analysis = await asyncio.to_thread(analyse_page, html, url)  # lxml and extruct: off the event loop
+    platform = await platform_step(runtime, analysis, url)
+    product = analysis.product
     emit(writer, NODE, "tool_result", found_summary(product))
 
-    values, conflicts = first_values(product.dimensions)
-    for axis in conflicts:
-        emit(writer, NODE, "warning", f"The page gives more than one {axis}; using the first ({values[axis]:g} mm)")
-    dims, missing = assemble_dims(values)
-    if not missing:
-        emit(writer, NODE, "decision", f"Complete dimensions: {describe_dims(dims)}")  # type: ignore[arg-type]
-    else:
-        emit(writer, NODE, "decision", f"{describe_partial(dims, missing)}; asking you to fill in the rest")
+    selection = await asyncio.to_thread(run_rules, analysis, platform)
+    await _llm_step(selection, runtime, analysis.text)
+    dims, missing = _report(writer, selection)
 
-    page.update(name=product.name, images=product.images[:MAX_IMAGES])
+    images = list(dict.fromkeys([*(platform.images if platform else []), *product.images]))
+    page.update(name=product.name or (platform.name if platform else None), images=images[:MAX_IMAGES])
     return {
         "page": page,
-        "identity": product.identity(),
+        "identity": page_identity(analysis, platform),
         # Evidence is public (GET /scans/{id}): cite the page without tracking parameters.
-        "candidates": candidates_from(product, canonical_url(page["url"])),
+        "candidates": selection.candidates(canonical_url(url)),
         "dims": dims,
         "missing": missing,
     }

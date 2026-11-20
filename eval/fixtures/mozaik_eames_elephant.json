@@ -1,0 +1,42 @@
+{
+  "url": "https://mozaikdesign.com/en/product/eames-elephant/",
+  "final_url": "https://mozaikdesign.com/en/product/eames-elephant/",
+  "source": "browser (view-source)",
+  "fetched_at": "2026-11-20T20:04:23+00:00",
+  "canonical_url": "https://mozaikdesign.com/en/product/eames-elephant/",
+  "found": {
+    "name": "Eames Elephant Stool",
+    "platform": "woocommerce",
+    "identity": {
+      "brand": "Vitra",
+      "sku": "25500"
+    },
+    "dims": {
+      "shape": "box",
+      "length_mm": 410.0,
+      "width_mm": 785.0,
+      "height_mm": 415.0
+    },
+    "missing": [],
+    "chosen": [
+      {
+        "axis": "height",
+        "value_mm": 415.0,
+        "method": "regex",
+        "evidence": "Height: 41.5 x Width: 41 x Length: 78.5"
+      },
+      {
+        "axis": "width",
+        "value_mm": 410.0,
+        "method": "regex",
+        "evidence": "Height: 41.5 x Width: 41 x Length: 78.5"
+      },
+      {
+        "axis": "length",
+        "value_mm": 785.0,
+        "method": "regex",
+        "evidence": "Height: 41.5 x Width: 41 x Length: 78.5"
+      }
+    ]
+  }
+}
