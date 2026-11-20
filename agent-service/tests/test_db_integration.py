@@ -6,7 +6,7 @@ Skipped unless DATABASE_URL is set and sql/schema.sql has been applied. Run with
 
 import asyncio
 import os
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from psycopg import AsyncConnection
@@ -78,5 +78,51 @@ def test_insert_confirmation():
             "source_method": "jsonld", "source_url": "https://shop.test/y",
         })
         assert isinstance(confirmation_id, int)
+
+    run_in_rolled_back_transaction(test)
+
+
+def test_claim_for_confirmation_is_atomic_and_returns_the_last_seq():
+    async def test(conn):
+        scan_id = await q.create_scan(conn, "https://shop.test/z", "https://shop.test/z", "shop.test")
+        assert await q.claim_for_confirmation(conn, scan_id) is None  # still running
+
+        await q.update_scan(conn, scan_id, {"status": "awaiting_confirmation"})
+        assert await q.claim_for_confirmation(conn, scan_id) == -1  # no events yet
+        assert (await q.get_scan(conn, scan_id))["status"] == "running"
+        assert await q.claim_for_confirmation(conn, scan_id) is None  # a second confirm loses
+
+        await q.insert_trace_events(conn, [_event(scan_id, 0), _event(scan_id, 7)])
+        await q.update_scan(conn, scan_id, {"status": "awaiting_confirmation"})
+        assert await q.claim_for_confirmation(conn, scan_id) == 7
+        assert await q.claim_for_confirmation(conn, "no-such-id") is None
+
+    run_in_rolled_back_transaction(test)
+
+
+def test_fail_stale_scans_uses_last_activity_and_adds_a_trace_event():
+    async def test(conn):
+        async def scan_created_minutes_ago(minutes: int, status: str) -> str:
+            scan_id = await q.create_scan(conn, "https://shop.test/s", "https://shop.test/s", "shop.test")
+            await conn.execute(
+                "update scans set status = %s, created_at = now() - make_interval(mins => %s) where id = %s",
+                (status, minutes, scan_id),
+            )
+            return scan_id
+
+        stale = await scan_created_minutes_ago(11, "running")
+        await q.insert_trace_events(conn, [{**_event(stale, 0), "ts": datetime.now(UTC) - timedelta(minutes=11)}])
+        active = await scan_created_minutes_ago(30, "running")  # old, but confirmed a moment ago
+        await q.insert_trace_events(conn, [_event(active, 0)])
+        fresh = await scan_created_minutes_ago(2, "running")
+        waiting = await scan_created_minutes_ago(60, "awaiting_confirmation")
+
+        failed = await q.fail_stale_scans(conn, 600, "backend stopped")
+        assert stale in failed
+        assert not {active, fresh, waiting} & set(failed)
+        assert (await q.get_scan(conn, stale))["status"] == "failed"
+        assert (await q.get_scan(conn, waiting))["status"] == "awaiting_confirmation"
+        events = await q.list_trace_events(conn, stale)
+        assert [(e["seq"], e["node"], e["kind"], e["summary"]) for e in events][-1] == (1, "backend", "error", "backend stopped")
 
     run_in_rolled_back_transaction(test)

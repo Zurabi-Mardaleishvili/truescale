@@ -1,0 +1,48 @@
+"""Graph state (plan section 3.6). All dimensions are millimetres."""
+
+from typing import Any, Literal, TypedDict
+
+Shape = Literal["box", "cylinder"]
+
+
+class Dims(TypedDict, total=False):
+    """A Fit Box: box (length, width, height) or cylinder (diameter, height).
+
+    Found dims may be partial (ScanState.missing lists the gaps); confirmed dims are complete.
+    """
+
+    shape: Shape
+    length_mm: float
+    width_mm: float
+    height_mm: float
+    diameter_mm: float
+
+
+class Candidate(TypedDict):
+    """One dimension value and where it came from (the evidence panel)."""
+
+    axis: str  # width | height | depth | length | diameter
+    value_mm: float
+    method: str  # json-ld | microdata (later: regex, llm, research)
+    field: str  # e.g. "description: სიმაღლე"
+    evidence: str  # the value as it appears in the source
+    source_url: str
+
+
+class ScanState(TypedDict, total=False):
+    scan_id: str
+    url: str
+    canonical_url: str
+    # final url, HTTP status, name, images; "html" only between fetch_page and
+    # parse_structured, which drops it so it never reaches a checkpoint.
+    page: dict[str, Any]
+    identity: dict[str, str]  # brand, model, mpn, gtin, sku
+    candidates: list[Candidate]
+    dims: Dims | None
+    missing: list[str]  # dims fields still needed, e.g. ["height_mm"]; ["shape"] if unknown
+    confidence: float | None
+    verifier_feedback: str | None
+    research_rounds: int
+    confirmed: Dims | None
+    fitbox_glb: bytes | None  # between build_fitbox and publish; publish clears it
+    fitbox_url: str | None

@@ -66,6 +66,13 @@ Use `curl.exe`, not `curl` (a PowerShell alias). Restart the backend after any `
 - **Playwright:** run all Playwright code through `browser_loop.run(...)` in `app/tools/browser.py` (its own Proactor loop in a thread); never call it directly on the server loop.
 - **Safety:** fetch the user's URL only through `safe_fetch` (SSRF guard); external pages go through Claude's web fetch tool.
 - **Retries:** only on timeouts, 429, 5xx and Anthropic overload; never retry 403/404 on the user's page (plan §3.7).
+  - **Store fetches override §3.7:** retry only timeouts and 5xx, at most 2 attempts in total; a 429 is never retried and goes straight to the fallback path. Other calls (Supabase Storage) keep §3.7 (max 3 attempts). Leave the Anthropic SDK's own retries as they are.
+
+## Store notes
+- **isurve.ge** (Shopify) sits behind Cloudflare and blocks after one plain request (HTTP 429; waiting out `Retry-After` doesn't clear it).
+  - Keep request volume low: one request per page, never in a loop or batch. Don't rely on live fetches from it for the demo; use cached results and replay mode.
+  - New fixtures: save the page from Chrome via `view-source:` + Ctrl+S into `eval/fixtures/`, then run `save_fixture.py <name> <url> --offline`.
+  - Its JSON-LD has no dimension fields and its `brand` is a warranty note; dimensions, brand and model are "label: value" lines in the description.
 
 ## MCP servers
 - supabase: read-only and limited to project nrofqbibwkpirwrihwyo. Put schema changes in agent-service/sql/schema.sql for me to run; never write data through MCP.

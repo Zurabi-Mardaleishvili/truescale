@@ -1,0 +1,23 @@
+{
+  "url": "https://isurve.ge/products/garderobi-is0012",
+  "final_url": "https://isurve.ge/products/garderobi-is0012",
+  "source": "safe_fetch",
+  "fetched_at": "2026-11-20T00:03:04+00:00",
+  "canonical_url": "https://isurve.ge/products/garderobi-is0012",
+  "verified": true,
+  "expected": {
+    "name": "გარდერობი Gelens IS0012",
+    "identity": {},
+    "dimensions_mm": {
+      "height": 1700.0,
+      "width": 600.0,
+      "depth": 425.0
+    }
+  },
+  "truth_dimensions_mm": {
+    "height": 1700,
+    "width": 600,
+    "depth": 425
+  },
+  "notes": "Dimensions are description lines (სიმაღლე/სიგანე/სიღრმე). JSON-LD brand is a warranty note; real brand/model only in the name: Gelens IS0012."
+}

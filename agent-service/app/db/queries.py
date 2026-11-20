@@ -109,6 +109,50 @@ async def update_scan(conn: Conn, scan_id: str, fields: ScanUpdate) -> bool:
     return cur.rowcount == 1
 
 
+_CLAIM_FOR_CONFIRMATION = (
+    "update scans set status = 'running'"
+    " where id = %s and status = 'awaiting_confirmation'"
+    " returning (select coalesce(max(seq), -1) from trace_events where scan_id = %s) as last_seq"
+)
+
+
+async def claim_for_confirmation(conn: Conn, scan_id: str) -> int | None:
+    """Move an awaiting scan back to running in one atomic round trip.
+
+    Returns the scan's highest trace seq (-1 if none), so the resumed run
+    numbers its events after it; None if the scan is missing or not awaiting
+    confirmation (so two confirms can't both resume the graph).
+    """
+    cur = await conn.execute(_CLAIM_FOR_CONFIRMATION, (scan_id, scan_id))
+    row = await cur.fetchone()
+    return None if row is None else row["last_seq"]
+
+
+_FAIL_STALE_SCANS = """
+with stale as (
+    update scans s set status = 'failed'
+    where s.status = 'running'
+      and greatest(s.created_at, (select max(t.ts) from trace_events t where t.scan_id = s.id))
+          < now() - make_interval(secs => %s)
+    returning s.id
+)
+insert into trace_events (scan_id, seq, node, kind, summary)
+select stale.id,
+       coalesce((select max(t.seq) from trace_events t where t.scan_id = stale.id), -1) + 1,
+       'backend', 'error', %s
+from stale
+returning scan_id
+"""
+
+
+async def fail_stale_scans(conn: Conn, idle_s: float, summary: str) -> list[str]:
+    """Mark 'running' scans with no activity (creation or trace event) for idle_s
+    seconds as failed, and give each an error trace event, in one round trip.
+    Returns their ids."""
+    cur = await conn.execute(_FAIL_STALE_SCANS, (idle_s, summary))
+    return [row["scan_id"] for row in await cur.fetchall()]
+
+
 async def find_cached_scan(conn: Conn, canonical_url: str) -> DictRow | None:
     """The newest finished scan of this canonical URL (result cache, plan 3.8)."""
     cur = await conn.execute(

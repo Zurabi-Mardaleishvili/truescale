@@ -14,7 +14,11 @@ UPLOAD_TIMEOUT_S = 30.0
 
 
 class StorageError(RuntimeError):
-    """An upload Supabase Storage rejected or that failed in transit."""
+    """An upload Supabase Storage rejected (`status` set) or that failed in transit (`status` None)."""
+
+    def __init__(self, message: str, status: int | None = None) -> None:
+        super().__init__(message)
+        self.status = status
 
 
 def _object_path(bucket: str, path: str) -> str:
@@ -67,5 +71,5 @@ async def upload_bytes(
     except httpx.HTTPError as exc:
         raise StorageError(f"Storage upload failed: {type(exc).__name__}") from None
     if response.is_error:
-        raise StorageError(_error_message(response))
+        raise StorageError(_error_message(response), status=response.status_code)
     return public_url(supabase_url, bucket, path)

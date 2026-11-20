@@ -1,0 +1,87 @@
+"""The scan API's database operations, behind one small interface.
+
+PgScanStore runs them on the shared pool; tests use an in-memory fake.
+Each method is one or two round trips to the database in Singapore.
+"""
+
+from collections.abc import Mapping, Sequence
+from typing import Any, Protocol
+
+from app.db import queries as q
+from app.db.pool import Pool
+from app.graph.context import PublishedScan
+
+
+class ScanStore(Protocol):
+    async def create(self, url: str, canonical_url: str, domain: str) -> str: ...
+    async def mark_awaiting(self, scan_id: str, request: Mapping[str, Any]) -> None: ...
+    async def mark_failed(self, scan_id: str) -> None: ...
+    async def claim_for_confirmation(self, scan_id: str) -> int | None: ...
+    async def get(self, scan_id: str) -> dict[str, Any] | None: ...
+    async def trace_events(self, scan_id: str) -> list[dict[str, Any]]: ...
+    async def save_trace_events(self, events: Sequence[q.TraceEvent]) -> None: ...
+    async def save_published(self, result: PublishedScan) -> None: ...
+    async def fail_stale_scans(self, idle_s: float, summary: str) -> list[str]: ...
+
+
+class PgScanStore:
+    def __init__(self, pool: Pool) -> None:
+        self._pool = pool
+
+    async def create(self, url: str, canonical_url: str, domain: str) -> str:
+        async with self._pool.connection() as conn:
+            return await q.create_scan(conn, url, canonical_url, domain)
+
+    async def mark_awaiting(self, scan_id: str, request: Mapping[str, Any]) -> None:
+        """Save what the graph found when it pauses for confirmation."""
+        fields: q.ScanUpdate = {"status": "awaiting_confirmation", "identity": request.get("identity") or {}}
+        if request.get("dims"):
+            fields["dims"] = request["dims"]
+        if request.get("confidence") is not None:
+            fields["confidence"] = request["confidence"]
+        async with self._pool.connection() as conn:
+            await q.update_scan(conn, scan_id, fields)
+
+    async def mark_failed(self, scan_id: str) -> None:
+        async with self._pool.connection() as conn:
+            await q.update_scan(conn, scan_id, {"status": "failed"})
+
+    async def claim_for_confirmation(self, scan_id: str) -> int | None:
+        async with self._pool.connection() as conn:
+            return await q.claim_for_confirmation(conn, scan_id)
+
+    async def get(self, scan_id: str) -> dict[str, Any] | None:
+        async with self._pool.connection() as conn:
+            row = await q.get_scan(conn, scan_id)
+        return dict(row) if row else None
+
+    async def trace_events(self, scan_id: str) -> list[dict[str, Any]]:
+        async with self._pool.connection() as conn:
+            return [dict(row) for row in await q.list_trace_events(conn, scan_id)]
+
+    async def save_trace_events(self, events: Sequence[q.TraceEvent]) -> None:
+        async with self._pool.connection() as conn:
+            await q.insert_trace_events(conn, events)
+
+    async def save_published(self, result: PublishedScan) -> None:
+        """Store the confirmation, then mark the scan done (a failed insert leaves it not done)."""
+        async with self._pool.connection() as conn:
+            await q.insert_confirmation(conn, {
+                "scan_id": result["scan_id"],
+                "canonical_url": result["canonical_url"],
+                "identifier": result["identifier"],
+                "title": result["title"],
+                "category_id": None,
+                "dims": dict(result["confirmed"]),
+                "source_method": result["source_method"],
+                "source_url": result["source_url"],
+            })
+            await q.update_scan(conn, result["scan_id"], {
+                "status": "done",
+                "confirmed": dict(result["confirmed"]),
+                "fitbox_url": result["fitbox_url"],
+            })
+
+    async def fail_stale_scans(self, idle_s: float, summary: str) -> list[str]:
+        async with self._pool.connection() as conn:
+            return await q.fail_stale_scans(conn, idle_s, summary)

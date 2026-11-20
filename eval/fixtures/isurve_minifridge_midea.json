@@ -1,0 +1,22 @@
+{
+  "url": "https://isurve.ge/collections/mini-macivari/products/mini-macivari-midea-merd86fgg01-klasi-a",
+  "final_url": "https://isurve.ge/collections/mini-macivari/products/mini-macivari-midea-merd86fgg01-klasi-a",
+  "source": "browser (view-source)",
+  "fetched_at": "2026-11-20T00:08:24+00:00",
+  "canonical_url": "https://isurve.ge/collections/mini-macivari/products/mini-macivari-midea-merd86fgg01-klasi-a",
+  "verified": true,
+  "expected": {
+    "name": "მინი მაცივარი MIDEA MERD86FGG01 კლასი A+",
+    "identity": {
+      "brand": "MIDEA",
+      "model": "MERD86FGG01"
+    },
+    "dimensions_mm": {}
+  },
+  "truth_dimensions_mm": {
+    "width": 440,
+    "depth": 430,
+    "height": 850
+  },
+  "notes": "One combined line 'ზომები (სიგანეxსიღრმეxსიმაღლე): 440*430*850 მმ' (W x D x H): needs the regex parser. Description also says 'მწარმოებელი: MIDEA მოდელი: MERD86FGG01'."
+}

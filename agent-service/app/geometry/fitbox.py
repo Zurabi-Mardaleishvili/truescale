@@ -6,6 +6,8 @@ see their room through the box.
 """
 
 import math
+from collections.abc import Mapping
+from typing import Any
 
 import numpy as np
 import trimesh
@@ -54,3 +56,13 @@ def build_cylinder_glb(diameter_mm: float, height_mm: float) -> bytes:
     mesh.apply_transform(trimesh.transformations.rotation_matrix(-np.pi / 2, [1, 0, 0]))
     mesh.apply_translation([0, height / 2, 0])
     return _to_glb(mesh)
+
+
+def build_fitbox_glb(dims: Mapping[str, Any]) -> bytes:
+    """A box or cylinder GLB from {"shape": ..., "<axis>_mm": ...} (the graph's Dims)."""
+    shape = dims.get("shape")
+    if shape == "box":
+        return build_box_glb(dims["length_mm"], dims["width_mm"], dims["height_mm"])
+    if shape == "cylinder":
+        return build_cylinder_glb(dims["diameter_mm"], dims["height_mm"])
+    raise ValueError(f"Unknown Fit Box shape: {shape!r}")

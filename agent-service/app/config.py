@@ -40,6 +40,8 @@ class Settings:
     allowed_origins: tuple[str, ...]
     enable_browser: bool
     enable_local_embeddings: bool
+    # Development only: serve store pages from eval/fixtures/ instead of the network.
+    dev_fixtures: bool = False
 
 
 def parse_origins(raw: str) -> tuple[str, ...]:
@@ -94,4 +96,5 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         enable_local_embeddings=parse_bool(
             "ENABLE_LOCAL_EMBEDDINGS", env.get("ENABLE_LOCAL_EMBEDDINGS", "false")
         ),
+        dev_fixtures=parse_bool("DEV_FIXTURES", env.get("DEV_FIXTURES", "false")),
     )
