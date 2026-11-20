@@ -1,15 +1,20 @@
 """parse_structured inside the graph: platform fast paths, regex fallback, the Haiku hook, confidence."""
 
+import asyncio
 import json
+from dataclasses import replace
 
 import pytest
+from langgraph.checkpoint.memory import InMemorySaver
 
+from app.budget.scan import ScanCaps
 from app.graph import retry
+from app.graph.build import compile_graph
 from app.graph.nodes.publish import source_method
 from app.graph.nodes.verify import confidence
 from app.tools.jsonld import Dimension
 from tests.fakes import PRODUCT_URL, FakeWeb, page, product_page
-from tests.test_graph import scan
+from tests.test_graph import START, drive, scan
 
 SHOPIFY_HEAD = '<script src="https://cdn.shopify.com/s/theme.js"></script>'
 API_URL = "https://shop.test/products/wardrobe.json"  # PRODUCT_URL's handle is "wardrobe"
@@ -182,6 +187,47 @@ def test_haiku_hook_is_skipped_when_rules_found_something():
     web = FakeWeb([page(product_page(diameter=20))])
     scan(web)
     assert web.llm_calls == []
+
+
+def first_run(web: FakeWeb, **start):
+    async def main():
+        return await drive(compile_graph(InMemorySaver()), {**START, **start}, web)
+
+    return asyncio.run(main())
+
+
+def test_haiku_usage_goes_into_the_state_and_its_trace_event():
+    web = FakeWeb([page(html("<p>A lovely stool, seventy centimetres tall.</p>"))])
+    web.llm_dims = [Dimension("height", 700.0, "llm", "page text", "seventy centimetres tall")]
+    run = first_run(web)
+    assert web.llm_timeouts == [ScanCaps().time_limit_s]
+    usage = run.updates["usage"]
+    assert (usage["llm_calls"], usage["input_tokens"], usage["output_tokens"]) == (1, 900, 120)
+    assert usage["cost_usd"] == pytest.approx(0.00015)
+    events = [e for e in run.events if e["node"] == "parse_structured"]
+    asking = next(e for e in events if e["kind"] == "tool_call" and "Haiku" in e["summary"])
+    assert "input_tokens" not in asking  # the call is reported once, by its result
+    (result,) = [e for e in events if e.get("input_tokens") is not None]
+    assert result["kind"] == "tool_result"
+    assert (result["input_tokens"], result["output_tokens"], result["duration_ms"]) == (900, 120, 800)
+    assert result["cost_usd_estimate"] == pytest.approx(0.00015)
+
+
+def test_haiku_is_skipped_when_the_daily_budget_is_used_up():
+    web = FakeWeb([page(html("<p>A lovely chair in oak.</p>"))])
+    run = first_run(web, llm_allowed=False)
+    assert web.llm_calls == []
+    assert "Skipping the AI page reader: today's AI budget is used up" in run.summaries("decision")
+    assert "usage" not in run.updates
+    assert run.interrupt["dims"] is None
+
+
+def test_haiku_is_skipped_when_the_scan_has_used_its_time():
+    web = FakeWeb([page(html("<p>A lovely chair in oak.</p>"))])
+    web.context = lambda: replace(FakeWeb.context(web), caps=ScanCaps(time_limit_s=0))  # type: ignore[method-assign]
+    run = first_run(web)
+    assert web.llm_calls == []
+    assert "Skipping the AI page reader: this scan reached its time limit" in run.summaries("decision")
 
 
 # --- confidence and source method -------------------------------------------------------------

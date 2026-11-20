@@ -24,6 +24,8 @@ from typing import Any
 from langchain_core.runnables import RunnableConfig
 from langgraph.types import Command
 
+from app.budget.daily import BudgetCheck, DailyBudget
+from app.budget.scan import ScanUsage
 from app.db.queries import TraceEvent
 from app.db.store import ScanStore
 from app.graph.build import RUN_OPTIONS, ScanGraph
@@ -38,6 +40,7 @@ Line = dict[str, Any]
 INTERRUPT_KEY = "__interrupt__"
 FAILED_MESSAGE = "Something went wrong with this scan. Try again, or enter the dimensions yourself."
 WAITING_SUMMARY = "Waiting for you to confirm the dimensions"
+BUDGET_NODE = "budget"
 STALE_AFTER_S = 10 * 60
 STALE_SUMMARY = "Marked as failed: the backend stopped while this scan was running"
 
@@ -113,6 +116,7 @@ class ScanService:
     context: ScanContext
     store: ScanStore
     sink: TraceSink
+    budget: DailyBudget | None = None  # None: no daily cap (tests)
     runs: RunRegistry = field(default_factory=RunRegistry)
 
     def start(self, scan_id: str, url: str, canonical_url: str) -> AsyncIterator[bytes]:
@@ -154,17 +158,23 @@ class ScanService:
         yield {"type": "scan", "scan_id": scan_id, "status": "running"}
         trace = ScanTrace(scan_id, first_seq=0, sink=self.sink)
         outcome = RunOutcome()
-        graph_input = {"scan_id": scan_id, "url": url, "canonical_url": canonical_url, "research_rounds": 0}
+        check = await self._check_budget()
+        if not check.allowed:
+            yield trace_line(trace.record(make_trace(BUDGET_NODE, "decision", check.summary)))
+        graph_input = {
+            "scan_id": scan_id, "url": url, "canonical_url": canonical_url, "research_rounds": 0,
+            "llm_allowed": check.allowed,
+        }
         try:
             async for line in self._graph_lines(graph_input, scan_id, trace, outcome):
                 yield line
             if outcome.interrupt is None:
                 raise RuntimeError("The graph ended without pausing for confirmation.")
-            await self.store.mark_awaiting(scan_id, outcome.interrupt)
+            await self.store.mark_awaiting(scan_id, outcome.interrupt, outcome.updates.get("usage"))
             yield trace_line(trace.record(make_trace("human_confirm", "decision", WAITING_SUMMARY)))
             yield {"type": "awaiting_confirmation", "scan_id": scan_id, **outcome.interrupt}
         except Exception:
-            yield await self._failed(scan_id)
+            yield await self._failed(scan_id, outcome.updates.get("usage"))
 
     async def _confirm_lines(self, scan_id: str, confirmed: Dims, first_seq: int) -> AsyncIterator[Line]:
         yield {"type": "scan", "scan_id": scan_id, "status": "running"}
@@ -180,11 +190,15 @@ class ScanService:
         except Exception:
             yield await self._failed(scan_id)
 
-    async def _failed(self, scan_id: str) -> Line:
-        """Log the error, mark the scan failed (best effort) and build the error line."""
+    async def _check_budget(self) -> BudgetCheck:
+        """Count the scan against today's AI budget; without a budget every scan may use Claude."""
+        return BudgetCheck("ok") if self.budget is None else await self.budget.open_scan()
+
+    async def _failed(self, scan_id: str, usage: ScanUsage | None = None) -> Line:
+        """Log the error, mark the scan failed (best effort, with its Claude usage) and build the error line."""
         log.exception("Scan %s failed", scan_id)
         try:
-            await self.store.mark_failed(scan_id)
+            await self.store.mark_failed(scan_id, usage)
         except Exception:
             log.exception("Could not mark scan %s as failed", scan_id)
         return {"type": "error", "scan_id": scan_id, "message": FAILED_MESSAGE}

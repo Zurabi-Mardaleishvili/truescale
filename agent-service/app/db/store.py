@@ -5,8 +5,11 @@ Each method is one or two round trips to the database in Singapore.
 """
 
 from collections.abc import Mapping, Sequence
+from datetime import date
 from typing import Any, Protocol
 
+from app.budget.daily import DailyDelta
+from app.budget.scan import ScanUsage
 from app.db import queries as q
 from app.db.pool import Pool
 from app.graph.context import PublishedScan
@@ -14,14 +17,28 @@ from app.graph.context import PublishedScan
 
 class ScanStore(Protocol):
     async def create(self, url: str, canonical_url: str, domain: str) -> str: ...
-    async def mark_awaiting(self, scan_id: str, request: Mapping[str, Any]) -> None: ...
-    async def mark_failed(self, scan_id: str) -> None: ...
+    async def mark_awaiting(
+        self, scan_id: str, request: Mapping[str, Any], usage: ScanUsage | None = None
+    ) -> None: ...
+    async def mark_failed(self, scan_id: str, usage: ScanUsage | None = None) -> None: ...
     async def claim_for_confirmation(self, scan_id: str) -> int | None: ...
     async def get(self, scan_id: str) -> dict[str, Any] | None: ...
     async def trace_events(self, scan_id: str) -> list[dict[str, Any]]: ...
     async def save_trace_events(self, events: Sequence[q.TraceEvent]) -> None: ...
     async def save_published(self, result: PublishedScan) -> None: ...
     async def fail_stale_scans(self, idle_s: float, summary: str) -> list[str]: ...
+    async def add_daily_usage(self, day: date, delta: DailyDelta) -> float: ...
+
+
+def usage_fields(usage: ScanUsage | None) -> q.ScanUpdate:
+    """The scan's Claude totals as scans columns (nothing if it made no calls)."""
+    if not usage:
+        return {}
+    return {
+        "input_tokens": usage["input_tokens"],
+        "output_tokens": usage["output_tokens"],
+        "cost_usd_estimate": usage["cost_usd"],
+    }
 
 
 class PgScanStore:
@@ -32,9 +49,13 @@ class PgScanStore:
         async with self._pool.connection() as conn:
             return await q.create_scan(conn, url, canonical_url, domain)
 
-    async def mark_awaiting(self, scan_id: str, request: Mapping[str, Any]) -> None:
-        """Save what the graph found when it pauses for confirmation."""
-        fields: q.ScanUpdate = {"status": "awaiting_confirmation", "identity": request.get("identity") or {}}
+    async def mark_awaiting(
+        self, scan_id: str, request: Mapping[str, Any], usage: ScanUsage | None = None
+    ) -> None:
+        """Save what the graph found (and what its Claude calls used) when it pauses for confirmation."""
+        fields: q.ScanUpdate = {
+            "status": "awaiting_confirmation", "identity": request.get("identity") or {}, **usage_fields(usage)
+        }
         if request.get("dims"):
             fields["dims"] = request["dims"]
         if request.get("confidence") is not None:
@@ -42,9 +63,9 @@ class PgScanStore:
         async with self._pool.connection() as conn:
             await q.update_scan(conn, scan_id, fields)
 
-    async def mark_failed(self, scan_id: str) -> None:
+    async def mark_failed(self, scan_id: str, usage: ScanUsage | None = None) -> None:
         async with self._pool.connection() as conn:
-            await q.update_scan(conn, scan_id, {"status": "failed"})
+            await q.update_scan(conn, scan_id, {"status": "failed", **usage_fields(usage)})
 
     async def claim_for_confirmation(self, scan_id: str) -> int | None:
         async with self._pool.connection() as conn:
@@ -85,3 +106,9 @@ class PgScanStore:
     async def fail_stale_scans(self, idle_s: float, summary: str) -> list[str]:
         async with self._pool.connection() as conn:
             return await q.fail_stale_scans(conn, idle_s, summary)
+
+    async def add_daily_usage(self, day: date, delta: DailyDelta) -> float:
+        async with self._pool.connection() as conn:
+            return await q.add_daily_usage(
+                conn, day, delta["scans"], delta["input_tokens"], delta["output_tokens"], delta["cost_usd"]
+            )

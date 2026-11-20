@@ -7,16 +7,19 @@ run the real graph with fakes. `live_context` wires the real implementations.
 import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from functools import partial
 from typing import TypedDict
 
 import httpx
 
+from app.budget.scan import ScanCaps
 from app.config import Settings
 from app.graph.state import Dims
-from app.llm.extract import extract_dimensions
+from app.llm.claude import Claude
+from app.llm.extract import Extraction, extract_dimensions
 from app.storage.supabase import upload_bytes
+from app.tools.browser import RenderResult, render_page
 from app.tools.fixtures import FixtureLibrary
-from app.tools.jsonld import Dimension
 from app.tools.safe_fetch import FetchResult, safe_fetch
 
 log = logging.getLogger(__name__)
@@ -40,14 +43,19 @@ class ScanContext:
     fetch: Callable[[str], Awaitable[FetchResult]]
     upload_glb: Callable[[str, bytes], Awaitable[str]]  # (path in bucket, bytes) -> public URL
     save_result: Callable[[PublishedScan], Awaitable[None]]
-    # Haiku extraction from page text, used only when the rules find nothing (a stub for now).
-    extract_with_llm: Callable[[str], Awaitable[list[Dimension]]] = extract_dimensions
+    # Haiku reads the page text when the rules find nothing: (text, time limit in s) → Extraction.
+    # None: no Claude (tests, scripts), the step is skipped.
+    extract_with_llm: Callable[[str, float], Awaitable[Extraction]] | None = None
+    caps: ScanCaps = ScanCaps()  # per-scan limits on Claude use (plan 3.8)
+    # Headless Chromium (app/tools/browser.py); None when ENABLE_BROWSER is off or in DEV_FIXTURES mode.
+    render: Callable[[str], Awaitable[RenderResult]] | None = None
 
 
 def live_context(
     http: httpx.AsyncClient,
     settings: Settings,
     save_result: Callable[[PublishedScan], Awaitable[None]],
+    claude: Claude | None = None,
 ) -> ScanContext:
     async def upload_glb(path: str, data: bytes) -> str:
         return await upload_bytes(
@@ -59,4 +67,8 @@ def live_context(
         library = FixtureLibrary()
         log.warning("DEV_FIXTURES is on: store pages come from eval/fixtures (%s)", ", ".join(library.names()))
         fetch = library.fetch
-    return ScanContext(fetch=fetch, upload_glb=upload_glb, save_result=save_result)
+    render = render_page if settings.enable_browser and not settings.dev_fixtures else None
+    extract = partial(extract_dimensions, claude) if claude is not None else None
+    return ScanContext(
+        fetch=fetch, upload_glb=upload_glb, save_result=save_result, render=render, extract_with_llm=extract
+    )

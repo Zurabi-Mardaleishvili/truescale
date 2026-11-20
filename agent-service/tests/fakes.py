@@ -2,11 +2,16 @@
 
 import json
 from collections.abc import Mapping, Sequence
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
+from app.budget.daily import DailyDelta
+from app.budget.scan import ScanUsage
 from app.db.queries import TraceEvent
 from app.graph.context import PublishedScan, ScanContext
+from app.llm.claude import CallUsage
+from app.llm.extract import Extraction, LlmEvent
+from app.tools.browser import RenderResult
 from app.tools.jsonld import Dimension
 from app.tools.safe_fetch import FetchResult
 
@@ -39,6 +44,10 @@ def page(html: str, status: int = 200, url: str = PRODUCT_URL) -> FetchResult:
     return FetchResult(url=url, status=status, headers={}, html=html)
 
 
+def rendered(html: str, status: int | None = 200, url: str = PRODUCT_URL, expanded: int = 0) -> RenderResult:
+    return RenderResult(url=url, status=status, html=html, text="", expanded=expanded, network_idle=True, duration_ms=1200)
+
+
 class FakeWeb:
     """Scripted fetch and upload results; records every call."""
 
@@ -46,6 +55,7 @@ class FakeWeb:
         self,
         fetches: Sequence[FetchResult | Exception] = (),
         upload_errors: Sequence[Exception] = (),
+        renders: Sequence[RenderResult | Exception] | None = None,  # None: the browser is off
     ) -> None:
         self._fetches = list(fetches) or [page(product_page(width=60, depth=42.5, height=170))]
         self._upload_errors = list(upload_errors)
@@ -55,6 +65,10 @@ class FakeWeb:
         self.save_error: Exception | None = None
         self.llm_dims: list[Dimension] = []  # what the Haiku stand-in returns
         self.llm_calls: list[str] = []
+        self.llm_timeouts: list[float] = []
+        self.llm_usage = CallUsage("claude-haiku-5-5", input_tokens=900, output_tokens=120, cost_usd=0.00015, duration_ms=800)
+        self._renders = list(renders) if renders is not None else None
+        self.rendered: list[str] = []
 
     async def fetch(self, url: str) -> FetchResult:
         self.fetched.append(url)
@@ -74,14 +88,26 @@ class FakeWeb:
             raise self.save_error
         self.published.append(result)
 
-    async def extract_with_llm(self, text: str) -> list[Dimension]:
+    async def render(self, url: str) -> RenderResult:
+        self.rendered.append(url)
+        assert self._renders, "no render scripted"
+        result = self._renders.pop(0) if len(self._renders) > 1 else self._renders[0]
+        if isinstance(result, Exception):
+            raise result
+        return result
+
+    async def extract_with_llm(self, text: str, timeout_s: float) -> Extraction:
+        """One Haiku call's worth of usage and a tool_result event, like the real extractor."""
         self.llm_calls.append(text)
-        return self.llm_dims
+        self.llm_timeouts.append(timeout_s)
+        summary = f"AI page reader (Haiku) found {len(self.llm_dims)} dimension values in the page text"
+        return Extraction(list(self.llm_dims), [self.llm_usage], [LlmEvent("tool_result", summary, self.llm_usage)])
 
     def context(self) -> ScanContext:
         return ScanContext(
             fetch=self.fetch, upload_glb=self.upload_glb, save_result=self.save_result,
             extract_with_llm=self.extract_with_llm,
+            render=self.render if self._renders is not None else None,
         )
 
 
@@ -93,6 +119,8 @@ class MemoryStore:
         self.events: dict[tuple[str, int], TraceEvent] = {}
         self._counter = 0
         self._web = web
+        self.daily: dict[date, DailyDelta] = {}
+        self.daily_error: Exception | None = None
 
     async def create(self, url: str, canonical_url: str, domain: str) -> str:
         self._counter += 1
@@ -104,16 +132,25 @@ class MemoryStore:
         }
         return scan_id
 
-    async def mark_awaiting(self, scan_id: str, request: Mapping[str, Any]) -> None:
+    async def mark_awaiting(self, scan_id: str, request: Mapping[str, Any], usage: ScanUsage | None = None) -> None:
         self.scans[scan_id].update(
             status="awaiting_confirmation",
             identity=request.get("identity"),
             dims=request.get("dims"),
             confidence=request.get("confidence"),
+            usage=usage,
         )
 
-    async def mark_failed(self, scan_id: str) -> None:
-        self.scans[scan_id]["status"] = "failed"
+    async def mark_failed(self, scan_id: str, usage: ScanUsage | None = None) -> None:
+        self.scans[scan_id].update(status="failed", usage=usage)
+
+    async def add_daily_usage(self, day: date, delta: DailyDelta) -> float:
+        if self.daily_error:
+            raise self.daily_error
+        row = self.daily.setdefault(day, {"scans": 0, "input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0})
+        for key, value in delta.items():
+            row[key] += value  # type: ignore[literal-required]
+        return row["cost_usd"]
 
     async def claim_for_confirmation(self, scan_id: str) -> int | None:
         scan = self.scans.get(scan_id)

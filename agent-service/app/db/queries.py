@@ -8,7 +8,7 @@ The pool's connections are autocommit, so each call commits on its own.
 
 import secrets
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Literal, NotRequired, TypedDict
 
 from psycopg import AsyncConnection, sql
@@ -191,6 +191,28 @@ async def list_trace_events(conn: Conn, scan_id: str, after_seq: int = -1) -> li
         (scan_id, after_seq),
     )
     return await cur.fetchall()
+
+
+_ADD_DAILY_USAGE = """
+insert into daily_usage as d (date, scans, input_tokens, output_tokens, cost_usd_estimate)
+values (%s, %s, %s, %s, %s)
+on conflict (date) do update set
+    scans = d.scans + excluded.scans,
+    input_tokens = d.input_tokens + excluded.input_tokens,
+    output_tokens = d.output_tokens + excluded.output_tokens,
+    cost_usd_estimate = d.cost_usd_estimate + excluded.cost_usd_estimate
+returning cost_usd_estimate
+"""
+
+
+async def add_daily_usage(
+    conn: Conn, day: date, scans: int, input_tokens: int, output_tokens: int, cost_usd: float
+) -> float:
+    """Add to the day's totals (creating its row) and return the day's estimated cost, in one round trip."""
+    cur = await conn.execute(_ADD_DAILY_USAGE, (day, scans, input_tokens, output_tokens, cost_usd))
+    row = await cur.fetchone()
+    assert row is not None
+    return float(row["cost_usd_estimate"])
 
 
 async def insert_confirmation(conn: Conn, confirmation: NewConfirmation) -> int:

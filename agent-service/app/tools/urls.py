@@ -1,6 +1,6 @@
 """Canonical URLs: the key for the result cache and past confirmations (plan 3.8, 4)."""
 
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+from urllib.parse import parse_qsl, unquote, urlencode, urlsplit, urlunsplit
 
 TRACKING_PARAMS = frozenset({
     "fbclid", "gclid", "gclsrc", "dclid", "gbraid", "wbraid", "msclkid", "yclid",
@@ -35,3 +35,8 @@ def domain_of(url: str) -> str:
     """The lowercase host without a leading 'www.' (for the scans.domain column)."""
     host = (urlsplit(url.strip()).hostname or "").lower()
     return host.removeprefix("www.")
+
+
+def same_page_key(url: str) -> str:
+    """Canonical URL with percent-encoding undone: a pasted Georgian path equals its encoded form."""
+    return unquote(canonical_url(url))

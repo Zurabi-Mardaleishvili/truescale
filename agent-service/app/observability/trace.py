@@ -23,6 +23,7 @@ from typing import Any, TypedDict, get_args
 from langgraph.errors import GraphBubbleUp
 
 from app.db.queries import TraceEvent, TraceKind
+from app.llm.claude import CallUsage
 
 log = logging.getLogger(__name__)
 
@@ -71,6 +72,23 @@ def make_trace(
     }
     trace.update({k: v for k, v in metrics.items() if v is not None})  # type: ignore[typeddict-item]
     return trace
+
+
+def call_metrics(usage: CallUsage | None) -> dict[str, Any]:
+    """A Claude call's tokens, estimated cost and time as trace-event metrics (none without a call).
+
+    input_tokens counts every prompt token, cached ones included; the cost
+    accounts for the cache rates. Each call is reported by exactly one event,
+    so a scan's events add up to its total.
+    """
+    if usage is None:
+        return {}
+    return {
+        "input_tokens": usage.prompt_tokens,
+        "output_tokens": usage.output_tokens,
+        "cost_usd_estimate": round(usage.cost_usd, 6),
+        "duration_ms": usage.duration_ms,
+    }
 
 
 def emit(writer: StreamWriter, node: str, kind: TraceKind, summary: str, **metrics: Any) -> None:

@@ -6,7 +6,7 @@ Skipped unless DATABASE_URL is set and sql/schema.sql has been applied. Run with
 
 import asyncio
 import os
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from psycopg import AsyncConnection
@@ -124,5 +124,18 @@ def test_fail_stale_scans_uses_last_activity_and_adds_a_trace_event():
         assert (await q.get_scan(conn, waiting))["status"] == "awaiting_confirmation"
         events = await q.list_trace_events(conn, stale)
         assert [(e["seq"], e["node"], e["kind"], e["summary"]) for e in events][-1] == (1, "backend", "error", "backend stopped")
+
+    run_in_rolled_back_transaction(test)
+
+
+def test_add_daily_usage_accumulates_per_day():
+    async def test(conn):
+        day = date(1999, 1, 1)  # a day no real scan has; the transaction rolls back anyway
+        assert await q.add_daily_usage(conn, day, 1, 0, 0, 0.0) == 0.0
+        assert await q.add_daily_usage(conn, day, 0, 1200, 300, 0.25) == pytest.approx(0.25)
+        assert await q.add_daily_usage(conn, day, 1, 800, 100, 0.125) == pytest.approx(0.375)
+        cur = await conn.execute("select * from daily_usage where date = %s", (day,))
+        row = await cur.fetchone()
+        assert (row["scans"], row["input_tokens"], row["output_tokens"]) == (2, 2000, 400)
 
     run_in_rolled_back_transaction(test)

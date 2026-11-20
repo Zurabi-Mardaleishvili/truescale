@@ -134,3 +134,16 @@ def test_platform_api_answer_is_served_from_its_api_json(tmp_path):
     api = asyncio.run(library.fetch(api_url))
     assert page.html == "<html>desk</html>"
     assert (api.url, json.loads(api.html)) == (api_url, {"product": {"title": "Desk"}})
+
+
+def test_live_context_reads_with_haiku_only_when_given_claude():
+    from app.llm.claude import Claude
+    from tests.claude_fakes import FakeAnthropic, tool_call
+
+    settings = load_settings(ENV)
+    assert live_context(httpx.AsyncClient(), settings, _noop).extract_with_llm is None
+    fake = FakeAnthropic(tool_call({"dimensions": []}))
+    extract = live_context(httpx.AsyncClient(), settings, _noop, Claude(fake)).extract_with_llm
+    assert extract is not None
+    result = asyncio.run(extract("A chair.", 10.0))
+    assert result.dimensions == [] and len(fake.requests) == 1

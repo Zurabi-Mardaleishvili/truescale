@@ -1,0 +1,93 @@
+"""Per-scan caps on Claude use (plan section 3.8).
+
+A scan's running totals live in the graph state (ScanState.usage), so they
+survive the confirmation interrupt and every node sees what earlier ones
+spent. Caps are checked before each Claude call: a call that starts under
+the caps may end a little over them, and the next one doesn't start. When a
+cap is hit, the AI step is skipped and the scan goes on to manual entry.
+"""
+
+from dataclasses import dataclass
+from typing import Any, TypedDict
+
+from app.llm.claude import CallUsage
+
+WEB_SEARCH_TOOL = "web_search_20260209"
+WEB_FETCH_TOOL = "web_fetch_20260209"
+
+
+@dataclass(frozen=True)
+class ScanCaps:
+    max_tool_calls: int = 6  # the research agent's own tools (render_page, report_candidates, ...)
+    web_search_max_uses: int = 3
+    web_fetch_max_uses: int = 3
+    time_limit_s: float = 60.0  # wall time spent in Claude calls
+    max_tokens: int = 60_000  # prompt + output tokens, all calls of the scan
+
+
+class ScanUsage(TypedDict):
+    llm_calls: int
+    input_tokens: int  # all prompt tokens, cached ones included
+    output_tokens: int
+    cost_usd: float
+    llm_ms: int
+    tool_calls: int
+    web_searches: int
+    web_fetches: int
+
+
+def empty_usage() -> ScanUsage:
+    return {
+        "llm_calls": 0, "input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0,
+        "llm_ms": 0, "tool_calls": 0, "web_searches": 0, "web_fetches": 0,
+    }
+
+
+def current_usage(state: dict[str, Any] | Any) -> ScanUsage:
+    """The scan's totals so far (zero before the first call)."""
+    return {**empty_usage(), **(state.get("usage") or {})}  # type: ignore[typeddict-item]
+
+
+def add_calls(usage: ScanUsage, calls: list[CallUsage], tool_calls: int = 0) -> ScanUsage:
+    """New totals with these calls (and client tool calls) added."""
+    total = dict(usage)
+    for call in calls:
+        total["llm_calls"] += 1
+        total["input_tokens"] += call.prompt_tokens
+        total["output_tokens"] += call.output_tokens
+        total["cost_usd"] = round(total["cost_usd"] + call.cost_usd, 6)
+        total["llm_ms"] += call.duration_ms
+        total["web_searches"] += call.web_search_requests
+        total["web_fetches"] += call.web_fetch_requests
+    total["tool_calls"] += tool_calls
+    return total  # type: ignore[return-value]
+
+
+def remaining_s(usage: ScanUsage, caps: ScanCaps) -> float:
+    return max(0.0, caps.time_limit_s - usage["llm_ms"] / 1000)
+
+
+def cap_reached(usage: ScanUsage, caps: ScanCaps) -> str | None:
+    """The first cap the scan has used up, in words for the trace; None if Claude may be called."""
+    if usage["input_tokens"] + usage["output_tokens"] >= caps.max_tokens:
+        return "token"
+    if remaining_s(usage, caps) <= 0:
+        return "time"
+    if usage["tool_calls"] >= caps.max_tool_calls:
+        return "tool call"
+    return None
+
+
+def web_tools(usage: ScanUsage, caps: ScanCaps) -> list[dict[str, Any]]:
+    """Claude's web search and web fetch server tools, limited to the uses the scan has left.
+
+    A tool with no uses left is not offered at all.
+    """
+    tools = []
+    searches = caps.web_search_max_uses - usage["web_searches"]
+    fetches = caps.web_fetch_max_uses - usage["web_fetches"]
+    if searches > 0:
+        tools.append({"type": WEB_SEARCH_TOOL, "name": "web_search", "max_uses": searches})
+    if fetches > 0:
+        tools.append({"type": WEB_FETCH_TOOL, "name": "web_fetch", "max_uses": fetches})
+    return tools

@@ -1,0 +1,154 @@
+"""Per-scan caps and the daily budget."""
+
+import asyncio
+from datetime import date
+
+import pytest
+
+from app.budget.daily import BUDGET_SUMMARIES, BudgetCheck, DailyBudget
+from app.budget.scan import (
+    WEB_FETCH_TOOL,
+    WEB_SEARCH_TOOL,
+    ScanCaps,
+    add_calls,
+    cap_reached,
+    current_usage,
+    empty_usage,
+    remaining_s,
+    web_tools,
+)
+from app.llm.claude import CallUsage
+from tests.fakes import MemoryStore
+
+DAY = date(2026, 11, 28)
+CAPS = ScanCaps(max_tool_calls=4, web_search_max_uses=3, web_fetch_max_uses=2, time_limit_s=60, max_tokens=10_000)
+
+
+def call(prompt: int = 1000, output: int = 100, cost: float = 0.01, ms: int = 2000, **kw) -> CallUsage:
+    return CallUsage("claude-sonnet-5-5", input_tokens=prompt, output_tokens=output, cost_usd=cost, duration_ms=ms, **kw)
+
+
+# --- per-scan caps -------------------------------------------------------------------------------
+
+
+def test_add_calls_sums_tokens_cost_time_and_tools():
+    usage = add_calls(empty_usage(), [call(cache_read_tokens=500, web_search_requests=2), call(web_fetch_requests=1)], tool_calls=3)
+    assert usage == {
+        "llm_calls": 2, "input_tokens": 2500, "output_tokens": 200, "cost_usd": 0.02,
+        "llm_ms": 4000, "tool_calls": 3, "web_searches": 2, "web_fetches": 1,
+    }
+
+
+def test_add_calls_does_not_change_its_input():
+    usage = empty_usage()
+    add_calls(usage, [call()])
+    assert usage == empty_usage()
+
+
+def test_current_usage_defaults_to_zero():
+    assert current_usage({}) == empty_usage()
+    assert current_usage({"usage": {**empty_usage(), "llm_calls": 2}})["llm_calls"] == 2
+
+
+def test_caps():
+    assert cap_reached(empty_usage(), CAPS) is None
+    assert cap_reached(add_calls(empty_usage(), [call(prompt=9000, output=1000)]), CAPS) == "token"
+    assert cap_reached(add_calls(empty_usage(), [call(ms=60_000)]), CAPS) == "time"
+    assert cap_reached(add_calls(empty_usage(), [], tool_calls=4), CAPS) == "tool call"
+
+
+def test_remaining_time():
+    assert remaining_s(empty_usage(), CAPS) == 60
+    assert remaining_s(add_calls(empty_usage(), [call(ms=45_500)]), CAPS) == pytest.approx(14.5)
+    assert remaining_s(add_calls(empty_usage(), [call(ms=90_000)]), CAPS) == 0
+
+
+def test_web_tools_offer_only_the_uses_left():
+    assert web_tools(empty_usage(), CAPS) == [
+        {"type": WEB_SEARCH_TOOL, "name": "web_search", "max_uses": 3},
+        {"type": WEB_FETCH_TOOL, "name": "web_fetch", "max_uses": 2},
+    ]
+    used = add_calls(empty_usage(), [call(web_search_requests=2, web_fetch_requests=2)])
+    assert web_tools(used, CAPS) == [{"type": WEB_SEARCH_TOOL, "name": "web_search", "max_uses": 1}]
+
+
+# --- the daily budget ----------------------------------------------------------------------------
+
+
+def budget(store: MemoryStore, limit: float = 1.0) -> DailyBudget:
+    return DailyBudget(limit, store.add_daily_usage, today=lambda: DAY)
+
+
+def test_open_scan_counts_the_scan_and_allows_under_the_limit():
+    store = MemoryStore()
+    check = asyncio.run(budget(store).open_scan())
+    assert check == BudgetCheck("ok") and check.allowed and check.summary == ""
+    assert store.daily[DAY]["scans"] == 1
+
+
+def test_open_scan_refuses_once_the_limit_is_reached():
+    store = MemoryStore()
+    store.daily[DAY] = {"scans": 5, "input_tokens": 0, "output_tokens": 0, "cost_usd": 1.0}
+    check = asyncio.run(budget(store).open_scan())
+    assert not check.allowed
+    assert check.summary == BUDGET_SUMMARIES["spent"]
+    assert store.daily[DAY]["scans"] == 6  # still counted
+
+
+def test_zero_budget_turns_ai_off():
+    assert not asyncio.run(budget(MemoryStore(), limit=0).open_scan()).allowed
+
+
+def test_open_scan_fails_closed_when_the_database_is_down():
+    store = MemoryStore()
+    store.daily_error = OSError("no route")
+    check = asyncio.run(budget(store).open_scan())
+    assert check.state == "unavailable" and not check.allowed
+
+
+def test_recorded_calls_are_written_together_in_the_background():
+    store = MemoryStore()
+
+    async def main():
+        daily = budget(store)
+        daily.start()
+        daily.record(call(prompt=1000, output=100, cost=0.25))
+        daily.record(call(prompt=500, output=50, cost=0.5))
+        assert await daily.flush()
+        await daily.close()
+
+    asyncio.run(main())
+    assert store.daily[DAY] == {"scans": 0, "input_tokens": 1500, "output_tokens": 150, "cost_usd": 0.75}
+
+
+def test_unsaved_costs_count_against_the_budget():
+    store = MemoryStore()
+
+    async def main():
+        daily = budget(store)  # writer not started: nothing is saved yet
+        daily.record(call(cost=0.6))
+        first = await daily.open_scan()
+        daily.record(call(cost=0.6))
+        return first, await daily.open_scan()
+
+    first, second = asyncio.run(main())
+    assert first.allowed and not second.allowed
+    assert store.daily[DAY]["cost_usd"] == 0  # only the scan counts reached the database
+
+
+def test_failed_writes_are_logged_and_still_counted_in_memory(caplog):
+    store = MemoryStore()
+
+    async def main():
+        daily = budget(store)
+        daily.start()
+        store.daily_error = OSError("down")
+        daily.record(call(cost=2.0))
+        assert await daily.flush()
+        store.daily_error = None
+        check = await daily.open_scan()
+        await daily.close()
+        return check
+
+    assert not asyncio.run(main()).allowed
+    assert "Could not save daily usage" in caplog.text

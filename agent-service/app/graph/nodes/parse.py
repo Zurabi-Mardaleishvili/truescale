@@ -13,13 +13,14 @@ from typing import Any
 
 from langgraph.runtime import Runtime
 
+from app.budget.scan import ScanCaps, ScanUsage, add_calls, cap_reached, current_usage, remaining_s
 from app.graph.context import ScanContext
 from app.graph.dims import assemble_dims, describe_dims, describe_partial
 from app.graph.ingest import PLATFORM_NAMES, PageAnalysis, Selection, add_structured, analyse_page, page_identity, run_rules
 from app.graph.nodes.fetch import fetch_store_url, status_text
 from app.graph.retry import RetryableStatus
 from app.graph.state import ScanState
-from app.observability.trace import StreamWriter, emit, traced
+from app.observability.trace import StreamWriter, call_metrics, emit, traced
 from app.safety.ssrf import BlockedURL
 from app.tools.jsonld import ProductData
 from app.tools.platforms import PlatformPage, PlatformProduct, platform_product
@@ -78,14 +79,41 @@ async def platform_step(runtime: Runtime[ScanContext], analysis: PageAnalysis, u
     return product
 
 
-async def _llm_step(selection: Selection, runtime: Runtime[ScanContext], text: str) -> None:
-    """Haiku, only when the rules found nothing at all (a stub for now: app/llm/extract.py)."""
+NOTHING_FOUND = "No dimensions in the store's data or the page text"
+
+
+def llm_skip_reason(state: ScanState, caps: ScanCaps, usage: ScanUsage) -> str | None:
+    """Why the AI page reader may not run for this scan, in words for the trace; None if it may."""
+    if not state.get("llm_allowed", True):
+        return "Skipping the AI page reader: today's AI budget is used up"
+    if (cap := cap_reached(usage, caps)) is not None:
+        return f"Skipping the AI page reader: this scan reached its {cap} limit"
+    return None
+
+
+async def _llm_step(
+    selection: Selection, state: ScanState, runtime: Runtime[ScanContext], text: str
+) -> ScanUsage | None:
+    """Haiku, only when the rules found nothing at all. Returns the scan's new usage if it called Claude."""
     if selection.values or not text:
-        return
-    found = await runtime.context.extract_with_llm(text)
-    add_structured(selection, found)
-    if not found:
-        selection.notes.append(("decision", "No dimensions in the store's data or the page text"))
+        return None
+    usage, caps = current_usage(state), runtime.context.caps
+    extract = runtime.context.extract_with_llm
+    if extract is None:  # no Claude in this context (tests, scripts)
+        selection.notes.append(("decision", NOTHING_FOUND))
+        return None
+    if (skip := llm_skip_reason(state, caps, usage)) is not None:
+        emit(runtime.stream_writer, NODE, "decision", skip)
+        selection.notes.append(("decision", NOTHING_FOUND))
+        return None
+    emit(runtime.stream_writer, NODE, "tool_call", "Asking the AI page reader (Haiku) to find the size in the page text")
+    extraction = await extract(text, remaining_s(usage, caps))
+    for event in extraction.events:
+        emit(runtime.stream_writer, NODE, event.kind, event.summary, **call_metrics(event.usage))
+    add_structured(selection, extraction.dimensions)
+    if not extraction.dimensions:
+        selection.notes.append(("decision", NOTHING_FOUND))
+    return add_calls(usage, extraction.calls) if extraction.calls else None
 
 
 def _report(writer: StreamWriter, selection: Selection) -> tuple[Any, list[str]]:
@@ -115,12 +143,12 @@ async def parse_structured(state: ScanState, runtime: Runtime[ScanContext]) -> d
     emit(writer, NODE, "tool_result", found_summary(product))
 
     selection = await asyncio.to_thread(run_rules, analysis, platform)
-    await _llm_step(selection, runtime, analysis.text)
+    usage = await _llm_step(selection, state, runtime, analysis.text)
     dims, missing = _report(writer, selection)
 
     images = list(dict.fromkeys([*(platform.images if platform else []), *product.images]))
     page.update(name=product.name or (platform.name if platform else None), images=images[:MAX_IMAGES])
-    return {
+    return ({"usage": usage} if usage is not None else {}) | {
         "page": page,
         "identity": page_identity(analysis, platform),
         # Evidence is public (GET /scans/{id}): cite the page without tracking parameters.

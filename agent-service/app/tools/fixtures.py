@@ -11,18 +11,16 @@ A URL without a fixture is never fetched: the scan falls back to manual entry.
 import gzip
 import json
 from pathlib import Path
-from urllib.parse import unquote
 
 from app.tools.safe_fetch import FetchError, FetchResult
-from app.tools.urls import canonical_url
+from app.tools.urls import same_page_key
 
 FIXTURES_DIR = Path(__file__).resolve().parents[3] / "eval" / "fixtures"
 FIXTURE_HEADER = "x-truescale-fixture"  # set on fixture results, so the trace can say so
 URL_FIELDS = ("url", "final_url", "canonical_url")
 
 
-def match_key(url: str) -> str:
-    return unquote(canonical_url(url))
+match_key = same_page_key
 
 
 class NoFixture(FetchError):

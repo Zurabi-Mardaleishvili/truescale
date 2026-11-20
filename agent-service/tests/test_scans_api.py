@@ -15,6 +15,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from starlette.requests import Request
 
 from app.api.runs import STALE_SUMMARY, ScanService, fail_stale_scans
+from app.budget.daily import BUDGET_SUMMARIES, DailyBudget
 from app.graph import retry
 from app.graph.build import compile_graph
 from app.graph.context import ScanContext
@@ -61,7 +62,7 @@ def make_api(monkeypatch) -> Iterator[Any]:
     limiter.reset()
     stack = ExitStack()
 
-    def make(web: FakeWeb | None = None) -> Api:
+    def make(web: FakeWeb | None = None, budget_usd: float | None = None) -> Api:
         web = web or FakeWeb()
         store = MemoryStore(web)
         main = importlib.reload(importlib.import_module("app.main"))
@@ -70,8 +71,14 @@ def make_api(monkeypatch) -> Iterator[Any]:
         async def fake_lifespan(app):
             sink = TraceSink(store.save_trace_events)
             sink.start()
-            context = ScanContext(fetch=web.fetch, upload_glb=web.upload_glb, save_result=store.save_published)
-            app.state.scans = ScanService(graph=compile_graph(InMemorySaver()), context=context, store=store, sink=sink)
+            context = ScanContext(
+                fetch=web.fetch, upload_glb=web.upload_glb, save_result=store.save_published,
+                extract_with_llm=web.extract_with_llm,
+            )
+            budget = None if budget_usd is None else DailyBudget(budget_usd, store.add_daily_usage)
+            app.state.scans = ScanService(
+                graph=compile_graph(InMemorySaver()), context=context, store=store, sink=sink, budget=budget
+            )
             yield
             await app.state.scans.runs.shutdown()
             await sink.close()
@@ -396,3 +403,50 @@ def test_cleanup_errors_never_stop_startup():
             raise ConnectionError("database away")
 
     assert asyncio.run(fail_stale_scans(Broken())) == []
+
+
+# --- Claude usage and the daily budget ----------------------------------------------------
+
+
+NO_DIMS_PAGE = "<html><body><p>A lovely chair in oak.</p></body></html>"
+
+
+def test_ai_usage_is_saved_on_the_scan_and_in_its_trace(make_api):
+    api = make_api(FakeWeb([page(NO_DIMS_PAGE)]), budget_usd=1.0)
+    events = lines(api.scan())
+    assert events[-1]["type"] == "awaiting_confirmation"
+    assert api.web.llm_calls == ["A lovely chair in oak."]
+    usage = api.store.scans["scan1"]["usage"]
+    assert (usage["input_tokens"], usage["output_tokens"]) == (900, 120)
+    costed = [e for e in events if e["type"] == "trace" and "cost_usd_estimate" in e]
+    assert len(costed) == 1 and costed[0]["input_tokens"] == 900
+    assert sum(e["cost_usd_estimate"] for e in costed) == pytest.approx(usage["cost_usd"])
+    assert api.store.daily[datetime.now(UTC).date()]["scans"] == 1
+
+
+def test_scan_over_the_daily_budget_takes_the_deterministic_path(make_api):
+    api = make_api(FakeWeb([page(NO_DIMS_PAGE)]), budget_usd=0.0)
+    events = lines(api.scan())
+    traces = [e for e in events if e["type"] == "trace"]
+    assert (traces[0]["node"], traces[0]["kind"], traces[0]["summary"]) == ("budget", "decision", BUDGET_SUMMARIES["spent"])
+    assert "Skipping the AI page reader: today's AI budget is used up" in [t["summary"] for t in traces]
+    assert api.web.llm_calls == []
+    assert events[-1]["type"] == "awaiting_confirmation"
+    assert api.store.scans["scan1"]["usage"] is None
+
+
+def test_budget_notice_shows_even_when_no_ai_step_is_needed(make_api):
+    api = make_api(budget_usd=0.0)  # JSON-LD has the dims: no AI step to skip
+    events = lines(api.scan())
+    traces = [e for e in events if e["type"] == "trace"]
+    assert traces[0]["node"] == "budget"
+    assert not any("AI page reader" in t["summary"] for t in traces)
+    assert events[-1]["dims"] == {"shape": "box", **BOX_DIMS}
+
+
+def test_budget_check_failure_means_no_ai(make_api):
+    api = make_api(FakeWeb([page(NO_DIMS_PAGE)]), budget_usd=1.0)
+    api.store.daily_error = OSError("database down")
+    events = lines(api.scan())
+    assert any(e.get("summary") == BUDGET_SUMMARIES["unavailable"] for e in events)
+    assert api.web.llm_calls == []

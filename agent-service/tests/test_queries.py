@@ -6,7 +6,9 @@ import pytest
 from psycopg.types.json import Jsonb
 
 from app.db.queries import (
+    _ADD_DAILY_USAGE,
     _INSERT_TRACE,
+    add_daily_usage,
     _adapt_scan_value,
     _scan_update_query,
     insert_trace_events,
@@ -50,3 +52,27 @@ def test_insert_trace_events_with_no_events_does_nothing():
 
 def test_trace_insert_skips_duplicates():
     assert "on conflict (scan_id, seq) do nothing" in _INSERT_TRACE
+
+
+def test_add_daily_usage_upserts_and_returns_the_day_total():
+    from datetime import date
+    from decimal import Decimal
+
+    class Cursor:
+        async def fetchone(self):
+            return {"cost_usd_estimate": Decimal("0.123456")}
+
+    class Conn:
+        def __init__(self):
+            self.calls = []
+
+        async def execute(self, query, params):
+            self.calls.append((query, params))
+            return Cursor()
+
+    conn = Conn()
+    total = asyncio.run(add_daily_usage(conn, date(2026, 11, 28), 1, 10, 2, 0.5))  # type: ignore[arg-type]
+    assert total == 0.123456
+    assert conn.calls == [(_ADD_DAILY_USAGE, (date(2026, 11, 28), 1, 10, 2, 0.5))]
+    assert "on conflict (date) do update" in _ADD_DAILY_USAGE
+    assert "returning cost_usd_estimate" in _ADD_DAILY_USAGE

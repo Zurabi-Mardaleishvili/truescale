@@ -2,6 +2,8 @@
 
 from typing import Any, Literal, NotRequired, TypedDict
 
+from app.budget.scan import ScanUsage
+
 Shape = Literal["box", "cylinder"]
 
 
@@ -49,3 +51,7 @@ class ScanState(TypedDict, total=False):
     confirmed: Dims | None
     fitbox_glb: bytes | None  # between build_fitbox and publish; publish clears it
     fitbox_url: str | None
+    # False when the daily AI budget is used up: deterministic steps only. ScanService
+    # always sets it; a missing value (graph tests) means allowed.
+    llm_allowed: bool
+    usage: ScanUsage  # Claude use so far: tokens, cost, time (app/budget/scan.py)

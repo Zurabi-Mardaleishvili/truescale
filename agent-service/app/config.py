@@ -2,7 +2,8 @@
 
 Variable names match agent-service/.env.example and plan section 11.
 Errors name the variable and the problem, never its value.
-LANGSMITH_* variables are read directly by LangChain, so they aren't here.
+LANGSMITH_TRACING is read here (off by default); LangSmith itself reads the
+other LANGSMITH_* variables.
 """
 
 import os
@@ -28,6 +29,31 @@ class ConfigError(RuntimeError):
     """Raised at startup when environment variables are missing or invalid."""
 
 
+# --- Claude prices (plan section 3.8: the daily budget is estimated from these) -------------
+
+
+@dataclass(frozen=True)
+class ModelPrice:
+    """US dollars per million tokens."""
+
+    input: float
+    output: float
+    cache_write_5m: float  # usually 1.25 × input
+    cache_write_1h: float  # usually 2 × input
+    cache_read: float  # usually 0.1 × input
+
+
+# Checked against https://platform.claude.com/docs/en/about-claude/pricing on 2026-11-21.
+# Haiku has a higher rate for prompts over 100K tokens; scans trim the page text far
+# below that (app/llm/extract.py), so only the standard rate is listed.
+MODEL_PRICES: dict[str, ModelPrice] = {
+    "claude-haiku-5-5": ModelPrice(input=0.10, output=0.50, cache_write_5m=0.125, cache_write_1h=0.20, cache_read=0.01),
+    "claude-sonnet-5-5": ModelPrice(input=2.00, output=10.00, cache_write_5m=2.50, cache_write_1h=4.00, cache_read=0.10),
+}
+WEB_SEARCH_USD_PER_1K = 10.00  # per 1,000 web searches (web fetch costs only its tokens)
+PRICES_CONFIRMED = True  # set to False when prices change and need checking; startup then logs a warning
+
+
 @dataclass(frozen=True)
 class Settings:
     # repr=False keeps secrets out of logs and tracebacks.
@@ -42,6 +68,7 @@ class Settings:
     enable_local_embeddings: bool
     # Development only: serve store pages from eval/fixtures/ instead of the network.
     dev_fixtures: bool = False
+    langsmith_tracing: bool = False  # LANGSMITH_TRACING; app/observability/langsmith.py
 
 
 def parse_origins(raw: str) -> tuple[str, ...]:
@@ -81,6 +108,9 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
             "Missing required environment variables: " + ", ".join(missing)
             + ". See agent-service/.env.example and start the backend with --env-file .env."
         )
+    tracing = parse_bool("LANGSMITH_TRACING", env.get("LANGSMITH_TRACING", "false"))
+    if tracing and not env.get("LANGSMITH_API_KEY", "").strip():
+        raise ConfigError("LANGSMITH_TRACING is on but LANGSMITH_API_KEY is missing.")
     origins = parse_origins(env.get("ALLOWED_ORIGINS", DEFAULT_ALLOWED_ORIGINS))
     if not origins:
         raise ConfigError("ALLOWED_ORIGINS must list at least one origin.")
@@ -97,4 +127,5 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
             "ENABLE_LOCAL_EMBEDDINGS", env.get("ENABLE_LOCAL_EMBEDDINGS", "false")
         ),
         dev_fixtures=parse_bool("DEV_FIXTURES", env.get("DEV_FIXTURES", "false")),
+        langsmith_tracing=tracing,
     )

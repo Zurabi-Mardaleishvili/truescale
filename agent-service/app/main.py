@@ -1,3 +1,5 @@
+import asyncio
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Annotated
@@ -10,15 +12,18 @@ from slowapi.errors import RateLimitExceeded
 
 from app.api.runs import ScanService, fail_stale_scans
 from app.api.scans import router as scans_router
+from app.budget.daily import DailyBudget
 from app.config import load_settings
 from app.db.pool import Pool, create_pool, get_pool, open_pool
 from app.db.store import PgScanStore
 from app.graph.build import compile_graph, create_checkpointer
 from app.graph.context import live_context
+from app.llm.claude import Claude, make_client
+from app.observability.langsmith import env_secrets, setup_tracing
 from app.observability.trace import TraceSink
 from app.safety.access_code import require_access_code
 from app.safety.ratelimit import limiter
-from app.tools.browser import browser_loop
+from app.tools.browser import shutdown_browser
 
 # Fails here, at startup, if a required variable is missing (names only, no values).
 settings = load_settings()
@@ -33,12 +38,18 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     await fail_stale_scans(store)
     sink = TraceSink(store.save_trace_events)
     sink.start()
+    budget = DailyBudget(settings.daily_budget_usd, store.add_daily_usage)
+    budget.start()
+    tracer = setup_tracing(settings.langsmith_tracing, env_secrets(os.environ))
+    anthropic = make_client(settings.anthropic_api_key, tracer)
+    claude = Claude(anthropic, on_usage=[budget.record])  # every Claude call counts against the daily budget
     checkpointer = await create_checkpointer(pool)
     scans = ScanService(
         graph=compile_graph(checkpointer),
-        context=live_context(http, settings, store.save_published),
+        context=live_context(http, settings, store.save_published, claude),
         store=store,
         sink=sink,
+        budget=budget,
     )
     app.state.pool, app.state.http, app.state.scans = pool, http, scans
     try:
@@ -46,9 +57,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     finally:
         await scans.runs.shutdown()
         await sink.close()
+        await budget.close()
+        await anthropic.close()
+        if tracer is not None:
+            await asyncio.to_thread(tracer.flush, 5.0)  # upload the last traces before exit
         await http.aclose()
         await pool.close()
-        browser_loop.stop()
+        await shutdown_browser()  # closes Chromium on its own loop, then stops that loop
 
 
 app = FastAPI(lifespan=lifespan)

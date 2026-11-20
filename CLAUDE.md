@@ -55,6 +55,10 @@ Use `curl.exe`, not `curl` (a PowerShell alias). Restart the backend after any `
 ## Rules
 - **Models:** the app's runtime models are `claude-haiku-5-5` and `claude-sonnet-5-5` (plan §3.6). Never put any other model name in app code.
   - Haiku: extraction, classification, simple judgments. Sonnet: research agent and same-product judgments.
+- **Claude API (overrides plan §3.6):** call the Anthropic SDK directly through `app/llm/claude.py`; no LangChain (`ChatAnthropic`).
+  - Server tools: `web_search_20260209` and `web_fetch_20260209`.
+  - Never send `temperature` (both models reject it).
+  - Sonnet can't be forced to call one tool: use the default tool choice with `strict: true` tools, and name the tool in the prompt.
 - **Secrets:** never read, print, copy or commit values from `.env` files. Use `agent-service/.env.example` for variable names.
   - `ANTHROPIC_API_KEY`, `DATABASE_URL`, `SUPABASE_SECRET_KEY` and `DEMO_ACCESS_CODE` never go into the frontend or `NEXT_PUBLIC_` variables.
 - **Deterministic first:** call an LLM only where the plan says (plan §3.2, §3.4, §3.8, §4). Respect per-scan caps and the daily budget.
