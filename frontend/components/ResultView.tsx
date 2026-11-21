@@ -3,27 +3,98 @@
 import Link from "next/link";
 import { useState } from "react";
 import { EvidencePanel } from "@/components/EvidencePanel";
+import { BoxIcon, CheckIcon, CylinderIcon, Spinner } from "@/components/Icons";
 import { ModelViewer } from "@/components/ModelViewer";
+import { Notice } from "@/components/Notice";
 import { PageQrCode } from "@/components/QrCode";
 import { useScanPolling } from "@/lib/scans";
-import type { ScanView } from "@/lib/types";
-import { FIELD_LABELS, SHAPE_FIELDS, describeDims, mmToCmText } from "@/lib/units";
+import type { Dims, Evidence, ScanView } from "@/lib/types";
+import { FIELD_LABELS, SHAPE_FIELDS, mmToCmText } from "@/lib/units";
 
 type Shown = "fitbox" | "model";
 
-function DimensionList({ view }: { view: ScanView }) {
-  const shape = view.dims?.shape ?? "box";
+function DimensionList({ dims }: { dims: Dims | null }) {
+  const shape = dims?.shape ?? "box";
   return (
-    <dl className="grid grid-cols-3 gap-2">
+    <dl className={`grid gap-2 ${shape === "box" ? "grid-cols-3" : "grid-cols-2"}`}>
       {SHAPE_FIELDS[shape].map((field) => (
-        <div key={field} className="rounded-xl bg-neutral-100 px-3 py-2 dark:bg-neutral-800">
-          <dt className="text-xs text-neutral-500 dark:text-neutral-400">{FIELD_LABELS[field]}</dt>
-          <dd className="text-lg font-semibold tabular-nums">
-            {view.dims?.[field] != null ? `${mmToCmText(view.dims[field]!)} cm` : "–"}
+        <div key={field} className="rounded-xl bg-neutral-100 px-3 py-2.5 dark:bg-neutral-800">
+          <dt className="text-xs font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+            {FIELD_LABELS[field]}
+          </dt>
+          <dd className="mt-0.5 text-2xl font-semibold tabular-nums">
+            {dims?.[field] != null ? mmToCmText(dims[field]!) : "–"}
+            <span className="ml-1 text-sm font-medium text-neutral-500">cm</span>
           </dd>
         </div>
       ))}
     </dl>
+  );
+}
+
+/** Did the confirmed size come from the evidence, or did the user change or type it? */
+function provenance(dims: Dims | null, evidence: Evidence[]): "found" | "adjusted" | "entered" {
+  const used = evidence.filter((e) => e.chosen ?? !e.rejected);
+  if (used.length === 0) return "entered";
+  if (!dims) return "found";
+  const values = Object.entries(dims)
+    .filter(([key]) => key !== "shape")
+    .map(([, value]) => Number(value));
+  const all = values.every((v) => used.some((e) => Math.abs(e.value_mm - v) < 1));
+  return all ? "found" : "adjusted";
+}
+
+const PROVENANCE_TEXT = {
+  found: "The size we found, confirmed by you.",
+  adjusted: "You adjusted the size we found.",
+  entered: "You entered this size yourself.",
+} as const;
+
+function ShownToggle({ shown, onChange }: { shown: Shown; onChange: (shown: Shown) => void }) {
+  return (
+    <div className="grid grid-cols-2 gap-1 rounded-xl bg-neutral-100 p-1 text-[15px] dark:bg-neutral-800" role="radiogroup" aria-label="What to show">
+      {(["fitbox", "model"] as const).map((option) => (
+        <button
+          key={option}
+          type="button"
+          role="radio"
+          aria-checked={shown === option}
+          onClick={() => onChange(option)}
+          className={`rounded-lg px-3 py-2 font-medium transition-colors ${
+            shown === option
+              ? "bg-white text-blue-700 shadow-sm dark:bg-neutral-950 dark:text-blue-300"
+              : "text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100"
+          }`}
+        >
+          {option === "fitbox" ? "Fit Box" : "3D model"}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function NotReady({ view, id }: { view: ScanView; id: string }) {
+  if (view.status === "failed") {
+    return <Notice title="This scan didn't finish" message="There's no Fit Box for it. Try the link again." homeLink />;
+  }
+  if (view.status === "awaiting_confirmation") {
+    return (
+      <div className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900">
+        <p className="text-[15px]">This scan is waiting for its dimensions to be checked.</p>
+        <Link
+          href={`/scan/${encodeURIComponent(id)}`}
+          className="mt-3 inline-block rounded-xl bg-blue-600 px-4 py-3 text-[15px] font-semibold text-white"
+        >
+          Check the dimensions
+        </Link>
+      </div>
+    );
+  }
+  return (
+    <div className="flex items-center gap-3 rounded-2xl border border-neutral-200 bg-white p-5 text-[15px] dark:border-neutral-800 dark:bg-neutral-900">
+      <Spinner className="size-5" />
+      Building your Fit Box…
+    </div>
   );
 }
 
@@ -32,6 +103,8 @@ export function ResultView({ id }: { id: string }) {
   const [view, setView] = useState<ScanView | null>(null);
   const [error, setError] = useState<{ message: string; fatal: boolean } | null>(null);
   const [shown, setShown] = useState<Shown>("fitbox");
+  const [arAvailable, setArAvailable] = useState<boolean | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
 
   // Poll only while a confirmation is still building the Fit Box.
   useScanPolling(
@@ -42,91 +115,81 @@ export function ResultView({ id }: { id: string }) {
       setView(v);
     },
     (message, fatal) => setError({ message, fatal }),
+    2000,
+    retryKey,
   );
 
+  if (error?.fatal) {
+    return <Notice title="Fit Box not found" message={error.message} homeLink />;
+  }
   if (error && !view) {
     return (
-      <div role="alert" className="rounded-2xl bg-red-50 p-4 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">
-        <p>{error.message}</p>
-        {!error.fatal && <p className="mt-1">Retrying…</p>}
-      </div>
+      <Notice
+        title="Couldn't load this Fit Box"
+        message={`${error.message} Trying again every few seconds.`}
+        onRetry={() => {
+          setError(null);
+          setRetryKey((k) => k + 1);
+        }}
+        retryLabel="Retry now"
+      />
     );
   }
   if (!view) return <ResultSkeleton />;
-
-  if (view.status !== "done" || !view.fitbox_url) {
-    const message =
-      view.status === "failed"
-        ? "This scan didn't finish."
-        : view.status === "awaiting_confirmation"
-          ? "This scan is waiting for its dimensions to be confirmed."
-          : "The Fit Box is still being built…";
-    return (
-      <div className="rounded-2xl border border-neutral-200 p-4 text-sm dark:border-neutral-800">
-        <p>{message}</p>
-        {view.status === "awaiting_confirmation" && (
-          <Link href={`/scan/${encodeURIComponent(id)}`} className="mt-2 inline-block font-semibold text-blue-600 underline">
-            Confirm the dimensions
-          </Link>
-        )}
-      </div>
-    );
-  }
+  if (view.status !== "done" || !view.fitbox_url) return <NotReady view={view} id={id} />;
 
   const src = shown === "model" && view.model_url ? view.model_url : view.fitbox_url;
   const title = view.name ?? "Your product";
+  const how = provenance(view.dims, view.evidence);
 
   return (
     <div className="grid gap-6 md:grid-cols-2 md:items-start">
-      <div className="space-y-3">
-        <ModelViewer src={src} alt={`${title}, shown at real size`} />
-        {view.model_url && (
-          <div className="grid grid-cols-2 gap-2 text-sm" role="radiogroup" aria-label="What to show">
-            {(["fitbox", "model"] as const).map((option) => (
-              <button
-                key={option}
-                type="button"
-                role="radio"
-                aria-checked={shown === option}
-                onClick={() => setShown(option)}
-                className={`rounded-xl border px-3 py-2 font-medium ${
-                  shown === option
-                    ? "border-blue-600 bg-blue-50 text-blue-700 dark:border-blue-400 dark:bg-blue-950 dark:text-blue-300"
-                    : "border-neutral-300 dark:border-neutral-700"
-                }`}
-              >
-                {option === "fitbox" ? "Fit Box" : "3D model"}
-              </button>
-            ))}
-          </div>
+      <div className="space-y-3 md:sticky md:top-4">
+        <ModelViewer src={src} alt={`${title}, shown at real size`} onArAvailable={setArAvailable} />
+        {view.model_url && <ShownToggle shown={shown} onChange={setShown} />}
+        {arAvailable === false && (
+          <p className="rounded-xl bg-neutral-100 px-3 py-2.5 text-sm text-neutral-700 md:hidden dark:bg-neutral-800 dark:text-neutral-300">
+            AR doesn&apos;t work in this browser. Open this page in Safari on an iPhone or Chrome on Android to see it in
+            your room.
+          </p>
         )}
-        <p className="text-xs text-neutral-500 dark:text-neutral-400">
-          Drag to turn it. On your phone, tap <span className="font-medium">View in your room</span> and point the camera at
-          the floor: the box is the product&apos;s real size.
+        <p className="text-sm text-neutral-500 dark:text-neutral-400">
+          Drag to turn it. {shown === "fitbox" ? "The box is exactly the product's outer size." : "Scaled to the confirmed size."}
         </p>
-      </div>
-
-      <div className="space-y-5">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">{view.domain}</p>
-          <h1 className="mt-1 text-xl font-semibold leading-snug">{title}</h1>
-          {view.dims && <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">{describeDims(view.dims)}</p>}
-        </div>
-
-        <DimensionList view={view} />
-
         <div className="hidden md:block">
           <PageQrCode />
         </div>
+      </div>
+
+      <div className="space-y-6">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">{view.domain}</p>
+          <h1 className="mt-1 text-2xl font-semibold leading-snug">{title}</h1>
+          <p className="mt-2 inline-flex items-center gap-1.5 text-sm text-emerald-700 dark:text-emerald-400">
+            <CheckIcon className="size-4" />
+            {PROVENANCE_TEXT[how]}
+          </p>
+        </div>
+
+        <section aria-label="Dimensions">
+          <div className="mb-2 flex items-center gap-2 text-sm font-semibold">
+            {view.dims?.shape === "cylinder" ? <CylinderIcon className="size-4" /> : <BoxIcon className="size-4" />}
+            {view.dims?.shape === "cylinder" ? "Round, outer size" : "Outer size"}
+          </div>
+          <DimensionList dims={view.dims} />
+        </section>
 
         <section>
-          <h2 className="mb-2 text-sm font-semibold">What the store page said</h2>
-          <EvidencePanel evidence={view.evidence} />
+          <h2 className="mb-3 text-base font-semibold">Where the numbers came from</h2>
+          <EvidencePanel
+            evidence={view.evidence}
+            emptyText="The store didn't list the size, so these are the dimensions you entered."
+          />
         </section>
 
         <Link
           href="/"
-          className="block rounded-xl border border-neutral-300 px-4 py-3 text-center text-sm font-semibold dark:border-neutral-700"
+          className="block rounded-xl border border-neutral-300 px-4 py-3 text-center text-[15px] font-semibold hover:bg-neutral-50 dark:border-neutral-700 dark:hover:bg-neutral-900"
         >
           Check another product
         </Link>
@@ -137,11 +200,16 @@ export function ResultView({ id }: { id: string }) {
 
 export function ResultSkeleton() {
   return (
-    <div className="grid animate-pulse gap-6 md:grid-cols-2">
+    <div className="grid animate-pulse gap-6 md:grid-cols-2" aria-busy>
       <div className="aspect-square w-full rounded-2xl bg-neutral-100 dark:bg-neutral-800" />
       <div className="space-y-3">
-        <div className="h-6 w-2/3 rounded bg-neutral-200 dark:bg-neutral-800" />
-        <div className="h-16 w-full rounded-xl bg-neutral-100 dark:bg-neutral-800" />
+        <div className="h-3 w-24 rounded bg-neutral-200 dark:bg-neutral-800" />
+        <div className="h-7 w-2/3 rounded bg-neutral-200 dark:bg-neutral-800" />
+        <div className="grid grid-cols-3 gap-2">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="h-16 rounded-xl bg-neutral-100 dark:bg-neutral-800" />
+          ))}
+        </div>
       </div>
     </div>
   );

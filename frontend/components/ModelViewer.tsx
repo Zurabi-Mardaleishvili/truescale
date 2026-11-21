@@ -13,6 +13,6 @@ function ViewerPlaceholder() {
   return <div className="aspect-square w-full animate-pulse rounded-2xl bg-neutral-100 dark:bg-neutral-800" />;
 }
 
-export function ModelViewer(props: { src: string; alt: string }) {
+export function ModelViewer(props: { src: string; alt: string; onArAvailable?: (available: boolean) => void }) {
   return <ModelViewerElement {...props} />;
 }

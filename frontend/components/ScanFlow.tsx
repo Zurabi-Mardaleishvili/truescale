@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useReducer, useState, useSyncExternalStore } from "react";
 import { ConfirmForm } from "@/components/ConfirmForm";
+import { Notice } from "@/components/Notice";
 import { TracePanel } from "@/components/TracePanel";
 import { ApiError, networkErrorMessage } from "@/lib/api";
 import { followScan, hasLiveScan, scanUrl, startScan } from "@/lib/live-scan";
@@ -41,8 +42,8 @@ function mergeTrace(trace: TraceEvent[], more: TraceEvent[]): TraceEvent[] {
 }
 
 function traceOf(event: Extract<StreamEvent, { type: "trace" }>): TraceEvent {
-  const { seq, ts, node, kind, summary, duration_ms } = event;
-  return { seq, ts, node, kind, summary, duration_ms };
+  const { seq, ts, node, kind, summary, duration_ms, input_tokens, output_tokens, cost_usd_estimate } = event;
+  return { seq, ts, node, kind, summary, duration_ms, input_tokens, output_tokens, cost_usd_estimate };
 }
 
 function reducer(state: State, action: Action): State {
@@ -101,6 +102,7 @@ export function ScanFlow({ id }: { id: string }) {
   // The pasted link, if this tab started the scan (null while rendering on the server).
   const pastedUrl = useSyncExternalStore(noSubscription, () => scanUrl(id), () => null);
   const [rescanning, setRescanning] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
 
   const onLiveEvent = useEffectEvent((event: StreamEvent) => dispatch({ type: "event", event }));
   const onLiveEnd = useEffectEvent(() => {
@@ -121,6 +123,8 @@ export function ScanFlow({ id }: { id: string }) {
       dispatch({ type: "view", view });
     },
     (message, fatal) => (fatal ? dispatch({ type: "fatal", message }) : setPollError(message)),
+    2000,
+    retryKey,
   );
 
   useEffect(() => {
@@ -153,14 +157,16 @@ export function ScanFlow({ id }: { id: string }) {
     }
   }
 
-  async function rescan() {
+  /** A new scan of the same link: `rescan` skips confirmed results (from the confirm form). */
+  async function scanAgain(rescan: boolean) {
     if (!pastedUrl) return;
     setRescanning(true);
     try {
-      const newId = await startScan(pastedUrl, { rescan: true });
+      const newId = await startScan(pastedUrl, { rescan });
       router.push(`/scan/${encodeURIComponent(newId)}`);
     } catch (error) {
-      dispatch({ type: "confirm_failed", message: networkErrorMessage(error) });
+      if (state.phase === "failed") dispatch({ type: "fatal", message: networkErrorMessage(error) });
+      else dispatch({ type: "confirm_failed", message: networkErrorMessage(error) });
       setRescanning(false);
     }
   }
@@ -175,27 +181,37 @@ export function ScanFlow({ id }: { id: string }) {
           busy={state.phase === "confirming" || rescanning}
           error={state.error}
           onConfirm={confirm}
-          onRescan={pastedUrl ? rescan : undefined}
+          onRescan={pastedUrl ? () => scanAgain(true) : undefined}
         />
       )}
 
       {state.phase === "failed" && (
-        <div role="alert" className="rounded-2xl bg-red-50 p-4 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">
-          <p>{state.error}</p>
-          <Link href="/" className="mt-2 inline-block font-semibold underline underline-offset-2">
-            Try another link
-          </Link>
-        </div>
+        <Notice
+          title="This scan didn't finish"
+          message={state.error ?? "Something went wrong."}
+          onRetry={pastedUrl ? () => scanAgain(false) : undefined}
+          retryLabel="Scan again"
+          retrying={rescanning}
+          homeLink
+        />
       )}
 
       {state.phase === "done" && (
-        <p className="text-sm text-neutral-600 dark:text-neutral-400">
+        <p className="text-[15px] text-neutral-600 dark:text-neutral-400">
           Done. <Link href={state.resultPath ?? `/r/${id}`} className="font-medium text-blue-600 underline">Open your Fit Box</Link>
         </p>
       )}
 
       {pollError && working && (
-        <p className="text-sm text-amber-700 dark:text-amber-400">{pollError} Retrying…</p>
+        <Notice
+          tone="warning"
+          message={`${pollError} Trying again every few seconds.`}
+          onRetry={() => {
+            setPollError(null);
+            setRetryKey((k) => k + 1);
+          }}
+          retryLabel="Retry now"
+        />
       )}
 
       <TracePanel events={state.trace} working={working} />

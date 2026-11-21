@@ -16,6 +16,7 @@ export async function fetchScan(id: string, signal?: AbortSignal): Promise<ScanV
  * GET /scans/{id} now and then every `intervalMs` while `enabled`.
  * A 404 stops polling (fatal); other errors are reported and retried.
  * GET is limited to 60 a minute per network, so keep the interval at 2 s or more.
+ * Changing `retryKey` (a "Retry now" button) starts over with an immediate request.
  */
 export function useScanPolling(
   id: string,
@@ -23,6 +24,7 @@ export function useScanPolling(
   onView: (view: ScanView) => void,
   onError: (message: string, fatal: boolean) => void,
   intervalMs = 2000,
+  retryKey = 0,
 ): void {
   const handleView = useEffectEvent(onView);
   const handleError = useEffectEvent(onError);
@@ -58,5 +60,5 @@ export function useScanPolling(
       clearTimeout(timer);
       controller.abort();
     };
-  }, [id, enabled, intervalMs]);
+  }, [id, enabled, intervalMs, retryKey]);
 }

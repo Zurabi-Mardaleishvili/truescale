@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AccessCodeField, saveTypedCode } from "@/components/AccessCodeField";
+import { Notice } from "@/components/Notice";
 import { networkErrorMessage } from "@/lib/api";
 import { startScan } from "@/lib/live-scan";
 
@@ -21,6 +22,10 @@ export function PasteForm() {
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    await start();
+  }
+
+  async function start() {
     setError(null);
     setBusy(true);
     saveTypedCode(code);
@@ -56,11 +61,7 @@ export function PasteForm() {
 
       <AccessCodeField value={code} onChange={setCode} disabled={busy} />
 
-      {error && (
-        <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
-          {error}
-        </p>
-      )}
+      {error && <Notice message={error} onRetry={url.trim() ? start : undefined} retryLabel="Try again" retrying={busy} />}
 
       <button
         type="submit"
