@@ -156,5 +156,15 @@ async def parse_structured(state: ScanState, runtime: Runtime[ScanContext]) -> d
         "candidates": selection.candidates(canonical_url(url)),
         "dims": dims,
         "missing": missing,
+        "size_options": selection.size_options,
         "source_texts": {same_page_key(url): analysis.text[:MAX_SOURCE_TEXT]},
     }
+
+
+async def parse_without_dims(state: ScanState, runtime: Runtime[ScanContext]) -> dict[str, Any]:
+    """Evaluation only (--force-research in eval/run_eval.py and scripts/research_scan.py):
+    parse_structured, then every size it found is dropped, so research and the verifier do the work.
+    The product's name, identity and page text stay. The app always uses parse_structured."""
+    update = await parse_structured(state, runtime)
+    emit(runtime.stream_writer, NODE, "decision", "--force-research: ignoring the page's dimensions")
+    return {**update, "candidates": [], "dims": None, "missing": ["shape"], "size_options": []}

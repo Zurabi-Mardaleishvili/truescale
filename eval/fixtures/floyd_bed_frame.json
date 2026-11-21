@@ -13,29 +13,29 @@
     },
     "dims": {
       "shape": "box",
-      "length_mm": 1143.0,
+      "length_mm": 1701.8,
       "width_mm": 2184.4,
-      "height_mm": 190.5
+      "height_mm": 800.1
     },
     "missing": [],
     "chosen": [
       {
         "axis": "width",
-        "value_mm": 1143.0,
+        "value_mm": 1701.8,
         "method": "regex",
-        "evidence": "45” W x 86\" L x 7.5” H"
+        "evidence": "67” W x 86\" D x 31.5” H"
       },
       {
-        "axis": "length",
+        "axis": "depth",
         "value_mm": 2184.4,
         "method": "regex",
-        "evidence": "45” W x 86\" L x 7.5” H"
+        "evidence": "67” W x 86\" D x 31.5” H"
       },
       {
         "axis": "height",
-        "value_mm": 190.5,
+        "value_mm": 800.1,
         "method": "regex",
-        "evidence": "45” W x 86\" L x 7.5” H"
+        "evidence": "67” W x 86\" D x 31.5” H"
       }
     ]
   }

@@ -41,7 +41,6 @@ sys.path.insert(0, str(ROOT / "agent-service"))
 
 import yaml  # noqa: E402
 from langgraph.checkpoint.memory import InMemorySaver  # noqa: E402
-from langgraph.runtime import Runtime  # noqa: E402
 
 from app.budget.scan import ScanCaps  # noqa: E402
 from app.config import parse_bool  # noqa: E402
@@ -49,13 +48,12 @@ from app.graph.build import RUN_OPTIONS, compile_graph  # noqa: E402
 from app.graph.context import ScanContext  # noqa: E402
 from app.graph.dims import compare_dims  # noqa: E402
 from app.graph.ingest import analyse_page  # noqa: E402
-from app.graph.nodes.parse import parse_structured  # noqa: E402
-from app.graph.state import ScanState  # noqa: E402
+from app.graph.nodes.parse import parse_without_dims  # noqa: E402
 from app.llm.claude import Claude, UsageTracker, make_client, usage_line  # noqa: E402
 from app.llm.extract import extract_dimensions  # noqa: E402
 from app.llm.research import Research, ResearchRequest, research_dimensions  # noqa: E402
 from app.observability.langsmith import env_secrets, setup_tracing  # noqa: E402
-from app.observability.trace import emit, trace_from_custom  # noqa: E402
+from app.observability.trace import trace_from_custom  # noqa: E402
 from app.tools.browser import RenderResult  # noqa: E402
 from app.tools.fixtures import FixtureLibrary  # noqa: E402
 from app.tools.urls import canonical_url, domain_of  # noqa: E402
@@ -90,13 +88,6 @@ def fixture_render(name: str, meta: dict[str, Any]):
         return RenderResult(url=url, status=200, html=html, text=text, expanded=0, network_idle=True, duration_ms=0)
 
     return render
-
-
-async def parse_without_dims(state: ScanState, runtime: Runtime[ScanContext]) -> dict[str, Any]:
-    """--force-research: parse_structured, then drop every size it found (name, identity and page text stay)."""
-    update = await parse_structured(state, runtime)
-    emit(runtime.stream_writer, "parse_structured", "decision", "--force-research: ignoring the page's dimensions")
-    return {**update, "candidates": [], "dims": None, "missing": ["shape"]}
 
 
 # --- output ----------------------------------------------------------------------------------------

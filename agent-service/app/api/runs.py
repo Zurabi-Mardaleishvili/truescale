@@ -243,6 +243,7 @@ def scan_view(row: Mapping[str, Any], state: Mapping[str, Any], events: list[dic
         "fitbox_url": row["fitbox_url"],
         "model_url": row["model_url"],
         "evidence": state.get("candidates") or [],
+        "size_options": [] if done else state.get("size_options") or [],
         "images": page.get("images") or [],
         "trace": [event_json({k: e.get(k) for k in PUBLIC_TRACE_FIELDS}) for e in events],
     }

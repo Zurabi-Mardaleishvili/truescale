@@ -104,12 +104,19 @@ def web_tools(usage: ScanUsage, caps: ScanCaps) -> list[dict[str, Any]]:
     A tool with no uses left is not offered at all. `strict` makes the server hold
     Sonnet's direct calls to the tool's input schema (unstrict, it sometimes sent
     {"params": {"query": ...}}, which the server rejects as invalid_tool_input).
+
+    Web search is direct-only (`allowed_callers: ["direct"]`, no dynamic filtering):
+    web_fetch may open only URLs already in the conversation, and the URLs of a
+    search run inside code execution didn't count, so the agent couldn't read the
+    manufacturer pages and PDFs it found (url_not_in_prior_context). Web fetch keeps
+    its default callers.
     """
     tools = []
     searches = caps.web_search_max_uses - usage["web_searches"]
     fetches = caps.web_fetch_max_uses - usage["web_fetches"]
     if searches > 0:
-        tools.append({"type": WEB_SEARCH_TOOL, "name": "web_search", "max_uses": searches, "strict": True})
+        tools.append({"type": WEB_SEARCH_TOOL, "name": "web_search", "max_uses": searches, "strict": True,
+                      "allowed_callers": ["direct"]})
     if fetches > 0:
         tools.append({"type": WEB_FETCH_TOOL, "name": "web_fetch", "max_uses": fetches, "strict": True})
     return tools

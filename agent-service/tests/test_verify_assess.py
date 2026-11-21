@@ -9,7 +9,7 @@ import pytest
 from app.graph.ingest import analyse_page, page_identity, run_rules
 from app.tools.platforms import platform_product
 from app.tools.urls import canonical_url, same_page_key
-from app.verify.assess import actionable, apply_packed_verdict, apply_variant_verdict, check_candidate, check_chosen, decide, restore_packed
+from app.verify.assess import actionable, apply_packed_verdict, apply_variant_verdict, check_candidate, check_chosen, decide, restore_soft_rejections
 from app.verify.rules import identifiers
 
 STORE = "https://shop.test/products/desk"
@@ -201,17 +201,20 @@ def test_rules_accept_what_the_parsers_read_from_every_fixture(name):
         assert check.problems == [], (name, check.candidate)
 
 
-def test_restore_packed_brings_back_sizes_rejected_only_for_research():
-    reason = "it looks like the packed size (“Package”)"
-    cs = [cand("width", 650, "Package: 65 x 45 cm", method="regex", chosen=False, rejected=reason),
-          cand("depth", 450, "Package: 65 x 45 cm", method="regex", chosen=False, rejected=reason),
-          cand("height", 750, "75 cm", method="regex", chosen=False, rejected="height 750 mm is not a number of its quote")]
-    restored = restore_packed(cs)
-    assert restored is not None
-    out, dims, missing = restored
-    assert [c.get("chosen") for c in out] == [True, True, False] and "rejected" in out[2]
-    assert dims == {"shape": "box", "length_mm": 650.0, "width_mm": 450.0} and missing == ["height_mm"]
-    assert restore_packed([cand("width", 600, "60 cm")]) is None
+def test_restore_brings_back_packed_and_extended_sizes_rejected_only_for_research():
+    packed = "it looks like the packed size (“Package”)"
+    extended = "it looks like the extended size (“в разложенном”); find the standard (folded) size"
+    cs = [cand("width", 650, "Package: 65 x 45 cm", method="regex", chosen=False, rejected=packed),
+          cand("depth", 450, "Package: 65 x 45 cm", method="regex", chosen=False, rejected=packed),
+          cand("height", 750, "75 cm", method="regex", chosen=False, rejected="height 750 mm is not a number of its quote"),
+          cand("height", 1100, "Высота в разложенном виде: 110 см", method="research", chosen=False, rejected=extended)]
+    restored = restore_soft_rejections(cs)
+    assert restored is not None and restored.kinds == ["packed", "extended"]
+    assert [c.get("chosen") for c in restored.candidates] == [True, True, False, True]
+    assert "rejected" in restored.candidates[2] and "rejected" not in restored.candidates[3]  # hard rejections stay
+    assert restored.dims == {"shape": "box", "length_mm": 650.0, "width_mm": 450.0, "height_mm": 1100.0}
+    assert restored.missing == []
+    assert restore_soft_rejections([cand("width", 600, "60 cm")]) is None
 
 
 def test_actionable_means_something_research_can_fix():

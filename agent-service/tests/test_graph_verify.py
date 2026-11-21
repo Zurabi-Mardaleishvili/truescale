@@ -80,7 +80,7 @@ def test_research_finding_nothing_brings_back_the_packed_size():
     assert state["research_rounds"] == 1 and state["retry_research"] is False
     assert first.interrupt is not None and first.interrupt["dims"] is not None  # the packed size is back
     assert first.interrupt["confidence"] == pytest.approx(0.5)  # 0.80 − 0.30
-    assert "No more research: using the packed size the page gave, with a warning" in first.summaries("decision")
+    assert "No more research: using the packed size the source gave, with a warning" in first.summaries("decision")
     assert any("may be the packed size" in s for s in first.summaries("warning"))
     assert first.kinds("verifier").count("node_start") == 2
 
@@ -219,3 +219,21 @@ def test_build_graph_takes_another_parse_node():
     first = asyncio.run(main())
     assert first.interrupt is not None and first.interrupt["dims"] is None
     assert "Web research is switched off; asking you for the missing dimensions" in first.summaries("decision")
+
+
+def test_parse_without_dims_drops_the_pages_sizes_but_keeps_the_product():
+    from app.graph.nodes.parse import parse_without_dims
+
+    web = FakeWeb()  # the page has a complete JSON-LD size
+    web.research_result = research_answer(found(width=1200, depth=600, height=750))
+
+    async def main():
+        graph = compile_graph(InMemorySaver(), parse_without_dims)
+        return await drive(graph, START, web)
+
+    first = asyncio.run(main())
+    request = web.research_requests[0]
+    assert request.found is None and request.identity["mpn"] == "W-100"  # identity kept, sizes gone
+    assert "--force-research: ignoring the page's dimensions" in first.summaries("decision")
+    assert first.interrupt is not None and first.interrupt["dims"] == BOX  # research's size
+    assert all(c["method"] == "research" for c in first.interrupt["evidence"])

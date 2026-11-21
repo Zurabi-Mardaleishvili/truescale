@@ -50,6 +50,9 @@ class ScanState(TypedDict, total=False):
     identity: dict[str, str]  # brand, model, mpn, gtin, sku
     candidates: list[Candidate]
     dims: Dims | None
+    # A product whose page lists one size per variant without tying one to the selected variant:
+    # every size, for the confirm form ({label, dims, evidence}); the verifier warns (−0.30).
+    size_options: list[dict[str, Any]]
     missing: list[str]  # dims fields still needed, e.g. ["height_mm"]; ["shape"] if unknown
     confidence: float | None  # computed by the verifier (app/verify/confidence.py), never self-reported
     confidence_level: str | None  # high | medium | low

@@ -34,7 +34,7 @@ from app.verify.assess import (
     apply_variant_verdict,
     check_chosen,
     decide,
-    restore_packed,
+    restore_soft_rejections,
 )
 from app.verify.judge import PackedQuestion, VariantQuestion, Verdict
 from app.verify.rules import context_around, identifiers, norms_check
@@ -152,9 +152,10 @@ async def verifier(state: ScanState, runtime: Runtime[ScanContext]) -> dict[str,
     # Back to research only for something specific it can fix (plan 3.6, at most 2 rounds);
     # "still missing" or "nothing found" goes straight to the confirm form.
     retry = actionable(checks, True) and can_research(state, context, budget.usage)
-    if not retry and (restored := restore_packed(candidates)) is not None:
-        candidates, dims, missing = restored
-        emit(writer, NODE, "decision", "No more research: using the packed size the page gave, with a warning")
+    if not retry and (restored := restore_soft_rejections(candidates)) is not None:
+        candidates, dims, missing = restored.candidates, restored.dims, restored.missing
+        kinds = " or ".join(restored.kinds)
+        emit(writer, NODE, "decision", f"No more research: using the {kinds} size the source gave, with a warning")
         done = {k.index for k in checks}
         checks += [k for k in check_chosen(candidates, texts, ids, store_url) if k.index not in done]
 
@@ -165,7 +166,7 @@ async def verifier(state: ScanState, runtime: Runtime[ScanContext]) -> dict[str,
     if norm_problems is None:
         emit(writer, NODE, "decision", "No category norms yet: size plausibility not checked")
 
-    decision = decide(candidates, dims, missing, checks, retry, norm_problems)
+    decision = decide(candidates, dims, missing, checks, retry, norm_problems, len(state.get("size_options") or []))
     _report(writer, decision, retry)
 
     update: dict[str, Any] = {

@@ -257,7 +257,7 @@ def test_failed_publish_ends_with_an_error_line(make_api):
 
 
 VIEW_KEYS = {
-    "scan_id", "status", "name", "domain", "dims", "confirmed", "missing", "confidence", "confidence_level",
+    "scan_id", "status", "name", "domain", "dims", "confirmed", "missing", "confidence", "confidence_level", "size_options",
     "fitbox_url", "model_url", "evidence", "images", "trace",
 }
 

@@ -26,6 +26,7 @@ from app.graph.state import Candidate, Dims, ScanState
 from app.llm.extract import LlmEvent
 from app.llm.research import METHOD_TEXT, Research, ResearchCandidate, ResearchRequest
 from app.observability.trace import call_metrics, emit, traced
+from app.tools.door_depth import with_door
 from app.tools.urls import domain_of, same_page_key
 
 NODE = "research_agent"
@@ -55,8 +56,10 @@ def to_candidates(found: ResearchCandidate) -> list[Candidate]:
         }
         if found.packed:
             candidate["packed"] = True
-        if found.note.strip() and d.axis == "depth":
-            candidate["note"] = found.note.strip()
+        if note := found.note.strip():
+            # A door note belongs to the depth; anything else (an extended size) to every side.
+            if d.axis == "depth" or not with_door("depth", "", note):
+                candidate["note"] = note
         out.append(candidate)
     return out
 

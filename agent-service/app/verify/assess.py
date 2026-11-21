@@ -23,6 +23,9 @@ from app.tools.urls import domain_of, same_page_key
 from app.verify.confidence import Base, Score, score, source_base
 from app.verify.rules import (
     Conflict,
+    ExtendedCheck,
+    extended_check,
+    is_extended,
     IdentifierCheck,
     PackedCheck,
     context_around,
@@ -36,6 +39,8 @@ from app.verify.rules import (
 )
 
 PACKED_REASON = "it looks like the packed size"
+EXTENDED_REASON = "it looks like the extended size"
+SOFT_REASONS = {PACKED_REASON: "packed", EXTENDED_REASON: "extended"}  # rejected only so research would look
 QUOTED_METHODS = frozenset({"llm", "research"})  # an AI copied the quote; regex and structured data can't misquote
 MAX_QUOTE_SHOWN = 60
 
@@ -57,6 +62,7 @@ class CandidateCheck:
     packed: PackedCheck
     identifier: Identifier
     problems: list[str] = field(default_factory=list)  # hard: the candidate is rejected
+    extended: ExtendedCheck = field(default_factory=lambda: ExtendedCheck("none"))
 
     @property
     def needs_packed_judge(self) -> bool:
@@ -87,7 +93,7 @@ def check_candidate(index: int, c: Candidate, texts: Mapping[str, str], ids: Seq
     if identifier == "missing":
         names = ", ".join(ids[:3])
         problems.append(f"{domain_of(c['source_url'])} doesn't name this product's model ({names})")
-    return CandidateCheck(index, c, external, packed_check(c, context), identifier, problems)
+    return CandidateCheck(index, c, external, packed_check(c, context), identifier, problems, extended_check(c))
 
 
 def check_chosen(candidates: Sequence[Candidate], texts: Mapping[str, str], ids: Sequence[str], store_url: str) -> list[CandidateCheck]:
@@ -124,29 +130,53 @@ def apply_variant_verdict(check: CandidateCheck, answer: str | None, reason: str
 
 def actionable(checks: Sequence[CandidateCheck], can_research: bool) -> bool:
     """Did the rules or the judge reject something research can fix? A misquote, a value not in its
-    quote, a wrong or missing model, or (while research can still look) a packed size."""
-    return any(k.problems for k in checks) or (can_research and any(k.packed.kind == "packed" for k in checks))
+    quote, a wrong or missing model, or (while research can still look) a packed or extended size."""
+    soft = any(k.packed.kind == "packed" or k.extended.kind == "extended" for k in checks)
+    return any(k.problems for k in checks) or (can_research and soft)
 
 
-def restore_packed(candidates: Sequence[Candidate]) -> tuple[list[Candidate], Dims | None, list[str]] | None:
-    """Once research can't look again, bring back packed sizes rejected only so it would look.
+@dataclass(frozen=True)
+class Restored:
+    candidates: list[Candidate]
+    dims: Dims | None
+    missing: list[str]
+    kinds: list[str]  # "packed", "extended"
+
+
+def restore_soft_rejections(candidates: Sequence[Candidate]) -> Restored | None:
+    """Once research can't look again, bring back packed and extended sizes rejected only so it would look.
 
     They fill only axes nothing else gives, and go through the rules again
-    (as packed sizes they get a warning). None when there was nothing to restore.
+    (they get a warning). None when there was nothing to restore.
     """
     out = [dict(c) for c in candidates]
     taken = {c["axis"] for c in out if c.get("chosen")}
-    restored = False
+    kinds: list[str] = []
     for c in out:
-        if str(c.get("rejected", "")).startswith(PACKED_REASON) and c["axis"] not in taken:
+        kind = next((k for r, k in SOFT_REASONS.items() if str(c.get("rejected", "")).startswith(r)), None)
+        if kind and c["axis"] not in taken:
             del c["rejected"]
             c["chosen"] = True
             taken.add(c["axis"])
-            restored = True
-    if not restored:
+            kinds.append(kind)
+    if not kinds:
         return None
     dims, missing = assemble_dims({c["axis"]: c["value_mm"] for c in out if c.get("chosen")})
-    return out, dims, missing  # type: ignore[return-value]
+    return Restored(out, dims, missing, list(dict.fromkeys(kinds)))  # type: ignore[arg-type]
+
+
+def add_extended_notes(candidates: list[Candidate]) -> None:
+    """Note the extended size on the chosen standard one: same source page, same axis ("extended: 1100 mm")."""
+    for c in candidates:
+        if not c.get("chosen") or c.get("rejected") or is_extended(c):
+            continue
+        for other in candidates:
+            if (other is c or other["axis"] != c["axis"] or abs(other["value_mm"] - c["value_mm"]) < 0.5
+                    or same_page_key(other["source_url"]) != same_page_key(c["source_url"]) or not is_extended(other)):
+                continue
+            note = f"extended: {round(other['value_mm'], 1):g} mm"
+            if note not in str(c.get("note", "")):
+                c["note"] = f"{c['note']}; {note}" if c.get("note") else note
 
 
 # --- the decision -----------------------------------------------------------------------------
@@ -179,7 +209,10 @@ def decide(
     checks: Sequence[CandidateCheck],
     can_research: bool,
     norm_problems: Sequence[str] | None = None,
+    size_options: int = 0,
 ) -> Decision:
+    """`size_options`: how many sizes the page lists for its variants without saying which is the
+    selected one's; two or more is a verifier warning (−0.30)."""
     out = [dict(c) for c in candidates]
     rejected: list[tuple[str, str]] = []
     warnings: list[str] = []
@@ -189,6 +222,8 @@ def decide(
         reason = check.problems[0] if check.problems else None
         if reason is None and check.packed.kind == "packed" and can_research:
             reason = f"{PACKED_REASON} (“{check.packed.word}”)"
+        if reason is None and check.extended.kind == "extended" and can_research:
+            reason = f"{EXTENDED_REASON} (“{check.extended.word}”); find the standard (folded) size"
         if reason is not None:
             c.update(chosen=False, rejected=reason)
             rejected.append((_what(c), reason))  # type: ignore[arg-type]
@@ -197,12 +232,19 @@ def decide(
             note = "may be the packed size" if check.packed.kind == "packed" else "may be the packed size (unclear)"
             c["warning"] = f"{note} (“{check.packed.word}”)"
             warnings.append(f"{_what(c)} {c['warning']}")  # type: ignore[arg-type]
+        elif check.extended.warning:
+            c["warning"] = f"may be the extended size (“{check.extended.word}”)"
+            warnings.append(f"{_what(c)} {c['warning']}")  # type: ignore[arg-type]
 
     if rejected:
         values = {c["axis"]: c["value_mm"] for c in out if c.get("chosen")}
         dims, missing = assemble_dims(values)
+    add_extended_notes(out)  # type: ignore[arg-type]
     found_conflicts = conflicts(out)  # type: ignore[arg-type]
     warnings += [f"{conflict.describe()}" for conflict in found_conflicts]
+    if size_options > 1:
+        warnings.append(f"several sizes: the page lists {size_options} sizes for different variants; "
+                        "check which one is yours on the confirm form")
 
     complete = bool(dims) and not missing
     result_score = None

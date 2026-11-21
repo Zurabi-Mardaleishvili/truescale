@@ -12,17 +12,18 @@ The node adds the two steps that need I/O: the platform API request and Haiku.
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
-from typing import Any
+from typing import Any, TypedDict
 
 from app.db.queries import TraceKind
 from app.graph.dims import assemble_dims, to_candidate
-from app.graph.state import Candidate
+from app.graph.state import Candidate, Dims
 from app.tools.door_depth import door_note, with_door
 from app.tools.identity import merge_identity, text_identity
 from app.tools.jsonld import Dimension, ProductData, extract_product
 from app.tools.page_text import visible_text
 from app.tools.platforms import PlatformPage, PlatformProduct, detect_platform, embedded_shopify_product, platform_product
 from app.tools.regex_dims import TextMatch, find_dimensions, to_dimensions
+from app.tools.variants import Variants, read_variants, selected_size, size_labels
 
 AGREE_TOLERANCE = 0.02  # plan 3.5: "two sources agree within 2%"
 MAX_REGEX_MATCHES = 4  # regex matches shown as evidence besides the chosen one
@@ -39,11 +40,20 @@ class SourcedMatch:
     where: str  # "page text", "store API text", ...
 
 
+class SizeOption(TypedDict):
+    label: str | None  # the variant it's listed for ("Full/Queen"), when the page says
+    dims: Dims
+    evidence: str
+
+
 @dataclass
 class Selection:
     values: dict[str, Dimension] = field(default_factory=dict)  # axis → the value in the dims
     considered: list[Dimension] = field(default_factory=list)  # everything from the sources tried
     notes: list[tuple[TraceKind, str]] = field(default_factory=list)  # for the trace
+    # A product with variants whose page lists one size per variant, none tied to the selected
+    # variant: every complete size, for the confirm form (the verifier warns about them).
+    size_options: list[SizeOption] = field(default_factory=list)
 
     def mm(self) -> dict[str, float]:
         return {axis: d.value_mm for axis, d in self.values.items()}
@@ -148,9 +158,49 @@ def _quote(match: TextMatch, limit: int = 60) -> str:
     return f"“{text if len(text) <= limit else text[:limit - 1] + '…'}”"
 
 
-def add_regex(selection: Selection, matches: list[SourcedMatch]) -> None:
-    """Fill empty axes from the best text match, and say why it was chosen."""
-    best = pick_match(matches, selection.values)
+def complete_sizes(matches: list[SourcedMatch]) -> list[SourcedMatch]:
+    """Unpacked matches that alone give a complete Fit Box, one per distinct size, in page order."""
+    out: list[SourcedMatch] = []
+    seen: set[tuple[tuple[str, float], ...]] = set()
+    for m in matches:
+        if m.match.packed or not m.match.axes_known:
+            continue
+        values = {axis: v.max_mm for axis, v in m.match.by_axis().items()}
+        dims, missing = assemble_dims(values)
+        key = tuple(sorted((a, round(v, 1)) for a, v in values.items()))
+        if dims and not missing and key not in seen:
+            seen.add(key)
+            out.append(m)
+    return out
+
+
+def variant_match(selection: Selection, matches: list[SourcedMatch], variants: Variants | None) -> SourcedMatch | None:
+    """For a product with variants and several sizes: the size listed for the selected variant.
+
+    When none can be tied to it, every size goes to selection.size_options (and
+    the caller falls back to its usual pick). None when there's nothing to decide.
+    """
+    sizes = complete_sizes(matches)
+    if variants is None or len(sizes) < 2 or selection.values:
+        return None
+    quotes = [m.match.evidence for m in sizes]
+    if (index := selected_size(variants, quotes)) is not None:
+        chosen = sizes[index]
+        selection.notes.append(("decision", f"The page lists {len(sizes)} sizes, one per variant; using the one for "
+                                            f"the selected variant “{variants.selected_title}”: {_quote(chosen.match)}"))
+        return chosen
+    for m, label in zip(sizes, size_labels(variants, quotes)):
+        dims, _ = assemble_dims({axis: v.max_mm for axis, v in m.match.by_axis().items()})
+        selection.size_options.append({"label": label, "dims": dims, "evidence": " ".join(m.match.evidence.split())})  # type: ignore[typeddict-item]
+    selection.notes.append(("warning", f"The page lists {len(sizes)} sizes for different variants and none could be "
+                                       "tied to the selected one; showing them all"))
+    return None
+
+
+def add_regex(selection: Selection, matches: list[SourcedMatch], variants: Variants | None = None) -> None:
+    """Fill empty axes from the best text match (the selected variant's, when the page says), and say why."""
+    by_variant = variant_match(selection, matches, variants)
+    best = by_variant or pick_match(matches, selection.values)
     others = [m for m in matches if m is not best and m.match.axes_known][:MAX_REGEX_MATCHES]
     for other in others:
         selection.considered += to_dimensions(other.match, where=other.where)
@@ -164,7 +214,9 @@ def add_regex(selection: Selection, matches: list[SourcedMatch]) -> None:
     quote = _quote(best.match)
     if best.match.packed:
         selection.notes.append(("warning", f"Only a packed size was found ({quote}, near “{best.match.size_word}”)"))
-    elif any(not m.match.packed and m.match.values != best.match.values for m in others):
+    elif by_variant is None and not selection.size_options and any(
+        not m.match.packed and m.match.values != best.match.values for m in others
+    ):
         selection.notes.append(("warning", f"The page lists more than one size; using {quote}"))
     if best.match.order == "assumed":
         selection.notes.append(("decision", f"Read {quote} as width × depth × height"))
@@ -187,13 +239,15 @@ class PageAnalysis:
     text: str
     platform: PlatformPage | None
     embedded: dict[str, Any] | None  # Shopify product JSON found in the page
+    variants: Variants | None = None  # the product's variants and the selected one (Shopify)
 
 
 def analyse_page(html: str, url: str) -> PageAnalysis:
     """Everything read from the HTML itself. CPU-bound: the node runs it in a thread."""
     platform = detect_platform(html, url)
     embedded = embedded_shopify_product(html, platform.handle) if platform and platform.platform == "shopify" else None
-    return PageAnalysis(extract_product(html, url), visible_text(html), platform, embedded)
+    variants = read_variants(html, url)  # None without Shopify's analytics meta
+    return PageAnalysis(extract_product(html, url), visible_text(html), platform, embedded, variants)
 
 
 def text_sources(platform: PlatformProduct | None, product: ProductData, text: str) -> list[tuple[str, str]]:
@@ -264,7 +318,7 @@ def _run_sources(analysis: PageAnalysis, platform: PlatformProduct | None) -> Se
     if not selection.complete():
         matches = text_matches(text_sources(platform, analysis.product, analysis.text))
         selection.notes.append(("tool_result", regex_summary(matches)))
-        add_regex(selection, matches)
+        add_regex(selection, matches, analysis.variants)
         if not selection.values and (note := describe_unlabelled(matches)):
             selection.notes.append(("decision", note))
     return selection

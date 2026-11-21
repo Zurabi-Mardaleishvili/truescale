@@ -77,11 +77,11 @@ How to work:
 1. Identify exactly this product: brand plus model number, or its GTIN/EAN. A store's own SKU \
 or article number is internal to that store and usually useless elsewhere.
 2. Search for its specifications with web_search, e.g. "<brand> <model number> dimensions" or \
-"<brand> <model number> specifications pdf".
-3. Prefer the manufacturer's own documents: spec sheets, manuals and datasheets (often PDFs), \
-then the manufacturer's product page, then large retailers that list the same model number. \
-Read the most promising source with web_fetch. Similar models and other sizes of the same \
-family are different products: leave them out.
+"<brand> <model number> specifications".
+3. Prefer HTML spec pages; don't fetch PDF files (manuals, datasheets, product fiches are too \
+long). The manufacturer's product or specification page comes first, then large retailers that \
+list the same model number. Read the most promising page with web_fetch. Similar models and \
+other sizes of the same family are different products: leave them out.
 4. Use render_page only for the store's own product page, when its specifications may be hidden \
 in tabs or loaded with JavaScript.
 5. Finish by calling report_candidates exactly once.
@@ -92,9 +92,11 @@ width, depth or length, and height).
 - dims: every size the source states for the assembled product in use, converted to \
 millimetres. For an adjustable size (a height-adjustable desk) give the largest value. For an \
 appliance (fridge, washing machine, oven, dishwasher) whose source gives both the body depth \
-and the depth with the door (or hatch, or handles), give the body depth as the depth.
-- note: the depth with the door when you left it out, as "with the door: 525 mm"; otherwise \
-an empty string.
+and the depth with the door (or hatch, or handles), give the body depth as the depth. For a \
+product that can be extended or unfolded (an extendable table, a sofa bed, a folding desk), \
+give its standard size (folded, closed, not extended), never the extended or unfolded size.
+- note: what you left out: the depth with the door ("with the door: 525 mm") or the extended \
+size ("extended: length 1100 mm"); otherwise an empty string.
 - unit: the unit the source wrote the numbers in.
 - packed: true if the numbers are the package, box or shipping size; false for the product.
 - source_url: the exact URL of the page or document the numbers are from, one you searched or \

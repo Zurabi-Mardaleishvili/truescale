@@ -1,0 +1,1068 @@
+[
+ {
+  "name": "isurve_wardrobe_is0012",
+  "url": "https://isurve.ge/products/garderobi-is0012",
+  "status": "ok",
+  "error": null,
+  "expected_shape": "box",
+  "expected_mm": {
+   "width": 600,
+   "depth": 425,
+   "height": 1700
+  },
+  "dims": {
+   "shape": "box",
+   "length_mm": 600.0,
+   "width_mm": 425.0,
+   "height_mm": 1700.0
+  },
+  "missing": [],
+  "rows": [
+   {
+    "name": "longer side",
+    "expected_mm": 600,
+    "found_mm": 600.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   },
+   {
+    "name": "shorter side",
+    "expected_mm": 425,
+    "found_mm": 425.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   },
+   {
+    "name": "height",
+    "expected_mm": 1700,
+    "found_mm": 1700.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   }
+  ],
+  "path": "platform",
+  "rounds": 0,
+  "confidence": 0.9,
+  "level": "high",
+  "cost_usd": 0.0,
+  "llm_calls": 0,
+  "seconds": 2.8,
+  "fixture": true,
+  "own_site": false
+ },
+ {
+  "name": "isurve_minifridge_midea",
+  "url": "https://isurve.ge/collections/mini-macivari/products/mini-macivari-midea-merd86fgg01-klasi-a",
+  "status": "ok",
+  "error": null,
+  "expected_shape": "box",
+  "expected_mm": {
+   "width": 440,
+   "depth": 430,
+   "height": 850
+  },
+  "dims": {
+   "shape": "box",
+   "length_mm": 440.0,
+   "width_mm": 430.0,
+   "height_mm": 850.0
+  },
+  "missing": [],
+  "rows": [
+   {
+    "name": "longer side",
+    "expected_mm": 440,
+    "found_mm": 440.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   },
+   {
+    "name": "shorter side",
+    "expected_mm": 430,
+    "found_mm": 430.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   },
+   {
+    "name": "height",
+    "expected_mm": 850,
+    "found_mm": 850.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   }
+  ],
+  "path": "regex",
+  "rounds": 0,
+  "confidence": 0.8,
+  "level": "medium",
+  "cost_usd": 0.0,
+  "llm_calls": 0,
+  "seconds": 0.1,
+  "fixture": true,
+  "own_site": false
+ },
+ {
+  "name": "isurve_enamel_pot_arshia",
+  "url": "https://isurve.ge/collections/emalis-qvabebi/products/%E1%83%94%E1%83%9B%E1%83%90%E1%83%9A%E1%83%98%E1%83%A1-%E1%83%A5%E1%83%95%E1%83%90%E1%83%91%E1%83%98-arshia-287674008-26568",
+  "status": "ok",
+  "error": null,
+  "expected_shape": "cylinder",
+  "expected_mm": {
+   "diameter": 200
+  },
+  "dims": {
+   "shape": "cylinder",
+   "diameter_mm": 200.0
+  },
+  "missing": [
+   "height_mm"
+  ],
+  "rows": [
+   {
+    "name": "diameter",
+    "expected_mm": 200,
+    "found_mm": 200.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   }
+  ],
+  "path": "platform (AI: research)",
+  "rounds": 1,
+  "confidence": null,
+  "level": null,
+  "cost_usd": 0.059342,
+  "llm_calls": 2,
+  "seconds": 6.1,
+  "fixture": true,
+  "own_site": false
+ },
+ {
+  "name": "jysk_gribskov_table",
+  "url": "https://jysk.ge/product/dining-table-gribskov-%C3%B8120-oak-3640295/",
+  "status": "ok",
+  "error": null,
+  "expected_shape": "cylinder",
+  "expected_mm": {
+   "diameter": 1200,
+   "height": 750
+  },
+  "dims": {
+   "shape": "cylinder",
+   "diameter_mm": 1200.0,
+   "height_mm": 750.0
+  },
+  "missing": [],
+  "rows": [
+   {
+    "name": "diameter",
+    "expected_mm": 1200,
+    "found_mm": 1200.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   },
+   {
+    "name": "height",
+    "expected_mm": 750,
+    "found_mm": 750.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   }
+  ],
+  "path": "regex",
+  "rounds": 0,
+  "confidence": 0.8,
+  "level": "medium",
+  "cost_usd": 0.0,
+  "llm_calls": 0,
+  "seconds": 0.0,
+  "fixture": true,
+  "own_site": false
+ },
+ {
+  "name": "jysk_jegind_table",
+  "url": "https://jysk.ge/en/product/dining-table-jegind-80x130-whitenatural-3690561",
+  "status": "ok",
+  "error": null,
+  "expected_shape": "box",
+  "expected_mm": {
+   "width": 800,
+   "length": 1300,
+   "height": 750
+  },
+  "dims": {
+   "shape": "box",
+   "length_mm": 800.0,
+   "width_mm": 1300.0,
+   "height_mm": 750.0
+  },
+  "missing": [],
+  "rows": [
+   {
+    "name": "longer side",
+    "expected_mm": 1300,
+    "found_mm": 1300.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   },
+   {
+    "name": "shorter side",
+    "expected_mm": 800,
+    "found_mm": 800.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   },
+   {
+    "name": "height",
+    "expected_mm": 750,
+    "found_mm": 750.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   }
+  ],
+  "path": "regex",
+  "rounds": 0,
+  "confidence": 0.8,
+  "level": "medium",
+  "cost_usd": 0.0,
+  "llm_calls": 0,
+  "seconds": 0.1,
+  "fixture": true,
+  "own_site": false
+ },
+ {
+  "name": "ashley_heartcort_sofa",
+  "url": "https://ashleyhome.ge/ka/product/%E1%83%93%E1%83%98%E1%83%95%E1%83%90%E1%83%9C%E1%83%98-heartcort/4460438",
+  "status": "ok",
+  "error": null,
+  "expected_shape": "box",
+  "expected_mm": {
+   "length": 2480,
+   "width": 990,
+   "height": 990
+  },
+  "dims": {
+   "shape": "box",
+   "length_mm": 990.0,
+   "width_mm": 2480.0,
+   "height_mm": 990.0
+  },
+  "missing": [],
+  "rows": [
+   {
+    "name": "longer side",
+    "expected_mm": 2480,
+    "found_mm": 2480.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   },
+   {
+    "name": "shorter side",
+    "expected_mm": 990,
+    "found_mm": 990.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   },
+   {
+    "name": "height",
+    "expected_mm": 990,
+    "found_mm": 990.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   }
+  ],
+  "path": "regex",
+  "rounds": 0,
+  "confidence": 0.8,
+  "level": "medium",
+  "cost_usd": 0.0,
+  "llm_calls": 0,
+  "seconds": 0.0,
+  "fixture": true,
+  "own_site": false
+ },
+ {
+  "name": "ashley_roanhowe_coffee_table",
+  "url": "https://ashleyhome.ge/ka/product/%E1%83%9F%E1%83%A3%E1%83%A0%E1%83%9C%E1%83%90%E1%83%9A%E1%83%98%E1%83%A1-%E1%83%9B%E1%83%90%E1%83%92%E1%83%98%E1%83%93%E1%83%90-roanhowe/t769-1",
+  "status": "ok",
+  "error": null,
+  "expected_shape": "box",
+  "expected_mm": {
+   "length": 1350,
+   "width": 750,
+   "height": 490
+  },
+  "dims": {
+   "shape": "box",
+   "length_mm": 750.0,
+   "width_mm": 1350.0,
+   "height_mm": 490.0
+  },
+  "missing": [],
+  "rows": [
+   {
+    "name": "longer side",
+    "expected_mm": 1350,
+    "found_mm": 1350.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   },
+   {
+    "name": "shorter side",
+    "expected_mm": 750,
+    "found_mm": 750.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   },
+   {
+    "name": "height",
+    "expected_mm": 490,
+    "found_mm": 490.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   }
+  ],
+  "path": "regex",
+  "rounds": 0,
+  "confidence": 0.8,
+  "level": "medium",
+  "cost_usd": 0.0,
+  "llm_calls": 0,
+  "seconds": 0.0,
+  "fixture": true,
+  "own_site": false
+ },
+ {
+  "name": "alta_electrolux_washer",
+  "url": "https://alta.ge/washing-machine/electrolux-lfr6d844e-p49466",
+  "status": "ok",
+  "error": null,
+  "expected_shape": "box",
+  "expected_mm": {
+   "height": 847,
+   "width": 596,
+   "depth": 547
+  },
+  "dims": {
+   "shape": "box",
+   "length_mm": 596.0,
+   "width_mm": 547.0,
+   "height_mm": 847.0
+  },
+  "missing": [],
+  "rows": [
+   {
+    "name": "longer side",
+    "expected_mm": 596,
+    "found_mm": 596.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   },
+   {
+    "name": "shorter side",
+    "expected_mm": 547,
+    "found_mm": 547.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   },
+   {
+    "name": "height",
+    "expected_mm": 847,
+    "found_mm": 847.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   }
+  ],
+  "path": "regex",
+  "rounds": 0,
+  "confidence": 0.8,
+  "level": "medium",
+  "cost_usd": 0.0,
+  "llm_calls": 0,
+  "seconds": 0.1,
+  "fixture": true,
+  "own_site": false
+ },
+ {
+  "name": "alta_samsung_fridge",
+  "url": "https://alta.ge/refrigerator/samsung-rb34c7b4e22-wt-bespoke-black-p38225",
+  "status": "ok",
+  "error": null,
+  "expected_shape": "box",
+  "expected_mm": {
+   "height": 1853,
+   "width": 595,
+   "depth": 658
+  },
+  "dims": {
+   "shape": "box",
+   "length_mm": 595.0,
+   "width_mm": 658.0,
+   "height_mm": 1853.0
+  },
+  "missing": [],
+  "rows": [
+   {
+    "name": "longer side",
+    "expected_mm": 658,
+    "found_mm": 658.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   },
+   {
+    "name": "shorter side",
+    "expected_mm": 595,
+    "found_mm": 595.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   },
+   {
+    "name": "height",
+    "expected_mm": 1853,
+    "found_mm": 1853.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   }
+  ],
+  "path": "regex",
+  "rounds": 0,
+  "confidence": 0.8,
+  "level": "medium",
+  "cost_usd": 0.0,
+  "llm_calls": 0,
+  "seconds": 0.0,
+  "fixture": true,
+  "own_site": false
+ },
+ {
+  "name": "merlons_orina_coffee_table",
+  "url": "https://merlons.ge/products/%E1%83%A7%E1%83%90%E1%83%95%E1%83%98%E1%83%A1-%E1%83%9B%E1%83%90%E1%83%92%E1%83%98%E1%83%93%E1%83%90-hinlim-orina-%E1%83%9B%E1%83%90%E1%83%9A%E1%83%90%E1%83%98%E1%83%96%E1%83%98%E1%83%A3%E1%83%A0%E1%83%98-%E1%83%9B%E1%83%A3%E1%83%AE%E1%83%90-%E1%83%A7%E1%83%90%E1%83%95%E1%83%98%E1%83%A1%E1%83%A4%E1%83%94%E1%83%A0%E1%83%98",
+  "status": "ok",
+  "error": null,
+  "expected_shape": "cylinder",
+  "expected_mm": {
+   "diameter": 800,
+   "height": 450
+  },
+  "dims": {
+   "shape": "cylinder",
+   "diameter_mm": 800.0,
+   "height_mm": 450.0
+  },
+  "missing": [],
+  "rows": [
+   {
+    "name": "diameter",
+    "expected_mm": 800,
+    "found_mm": 800.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   },
+   {
+    "name": "height",
+    "expected_mm": 450,
+    "found_mm": 450.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   }
+  ],
+  "path": "regex",
+  "rounds": 0,
+  "confidence": 0.8,
+  "level": "medium",
+  "cost_usd": 0.0,
+  "llm_calls": 0,
+  "seconds": 0.1,
+  "fixture": true,
+  "own_site": false
+ },
+ {
+  "name": "zoommer_kingsmith_desk",
+  "url": "https://zoommer.ge/gaming-aqsesuarebi/xiaomi-kingsmith-pneumatic-height-adjustable-table-etd2-dark-walnut-p50703",
+  "status": "ok",
+  "error": null,
+  "expected_shape": null,
+  "expected_mm": null,
+  "dims": {
+   "shape": "box",
+   "length_mm": 760.0,
+   "width_mm": 450.0,
+   "height_mm": 1080.0
+  },
+  "missing": [],
+  "rows": [],
+  "path": "research (AI: Haiku, research)",
+  "rounds": 1,
+  "confidence": 0.6,
+  "level": "medium",
+  "cost_usd": 0.048935,
+  "llm_calls": 3,
+  "seconds": 8.8,
+  "fixture": true,
+  "own_site": false
+ },
+ {
+  "name": "hoff_torri_table",
+  "url": "https://hoff.ru/catalog/kuhnya/obedennye_gruppy/kuhonnye_stoly/stol_razdvizhnoy_torri_id10159743/?articul=80627161",
+  "status": "ok",
+  "error": null,
+  "expected_shape": "box",
+  "expected_mm": {
+   "width": 800,
+   "height": 750,
+   "depth": 800
+  },
+  "dims": {
+   "shape": "box",
+   "length_mm": 800.0,
+   "width_mm": 800.0,
+   "height_mm": 750.0
+  },
+  "missing": [],
+  "rows": [
+   {
+    "name": "longer side",
+    "expected_mm": 800,
+    "found_mm": 800.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   },
+   {
+    "name": "shorter side",
+    "expected_mm": 800,
+    "found_mm": 800.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   },
+   {
+    "name": "height",
+    "expected_mm": 750,
+    "found_mm": 750.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   }
+  ],
+  "path": "regex",
+  "rounds": 0,
+  "confidence": 0.8,
+  "level": "medium",
+  "cost_usd": 0.0,
+  "llm_calls": 0,
+  "seconds": 0.1,
+  "fixture": true,
+  "own_site": false
+ },
+ {
+  "name": "divan_target_round_table",
+  "url": "https://www.divan.ru/product/kuhonnyj-stol-target-round-white",
+  "status": "ok",
+  "error": null,
+  "expected_shape": "cylinder",
+  "expected_mm": {
+   "diameter": 900,
+   "height": 750
+  },
+  "dims": {
+   "shape": "cylinder",
+   "diameter_mm": 900.0,
+   "height_mm": 750.0
+  },
+  "missing": [],
+  "rows": [
+   {
+    "name": "diameter",
+    "expected_mm": 900,
+    "found_mm": 900.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   },
+   {
+    "name": "height",
+    "expected_mm": 750,
+    "found_mm": 750.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   }
+  ],
+  "path": "regex",
+  "rounds": 0,
+  "confidence": 0.8,
+  "level": "medium",
+  "cost_usd": 0.0,
+  "llm_calls": 0,
+  "seconds": 0.1,
+  "fixture": true,
+  "own_site": false
+ },
+ {
+  "name": "divan_slipson_sofa",
+  "url": "https://www.divan.ru/product/divan-pryamoj-slipson-p-velyur-seryj",
+  "status": "ok",
+  "error": null,
+  "expected_shape": "box",
+  "expected_mm": {
+   "length": 2200,
+   "width": 1100,
+   "height": 950
+  },
+  "dims": {
+   "shape": "box",
+   "length_mm": 1100.0,
+   "width_mm": 2200.0,
+   "height_mm": 950.0
+  },
+  "missing": [],
+  "rows": [
+   {
+    "name": "longer side",
+    "expected_mm": 2200,
+    "found_mm": 2200.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   },
+   {
+    "name": "shorter side",
+    "expected_mm": 1100,
+    "found_mm": 1100.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   },
+   {
+    "name": "height",
+    "expected_mm": 950,
+    "found_mm": 950.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   }
+  ],
+  "path": "regex",
+  "rounds": 0,
+  "confidence": 0.8,
+  "level": "medium",
+  "cost_usd": 0.0,
+  "llm_calls": 0,
+  "seconds": 0.1,
+  "fixture": true,
+  "own_site": false
+ },
+ {
+  "name": "onliner_samsung_washer",
+  "url": "https://catalog.onliner.by/washingmachine/samsung/ww70aas25aelp",
+  "status": "ok",
+  "error": null,
+  "expected_shape": "box",
+  "expected_mm": {
+   "width": 600,
+   "depth": 450,
+   "height": 850
+  },
+  "dims": {
+   "shape": "box",
+   "length_mm": 600.0,
+   "width_mm": 450.0,
+   "height_mm": 850.0
+  },
+  "missing": [],
+  "rows": [
+   {
+    "name": "longer side",
+    "expected_mm": 600,
+    "found_mm": 600.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   },
+   {
+    "name": "shorter side",
+    "expected_mm": 450,
+    "found_mm": 450.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   },
+   {
+    "name": "height",
+    "expected_mm": 850,
+    "found_mm": 850.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   }
+  ],
+  "path": "JSON-LD",
+  "rounds": 0,
+  "confidence": 0.9,
+  "level": "high",
+  "cost_usd": 0.0,
+  "llm_calls": 0,
+  "seconds": 0.0,
+  "fixture": true,
+  "own_site": false
+ },
+ {
+  "name": "floyd_bedside_table",
+  "url": "https://floydhome.com/products/bedside-table",
+  "status": "ok",
+  "error": null,
+  "expected_shape": "box",
+  "expected_mm": {
+   "width": 406.4,
+   "length": 330.2,
+   "height": 177.8
+  },
+  "dims": {
+   "shape": "box",
+   "length_mm": 406.4,
+   "width_mm": 330.2,
+   "height_mm": 177.8
+  },
+  "missing": [],
+  "rows": [
+   {
+    "name": "longer side",
+    "expected_mm": 406.4,
+    "found_mm": 406.4,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   },
+   {
+    "name": "shorter side",
+    "expected_mm": 330.2,
+    "found_mm": 330.2,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   },
+   {
+    "name": "height",
+    "expected_mm": 177.8,
+    "found_mm": 177.8,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   }
+  ],
+  "path": "regex",
+  "rounds": 0,
+  "confidence": 0.8,
+  "level": "medium",
+  "cost_usd": 0.0,
+  "llm_calls": 0,
+  "seconds": 0.1,
+  "fixture": true,
+  "own_site": false
+ },
+ {
+  "name": "floyd_bed_frame",
+  "url": "https://floydhome.com/products/the-bed-frame",
+  "status": "ok",
+  "error": null,
+  "expected_shape": "box",
+  "expected_mm": {
+   "width": 1701.8,
+   "depth": 2184.4,
+   "height": 800.1
+  },
+  "dims": {
+   "shape": "box",
+   "length_mm": 1701.8,
+   "width_mm": 2184.4,
+   "height_mm": 800.1
+  },
+  "missing": [],
+  "rows": [
+   {
+    "name": "longer side",
+    "expected_mm": 2184.4,
+    "found_mm": 2184.4,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   },
+   {
+    "name": "shorter side",
+    "expected_mm": 1701.8,
+    "found_mm": 1701.8,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   },
+   {
+    "name": "height",
+    "expected_mm": 800.1,
+    "found_mm": 800.1,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   }
+  ],
+  "path": "regex",
+  "rounds": 0,
+  "confidence": 0.8,
+  "level": "medium",
+  "cost_usd": 0.0,
+  "llm_calls": 0,
+  "seconds": 0.1,
+  "fixture": true,
+  "own_site": false
+ },
+ {
+  "name": "thebrick_astro_table",
+  "url": "https://www.thebrick.com/products/astro-dining-table",
+  "status": "ok",
+  "error": null,
+  "expected_shape": "box",
+  "expected_mm": {
+   "width": 1500,
+   "depth": 900,
+   "height": 750
+  },
+  "dims": {
+   "shape": "box",
+   "length_mm": 1500.0,
+   "width_mm": 900.0,
+   "height_mm": 750.0
+  },
+  "missing": [],
+  "rows": [
+   {
+    "name": "longer side",
+    "expected_mm": 1500,
+    "found_mm": 1500.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   },
+   {
+    "name": "shorter side",
+    "expected_mm": 900,
+    "found_mm": 900.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   },
+   {
+    "name": "height",
+    "expected_mm": 750,
+    "found_mm": 750.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   }
+  ],
+  "path": "regex",
+  "rounds": 0,
+  "confidence": 0.8,
+  "level": "medium",
+  "cost_usd": 0.0,
+  "llm_calls": 0,
+  "seconds": 0.1,
+  "fixture": true,
+  "own_site": false
+ },
+ {
+  "name": "westwing_libby_side_table",
+  "url": "https://www.westwing.co.uk/oak-wood-side-table-libby-2-en-24wes72604.html",
+  "status": "ok",
+  "error": null,
+  "expected_shape": "box",
+  "expected_mm": {
+   "width": 500,
+   "depth": 450,
+   "height": 500
+  },
+  "dims": {
+   "shape": "box",
+   "length_mm": 500.0,
+   "width_mm": 450.0,
+   "height_mm": 500.0
+  },
+  "missing": [],
+  "rows": [
+   {
+    "name": "longer side",
+    "expected_mm": 500,
+    "found_mm": 500.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   },
+   {
+    "name": "shorter side",
+    "expected_mm": 450,
+    "found_mm": 450.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   },
+   {
+    "name": "height",
+    "expected_mm": 500,
+    "found_mm": 500.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   }
+  ],
+  "path": "JSON-LD",
+  "rounds": 0,
+  "confidence": 0.9,
+  "level": "high",
+  "cost_usd": 0.0,
+  "llm_calls": 0,
+  "seconds": 0.1,
+  "fixture": true,
+  "own_site": false
+ },
+ {
+  "name": "ikea_lack_side_table",
+  "url": "https://www.ikea.com/us/en/p/lack-side-table-black-brown-80104268/",
+  "status": "ok",
+  "error": null,
+  "expected_shape": "box",
+  "expected_mm": {
+   "length": 549.275,
+   "width": 549.275,
+   "height": 450.85
+  },
+  "dims": {
+   "shape": "box",
+   "length_mm": 549.275,
+   "width_mm": 549.275,
+   "height_mm": 450.85
+  },
+  "missing": [],
+  "rows": [
+   {
+    "name": "longer side",
+    "expected_mm": 549.275,
+    "found_mm": 549.275,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   },
+   {
+    "name": "shorter side",
+    "expected_mm": 549.275,
+    "found_mm": 549.275,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   },
+   {
+    "name": "height",
+    "expected_mm": 450.85,
+    "found_mm": 450.85,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   }
+  ],
+  "path": "regex",
+  "rounds": 0,
+  "confidence": 0.8,
+  "level": "medium",
+  "cost_usd": 0.0,
+  "llm_calls": 0,
+  "seconds": 0.1,
+  "fixture": true,
+  "own_site": false
+ },
+ {
+  "name": "kavehome_lotus_coffee_table",
+  "url": "https://gr.kavehome.com/gr/en/p/lotus-wood-coffee-table-in-solid-oak-wood-o-65-cm",
+  "status": "ok",
+  "error": null,
+  "expected_shape": "cylinder",
+  "expected_mm": {
+   "diameter": 650,
+   "height": 450
+  },
+  "dims": {
+   "shape": "cylinder",
+   "diameter_mm": 650.0,
+   "height_mm": 450.0
+  },
+  "missing": [],
+  "rows": [
+   {
+    "name": "diameter",
+    "expected_mm": 650,
+    "found_mm": 650.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   },
+   {
+    "name": "height",
+    "expected_mm": 450,
+    "found_mm": 450.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   }
+  ],
+  "path": "JSON-LD",
+  "rounds": 0,
+  "confidence": 0.9,
+  "level": "high",
+  "cost_usd": 0.0,
+  "llm_calls": 0,
+  "seconds": 0.2,
+  "fixture": true,
+  "own_site": false
+ },
+ {
+  "name": "mozaik_eames_elephant",
+  "url": "https://mozaikdesign.com/en/product/eames-elephant/",
+  "status": "ok",
+  "error": null,
+  "expected_shape": "box",
+  "expected_mm": {
+   "height": 415,
+   "width": 410,
+   "length": 785
+  },
+  "dims": {
+   "shape": "box",
+   "length_mm": 410.0,
+   "width_mm": 785.0,
+   "height_mm": 415.0
+  },
+  "missing": [],
+  "rows": [
+   {
+    "name": "longer side",
+    "expected_mm": 785,
+    "found_mm": 785.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   },
+   {
+    "name": "shorter side",
+    "expected_mm": 410,
+    "found_mm": 410.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   },
+   {
+    "name": "height",
+    "expected_mm": 415,
+    "found_mm": 415.0,
+    "error_mm": 0.0,
+    "error_pct": 0.0
+   }
+  ],
+  "path": "regex",
+  "rounds": 0,
+  "confidence": 0.8,
+  "level": "medium",
+  "cost_usd": 0.0,
+  "llm_calls": 0,
+  "seconds": 0.1,
+  "fixture": true,
+  "own_site": false
+ },
+ {
+  "name": "mozaik_nonaro_table",
+  "url": "https://mozaikdesign.com/en/product/nonaro-table/",
+  "status": "ok",
+  "error": null,
+  "expected_shape": null,
+  "expected_mm": null,
+  "dims": null,
+  "missing": [
+   "shape"
+  ],
+  "rows": [],
+  "path": "nothing (AI: Haiku, research ×2, judge)",
+  "rounds": 2,
+  "confidence": null,
+  "level": null,
+  "cost_usd": 0.07699,
+  "llm_calls": 7,
+  "seconds": 19.6,
+  "fixture": true,
+  "own_site": false
+ }
+]

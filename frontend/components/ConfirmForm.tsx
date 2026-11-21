@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { AccessCodeField, saveTypedCode } from "@/components/AccessCodeField";
 import { EvidencePanel, ProductPhotos } from "@/components/EvidencePanel";
-import type { ConfidenceLevel, ConfirmBody, ConfirmRequest, DimField, Shape } from "@/lib/types";
+import type { ConfidenceLevel, ConfirmBody, ConfirmRequest, DimField, Dims, Shape, SizeOption } from "@/lib/types";
 import { FIELD_LABELS, MAX_CM, SHAPE_FIELDS, cmTextToMm, mmToCmText } from "@/lib/units";
 
 type Props = {
@@ -15,13 +15,20 @@ type Props = {
 
 const ALL_FIELDS: DimField[] = ["length_mm", "width_mm", "height_mm", "diameter_mm"];
 
-function prefill(request: ConfirmRequest): Record<DimField, string> {
+function prefill(dims: Dims | null): Record<DimField, string> {
   const values = {} as Record<DimField, string>;
   for (const field of ALL_FIELDS) {
-    const mm = request.dims?.[field];
+    const mm = dims?.[field];
     values[field] = mm != null ? mmToCmText(mm) : "";
   }
   return values;
+}
+
+function sizeText(dims: Dims): string {
+  const cm = (mm: number | undefined) => (mm == null ? "?" : mmToCmText(mm));
+  return dims.shape === "cylinder"
+    ? `⌀${cm(dims.diameter_mm)} × ${cm(dims.height_mm)} cm`
+    : `${cm(dims.length_mm)} × ${cm(dims.width_mm)} × ${cm(dims.height_mm)} cm`;
 }
 
 const LEVEL_LABELS: Record<ConfidenceLevel, string> = {
@@ -40,7 +47,7 @@ function confidenceLabel(level: ConfidenceLevel | null | undefined, confidence: 
 /** Shows what was found and lets the user confirm or correct it, in centimetres. */
 export function ConfirmForm({ request, busy, error, onConfirm }: Props) {
   const [shape, setShape] = useState<Shape>(request.dims?.shape ?? "box");
-  const [values, setValues] = useState(() => prefill(request));
+  const [values, setValues] = useState(() => prefill(request.dims));
   const [invalid, setInvalid] = useState<DimField[]>([]);
   const [code, setCode] = useState("");
 
@@ -49,6 +56,13 @@ export function ConfirmForm({ request, busy, error, onConfirm }: Props) {
   const missingFields = new Set(request.missing);
   const confidence = confidenceLabel(request.confidence_level, request.confidence);
   const uncertainMatch = request.evidence.some((item) => item.match === "uncertain");
+  const sizeOptions = request.size_options ?? [];
+
+  function pickSize(option: SizeOption) {
+    setShape(option.dims.shape ?? "box");
+    setValues(prefill(option.dims));
+    setInvalid([]);
+  }
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -90,6 +104,26 @@ export function ConfirmForm({ request, busy, error, onConfirm }: Props) {
       </div>
 
       <ProductPhotos images={request.images} name={request.name} />
+
+      {sizeOptions.length > 1 && (
+        <div role="note" className="rounded-xl bg-amber-50 px-3 py-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+          <p>This page lists a different size for each variant, and we couldn&apos;t tell which one you&apos;re looking at. Pick yours:</p>
+          <ul className="mt-2 space-y-1.5">
+            {sizeOptions.map((option, i) => (
+              <li key={`${option.label ?? "size"}-${i}`}>
+                <button
+                  type="button"
+                  onClick={() => pickSize(option)}
+                  className="w-full rounded-lg border border-amber-300 bg-white px-3 py-2 text-left hover:border-amber-500 dark:border-amber-800 dark:bg-neutral-950"
+                >
+                  <span className="font-medium">{option.label ?? `Size ${i + 1}`}</span>{" "}
+                  <span className="tabular-nums">{sizeText(option.dims)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <fieldset>
         <legend className="text-sm font-medium">Shape</legend>

@@ -72,11 +72,11 @@ def test_remaining_time():
 
 def test_web_tools_offer_only_the_uses_left():
     assert web_tools(empty_usage(), CAPS) == [
-        {"type": WEB_SEARCH_TOOL, "name": "web_search", "max_uses": 3, "strict": True},
+        {"type": WEB_SEARCH_TOOL, "name": "web_search", "max_uses": 3, "strict": True, "allowed_callers": ["direct"]},
         {"type": WEB_FETCH_TOOL, "name": "web_fetch", "max_uses": 2, "strict": True},
     ]
     used = add_calls(empty_usage(), [call(web_search_requests=2, web_fetch_requests=2)])
-    assert web_tools(used, CAPS) == [{"type": WEB_SEARCH_TOOL, "name": "web_search", "max_uses": 1, "strict": True}]
+    assert web_tools(used, CAPS) == [{"type": WEB_SEARCH_TOOL, "name": "web_search", "max_uses": 1, "strict": True, "allowed_callers": ["direct"]}]
 
 
 # --- the daily budget ----------------------------------------------------------------------------

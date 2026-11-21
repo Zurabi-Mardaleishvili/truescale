@@ -25,6 +25,13 @@ export type Evidence = {
 
 export type ConfidenceLevel = "high" | "medium" | "low";
 
+/** One size a page lists for one of its variants (when none is tied to the selected variant). */
+export type SizeOption = {
+  label: string | null; // the variant it's listed for, e.g. "Full/Queen"
+  dims: Dims;
+  evidence: string;
+};
+
 export type TraceKind =
   | "node_start"
   | "tool_call"
@@ -51,6 +58,7 @@ export type ConfirmRequest = {
   confidence: number | null;
   confidence_level?: ConfidenceLevel | null; // computed by the verifier from the score
   evidence: Evidence[];
+  size_options?: SizeOption[]; // several sizes for different variants: the user picks one
   images: string[];
   name: string | null;
 };

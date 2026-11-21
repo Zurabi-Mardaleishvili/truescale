@@ -174,6 +174,79 @@ def packed_check(candidate: Mapping[str, object], context: str | None = None) ->
     return PackedCheck("none")
 
 
+# --- extended or standard size ---------------------------------------------------------------------------
+
+# An extendable table, a sofa bed, a folding desk: the extended (unfolded) size is not the
+# product as it usually stands. Words describing the product type ("extendable", "раздвижной",
+# "გასაშლელი") don't count: only words saying these numbers are the extended size.
+EXTENDED = re.compile(
+    r"(?i:\b(?:extended|unfolded|expanded|opened out|fully open(?:ed)?)\b"
+    r"|\bwith (?:the )?(?:leaf|leaves|extensions?|insert)\b"
+    r"|разложенн\w*|в разложенном\b|раздвинут\w*|в раздвинутом\b|развернут\w*|развёрнут\w*"
+    r"|в открытом виде|с раскладкой"
+    r"|გაშლილ\w*|გაშლისას|გაფართოებულ\w*|გაშლის\s+შემდეგ)"
+)
+# Wording for the standard size; it masks an extended word inside it ("в сложенном виде").
+STANDARD = re.compile(
+    r"(?i:(?<!un)\bfolded\b|\bclosed\b|\bcompact\b|\bstandard size\b|\bnot extended\b"
+    r"|сложенн\w*|в сложенном\b|в собранном виде|нераздвинут\w*"
+    r"|დაკეცილ\w*|დაკეცილ\s+მდგომარეობაში)"
+)
+
+ExtendedKind = Literal["extended", "standard", "none"]
+
+
+@dataclass(frozen=True)
+class ExtendedCheck:
+    kind: ExtendedKind
+    word: str | None = None
+
+    @property
+    def warning(self) -> bool:
+        return self.kind == "extended"
+
+
+def extended_words(text: str) -> tuple[list[str], list[str]]:
+    """(extended words, standard words) in the text; a standard phrase masks an extended word inside it."""
+    standard = [(m.start(), m.end(), m.group()) for m in STANDARD.finditer(text)]
+    extended = [m.group() for m in EXTENDED.finditer(text) if not any(s <= m.start() < e for s, e, _ in standard)]
+    return extended, [w for _, _, w in standard]
+
+
+def _nearest_word_before_value(quote: str, value_mm: float) -> tuple[ExtendedKind, str] | None:
+    """In a quote with both kinds ("closed 120 cm, extended 160 cm"): the kind of word nearest before the value."""
+    positions = [m.start() for m in _NUMBER.finditer(quote) if stated_in(value_mm, numbers_in(m.group()))]
+    if not positions:
+        return None
+    words = [(m.start(), "extended", m.group()) for m in EXTENDED.finditer(quote)]
+    words += [(m.start(), "standard", m.group()) for m in STANDARD.finditer(quote)]
+    before = [w for w in words if w[0] < positions[0]]
+    if not before:
+        return None
+    _, kind, word = max(before)
+    return kind, word  # type: ignore[return-value]
+
+
+def extended_check(candidate: Mapping[str, object]) -> ExtendedCheck:
+    """Extended-size words in the candidate's own label and quote (not the page around them, where
+    an extendable table mentions its extended size everywhere). When the quote has both kinds, the
+    word nearest before the candidate's own number decides; otherwise standard wins."""
+    label, quote = str(candidate.get("field", "")), str(candidate.get("evidence", ""))
+    extended, standard = extended_words(f"{label} {quote}")
+    if extended and standard and isinstance(value := candidate.get("value_mm"), (int, float)):
+        if (nearest := _nearest_word_before_value(quote, float(value))) is not None:
+            return ExtendedCheck(*nearest)
+    if standard:
+        return ExtendedCheck("standard", standard[0])
+    if extended:
+        return ExtendedCheck("extended", extended[0])
+    return ExtendedCheck("none")
+
+
+def is_extended(candidate: Mapping[str, object]) -> bool:
+    return extended_check(candidate).kind == "extended"
+
+
 # --- sources agreeing and disagreeing -----------------------------------------------------------------
 
 

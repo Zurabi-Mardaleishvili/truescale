@@ -1,12 +1,21 @@
 """LangSmith tracing: off by default, and secrets never leave in a trace."""
 
+import threading
+
 import langsmith
 import pytest
-from langsmith.utils import tracing_is_enabled
+from langsmith.utils import LangSmithAuthError, LangSmithError, LangSmithExceptionGroup, tracing_is_enabled
 
 from app.config import ConfigError, load_settings
 from app.llm.claude import make_client
-from app.observability.langsmith import PLACEHOLDER, env_secrets, secret_anonymizer, setup_tracing
+from app.observability.langsmith import (
+    PLACEHOLDER,
+    TracingGuard,
+    env_secrets,
+    is_auth_failure,
+    secret_anonymizer,
+    setup_tracing,
+)
 from tests.test_config import VALID_ENV
 
 ENV = {
@@ -94,3 +103,43 @@ def test_settings_tracing_is_off_by_default_and_needs_a_key():
         load_settings({**VALID_ENV, "LANGSMITH_TRACING": "true"})
     on = load_settings({**VALID_ENV, "LANGSMITH_TRACING": "true", "LANGSMITH_API_KEY": "lsv2_x"})
     assert on.langsmith_tracing is True
+
+
+# --- the 401/403 safeguard ------------------------------------------------------------------------
+
+
+def http_error(status: int) -> LangSmithError:
+    return LangSmithError(f"Failed to POST /runs/multipart in LangSmith API. HTTPError('{status} Client Error: x')")
+
+
+@pytest.mark.parametrize(("error", "auth"), [
+    (LangSmithAuthError("Authentication failed for /runs/multipart."), True),
+    (http_error(403), True),
+    (http_error(401), True),
+    (LangSmithExceptionGroup(exceptions=[http_error(500), http_error(403)]), True),
+    (http_error(500), False),
+    (LangSmithError("Connection error caused failure to POST /runs/multipart"), False),
+    (LangSmithError("payload of 4030 bytes"), False),
+])
+def test_is_auth_failure(error, auth):
+    assert is_auth_failure(error) is auth
+
+
+def test_an_auth_failure_switches_tracing_off_once_for_the_whole_process(monkeypatch, caplog):
+    monkeypatch.setenv("LANGSMITH_API_KEY", ENV["LANGSMITH_API_KEY"])
+    tracer = setup_tracing(True, env_secrets(ENV))
+    assert tracer is not None and tracing_is_enabled() is True
+    guard = tracer._tracing_error_callback
+    assert isinstance(guard, TracingGuard)
+
+    guard(http_error(500))  # not an auth failure: tracing stays on
+    assert tracing_is_enabled() is True and not guard.tripped
+
+    # Upload errors arrive on LangSmith's background thread.
+    for _ in range(3):
+        thread = threading.Thread(target=guard, args=(http_error(403),))
+        thread.start()
+        thread.join()
+    assert guard.tripped and tracing_is_enabled() is False  # seen from the server's own context too
+    warnings = [r for r in caplog.records if "tracing is off for the rest of this process" in r.getMessage()]
+    assert len(warnings) == 1
