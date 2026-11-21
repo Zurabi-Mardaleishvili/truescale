@@ -5,11 +5,16 @@ survive the confirmation interrupt and every node sees what earlier ones
 spent. Caps are checked before each Claude call: a call that starts under
 the caps may end a little over them, and the next one doesn't start. When a
 cap is hit, the AI step is skipped and the scan goes on to manual entry.
+
+The cost cap counts every call at its estimated price (app/llm/claude.py):
+uncached input, output, cache writes and cache reads, plus web searches. The
+token cap stays as a second limit (it counts cache reads at full weight).
 """
 
 from dataclasses import dataclass
 from typing import Any, TypedDict
 
+from app.config import DEFAULT_MAX_SCAN_USD
 from app.llm.claude import CallUsage
 
 WEB_SEARCH_TOOL = "web_search_20260209"
@@ -23,6 +28,7 @@ class ScanCaps:
     web_fetch_max_uses: int = 3
     time_limit_s: float = 60.0  # wall time spent in Claude calls
     max_tokens: int = 60_000  # prompt + output tokens, all calls of the scan
+    max_cost_usd: float = DEFAULT_MAX_SCAN_USD  # estimated spend, all calls of the scan (MAX_SCAN_USD)
 
 
 class ScanUsage(TypedDict):
@@ -67,8 +73,13 @@ def remaining_s(usage: ScanUsage, caps: ScanCaps) -> float:
     return max(0.0, caps.time_limit_s - usage["llm_ms"] / 1000)
 
 
+COST_STOP = "Stopped: this scan's cost limit was reached"
+
+
 def cap_reached(usage: ScanUsage, caps: ScanCaps) -> str | None:
     """The first cap the scan has used up, in words for the trace; None if Claude may be called."""
+    if usage["cost_usd"] >= caps.max_cost_usd:
+        return "cost"
     if usage["input_tokens"] + usage["output_tokens"] >= caps.max_tokens:
         return "token"
     if remaining_s(usage, caps) <= 0:
@@ -81,13 +92,15 @@ def cap_reached(usage: ScanUsage, caps: ScanCaps) -> str | None:
 def web_tools(usage: ScanUsage, caps: ScanCaps) -> list[dict[str, Any]]:
     """Claude's web search and web fetch server tools, limited to the uses the scan has left.
 
-    A tool with no uses left is not offered at all.
+    A tool with no uses left is not offered at all. `strict` makes the server hold
+    Sonnet's direct calls to the tool's input schema (unstrict, it sometimes sent
+    {"params": {"query": ...}}, which the server rejects as invalid_tool_input).
     """
     tools = []
     searches = caps.web_search_max_uses - usage["web_searches"]
     fetches = caps.web_fetch_max_uses - usage["web_fetches"]
     if searches > 0:
-        tools.append({"type": WEB_SEARCH_TOOL, "name": "web_search", "max_uses": searches})
+        tools.append({"type": WEB_SEARCH_TOOL, "name": "web_search", "max_uses": searches, "strict": True})
     if fetches > 0:
-        tools.append({"type": WEB_FETCH_TOOL, "name": "web_fetch", "max_uses": fetches})
+        tools.append({"type": WEB_FETCH_TOOL, "name": "web_fetch", "max_uses": fetches, "strict": True})
     return tools

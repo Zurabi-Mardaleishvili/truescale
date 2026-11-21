@@ -1,6 +1,7 @@
 """Turn extracted dimension values into candidates and a Fit Box (pure functions)."""
 
 from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
 
 from app.graph.state import Candidate, Dims
 from app.tools.jsonld import Dimension, ProductData
@@ -71,6 +72,15 @@ def assemble_dims(values: Mapping[str, float]) -> tuple[Dims | None, list[str]]:
     return dims, [f for f in fields if f not in dims]
 
 
+def used_axes(values: Mapping[str, float]) -> set[str]:
+    """The axes assemble_dims takes from these values."""
+    if "diameter" in values:
+        used = {"diameter"}
+    else:
+        used = set([axis for axis in HORIZONTAL_AXES if axis in values][:2])
+    return used | ({"height"} if "height" in values else set())
+
+
 def describe_partial(dims: Mapping[str, object] | None, missing: list[str]) -> str:
     """'Found diameter 200 mm (cylinder); missing height' for incomplete dims."""
     if not dims:
@@ -100,3 +110,55 @@ def same_dims(a: Mapping[str, object] | None, b: Mapping[str, object] | None, to
         abs(float(a[k]) - float(b[k])) <= tolerance_mm  # type: ignore[arg-type]
         for k in a if k != "shape"
     )
+
+
+# --- comparing with a hand-verified size (eval/fixtures/expected.yaml) ----------------------------
+
+
+@dataclass(frozen=True)
+class DimError:
+    """One side of a found Fit Box against the verified size."""
+
+    name: str  # height, diameter, longer side, shorter side
+    expected_mm: float
+    found_mm: float | None  # None: not found
+
+    @property
+    def error_mm(self) -> float | None:
+        return None if self.found_mm is None else round(self.found_mm - self.expected_mm, 1)
+
+    @property
+    def error_pct(self) -> float | None:
+        if self.error_mm is None or not self.expected_mm:
+            return None
+        return round(100 * self.error_mm / self.expected_mm, 1)
+
+
+def _horizontal(dims: Mapping[str, object]) -> list[float]:
+    """A Fit Box's two horizontal sides, longer first (a cylinder's are its diameter)."""
+    if dims.get("shape") == "cylinder" and "diameter_mm" in dims:
+        return [float(dims["diameter_mm"])] * 2  # type: ignore[arg-type]
+    return sorted((float(dims[k]) for k in ("length_mm", "width_mm") if k in dims), reverse=True)  # type: ignore[arg-type]
+
+
+def compare_dims(found: Mapping[str, object] | None, shape: str, expected: Mapping[str, float]) -> list[DimError]:
+    """Each verified side against the found Fit Box, independent of which side the page calls width.
+
+    `expected` uses the page's axis names (width, depth, length, height, diameter).
+    Horizontal sides are matched longer to longer, shorter to shorter.
+    """
+    found = found or {}
+    rows: list[DimError] = []
+    if shape == "cylinder":
+        if "diameter" in expected:
+            got = found.get("diameter_mm") if found.get("shape") == "cylinder" else (_horizontal(found) or [None])[0]
+            rows.append(DimError("diameter", expected["diameter"], None if got is None else float(got)))  # type: ignore[arg-type]
+    else:
+        sides = sorted((v for k, v in expected.items() if k in HORIZONTAL_AXES), reverse=True)
+        got_sides = _horizontal(found)
+        for i, (name, value) in enumerate(zip(("longer side", "shorter side"), sides)):
+            rows.append(DimError(name, value, got_sides[i] if i < len(got_sides) else None))
+    if "height" in expected:
+        height = found.get("height_mm")
+        rows.append(DimError("height", expected["height"], None if height is None else float(height)))  # type: ignore[arg-type]
+    return rows

@@ -127,3 +127,22 @@ def test_create_times_out_and_reports_nothing():
     with pytest.raises(TimeoutError):
         asyncio.run(claude.create(CHEAP, [], timeout_s=0.01))
     assert seen == []
+
+
+def test_stream_reports_each_block_and_the_usage():
+    reply = message([{"type": "text", "text": "a"}, {"type": "text", "text": "b"}], stop_reason="end_turn", model=SONNET)
+    fake = FakeAnthropic(reply)
+    seen, blocks = [], []
+    claude = Claude(fake, on_usage=[seen.append])
+    result = asyncio.run(claude.stream(AGENT, [{"role": "user", "content": "hi"}], system="s", on_block=blocks.append, cache_messages=True))
+    assert [b.text for b in blocks] == ["a", "b"]
+    assert result.message is reply and seen == [result.usage]
+    sent = fake.requests[0]
+    assert sent["model"] == SONNET and sent["output_config"] == {"effort": "medium"}
+    assert sent["cache_control"] == {"type": "ephemeral"} and "tool_choice" not in sent
+
+
+def test_stream_without_message_caching_sends_no_top_level_breakpoint():
+    fake = FakeAnthropic(message([{"type": "text", "text": "a"}], stop_reason="end_turn", model=SONNET))
+    asyncio.run(Claude(fake).stream(AGENT, [{"role": "user", "content": "hi"}]))
+    assert "cache_control" not in fake.requests[0]

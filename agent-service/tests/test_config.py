@@ -87,3 +87,16 @@ def test_parse_budget_rejects_bad_values(raw):
 
 def test_parse_origins_strips_and_drops_empty():
     assert parse_origins(" a , ,b,") == ("a", "b")
+
+
+def test_max_scan_usd_defaults_to_ten_cents():
+    assert load_settings(VALID_ENV).max_scan_usd == 0.10
+    assert load_settings({**VALID_ENV, "MAX_SCAN_USD": " "}).max_scan_usd == 0.10
+
+
+def test_max_scan_usd_is_read_and_checked():
+    assert load_settings({**VALID_ENV, "MAX_SCAN_USD": "0.25"}).max_scan_usd == 0.25
+    with pytest.raises(ConfigError, match="MAX_SCAN_USD must be a number"):
+        load_settings({**VALID_ENV, "MAX_SCAN_USD": "ten cents"})
+    with pytest.raises(ConfigError, match="MAX_SCAN_USD must not be negative"):
+        load_settings({**VALID_ENV, "MAX_SCAN_USD": "-1"})

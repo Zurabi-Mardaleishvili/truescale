@@ -76,9 +76,9 @@ def scan(web: FakeWeb, confirm: dict[str, Any] | None = None) -> tuple[Run, Run 
 def test_route_after_parse():
     assert route_after_parse({"dims": BOX, "missing": []}) == "verifier"  # type: ignore[typeddict-item]
     partial = {"shape": "cylinder", "diameter_mm": 200.0}
-    assert route_after_parse({"dims": partial, "missing": ["height_mm"]}) == "human_confirm"  # type: ignore[typeddict-item]
-    assert route_after_parse({"dims": None, "missing": ["shape"]}) == "human_confirm"
-    assert route_after_parse({}) == "human_confirm"
+    assert route_after_parse({"dims": partial, "missing": ["height_mm"]}) == "research_agent"  # type: ignore[typeddict-item]
+    assert route_after_parse({"dims": None, "missing": ["shape"]}) == "research_agent"
+    assert route_after_parse({}) == "research_agent"
 
 
 def test_size_text():
@@ -154,7 +154,7 @@ def test_every_node_reports_start_and_end():
             assert end["duration_ms"] >= 0
 
 
-# --- no dims: straight to manual entry ---------------------------------------
+# --- no or partial dims: research (none here), then manual entry -------------
 
 
 def test_partial_dims_pause_with_what_was_found_and_what_is_missing():
@@ -165,8 +165,9 @@ def test_partial_dims_pause_with_what_was_found_and_what_is_missing():
     assert first.interrupt["missing"] == ["height_mm"]
     assert first.interrupt["confidence"] is None
     assert first.interrupt["evidence"][0]["axis"] == "diameter"
-    assert first.kinds("verifier") == []
     assert "Found diameter 200 mm (cylinder); missing height; asking you to fill in the rest" in first.summaries("decision")
+    assert "Web research is switched off; asking you for the missing dimensions" in first.summaries("decision")
+    assert "Dimensions incomplete (missing height); you'll fill in the rest" in first.summaries("decision")
 
 
 def test_evidence_cites_the_page_without_tracking_parameters():

@@ -1,7 +1,7 @@
 """In-memory stand-ins for the network and the database, shared by graph and API tests."""
 
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, date, datetime
 from typing import Any
 
@@ -11,6 +11,7 @@ from app.db.queries import TraceEvent
 from app.graph.context import PublishedScan, ScanContext
 from app.llm.claude import CallUsage
 from app.llm.extract import Extraction, LlmEvent
+from app.llm.research import Research, ResearchRequest
 from app.tools.browser import RenderResult
 from app.tools.jsonld import Dimension
 from app.tools.safe_fetch import FetchResult
@@ -69,6 +70,10 @@ class FakeWeb:
         self.llm_usage = CallUsage("claude-haiku-5-5", input_tokens=900, output_tokens=120, cost_usd=0.00015, duration_ms=800)
         self._renders = list(renders) if renders is not None else None
         self.rendered: list[str] = []
+        # The research agent stand-in: None means switched off (no Claude); else called with the request.
+        self.research_result: Callable[[ResearchRequest], Research] | None = None
+        self.research_requests: list[ResearchRequest] = []
+        self.research_events: list[LlmEvent] = []  # what the stand-in reports while it "runs"
 
     async def fetch(self, url: str) -> FetchResult:
         self.fetched.append(url)
@@ -103,11 +108,19 @@ class FakeWeb:
         summary = f"AI page reader (Haiku) found {len(self.llm_dims)} dimension values in the page text"
         return Extraction(list(self.llm_dims), [self.llm_usage], [LlmEvent("tool_result", summary, self.llm_usage)])
 
+    async def research(self, request: ResearchRequest, on_event: Callable[[LlmEvent], None]) -> Research:
+        assert self.research_result is not None
+        self.research_requests.append(request)
+        for event in self.research_events:
+            on_event(event)
+        return self.research_result(request)
+
     def context(self) -> ScanContext:
         return ScanContext(
             fetch=self.fetch, upload_glb=self.upload_glb, save_result=self.save_result,
             extract_with_llm=self.extract_with_llm,
             render=self.render if self._renders is not None else None,
+            research=self.research if self.research_result is not None else None,
         )
 
 

@@ -13,7 +13,7 @@ from typing import Any
 
 from langgraph.runtime import Runtime
 
-from app.budget.scan import ScanCaps, ScanUsage, add_calls, cap_reached, current_usage, remaining_s
+from app.budget.scan import COST_STOP, ScanCaps, ScanUsage, add_calls, cap_reached, current_usage, remaining_s
 from app.graph.context import ScanContext
 from app.graph.dims import assemble_dims, describe_dims, describe_partial
 from app.graph.ingest import PLATFORM_NAMES, PageAnalysis, Selection, add_structured, analyse_page, page_identity, run_rules
@@ -87,7 +87,7 @@ def llm_skip_reason(state: ScanState, caps: ScanCaps, usage: ScanUsage) -> str |
     if not state.get("llm_allowed", True):
         return "Skipping the AI page reader: today's AI budget is used up"
     if (cap := cap_reached(usage, caps)) is not None:
-        return f"Skipping the AI page reader: this scan reached its {cap} limit"
+        return COST_STOP if cap == "cost" else f"Skipping the AI page reader: this scan reached its {cap} limit"
     return None
 
 

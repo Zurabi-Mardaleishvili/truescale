@@ -16,6 +16,8 @@ export type Evidence = {
   chosen?: boolean; // this value is in the found dimensions
   packed?: boolean; // packed-size words sit next to it
   min_mm?: number; // the lower end of a range ("120-150 cm")
+  unit?: string; // research: the unit the source wrote the numbers in
+  match?: "exact" | "likely" | "uncertain"; // research: is the source about this exact product?
 };
 
 export type TraceKind =

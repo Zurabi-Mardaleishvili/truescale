@@ -11,6 +11,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 DEFAULT_ALLOWED_ORIGINS = "http://localhost:3000"
+DEFAULT_MAX_SCAN_USD = 0.10  # MAX_SCAN_USD: estimated Claude spend allowed per scan (plan 3.8)
 
 REQUIRED = (
     "ANTHROPIC_API_KEY",
@@ -69,6 +70,7 @@ class Settings:
     # Development only: serve store pages from eval/fixtures/ instead of the network.
     dev_fixtures: bool = False
     langsmith_tracing: bool = False  # LANGSMITH_TRACING; app/observability/langsmith.py
+    max_scan_usd: float = DEFAULT_MAX_SCAN_USD  # MAX_SCAN_USD; app/budget/scan.py
 
 
 def parse_origins(raw: str) -> tuple[str, ...]:
@@ -85,13 +87,13 @@ def parse_bool(name: str, raw: str) -> bool:
     raise ConfigError(f"{name} must be true or false.")
 
 
-def parse_budget(raw: str) -> float:
+def parse_budget(raw: str, name: str = "DAILY_BUDGET_USD") -> float:
     try:
         value = float(raw)
     except ValueError:
-        raise ConfigError("DAILY_BUDGET_USD must be a number.") from None
+        raise ConfigError(f"{name} must be a number.") from None
     if value < 0:
-        raise ConfigError("DAILY_BUDGET_USD must not be negative.")
+        raise ConfigError(f"{name} must not be negative.")
     return value
 
 
@@ -128,4 +130,5 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         ),
         dev_fixtures=parse_bool("DEV_FIXTURES", env.get("DEV_FIXTURES", "false")),
         langsmith_tracing=tracing,
+        max_scan_usd=parse_budget(env.get("MAX_SCAN_USD", "").strip() or str(DEFAULT_MAX_SCAN_USD), "MAX_SCAN_USD"),
     )

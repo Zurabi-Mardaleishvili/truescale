@@ -19,10 +19,11 @@ BASE_CONFIDENCE: dict[str, float] = {
     "shopify": 0.90, "woocommerce": 0.90, "json-ld": 0.90, "microdata": 0.90, "opengraph": 0.90,
     "regex": 0.80,
     "llm": 0.70,
+    "research": 0.60,  # plan 3.5's "other retailer"; source kind and identifier checks come with the full verifier
 }
 UNKNOWN_SOURCE_CONFIDENCE = 0.70
 PACKED_PENALTY = 0.30
-SOURCE_TEXT = {"regex": "the page text", "llm": "AI extraction from the page text"}
+SOURCE_TEXT = {"regex": "the page text", "llm": "AI extraction from the page text", "research": "web research"}
 
 
 def chosen(candidates: Sequence[Candidate]) -> list[Candidate]:
@@ -50,6 +51,10 @@ async def verifier(state: ScanState, runtime: Runtime[ScanContext]) -> dict[str,
     if not state.get("dims"):
         emit(writer, NODE, "decision", "No dimensions to check")
         return {"verifier_feedback": "No dimensions found.", "confidence": None}
+    if missing := state.get("missing"):
+        gaps = ", ".join(m.removesuffix("_mm") for m in missing)
+        emit(writer, NODE, "decision", f"Dimensions incomplete (missing {gaps}); you'll fill in the rest")
+        return {"verifier_feedback": f"Missing {gaps}.", "confidence": None}
     candidates = state.get("candidates") or []
     if any(c.get("packed") for c in chosen(candidates)):
         emit(writer, NODE, "warning", "These may be the packed (shipping) size, not the product itself")

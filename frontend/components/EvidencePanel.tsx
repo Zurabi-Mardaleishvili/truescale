@@ -11,6 +11,12 @@ const METHOD_LABELS: Record<string, string> = {
   llm: "the page text (read by AI)",
 };
 
+/** Research candidates name their kind of source in `field` ("manufacturer document", "another retailer"). */
+function sourceLabel(item: Evidence): string {
+  if (item.method === "research") return `a web search result (${item.field})`;
+  return METHOD_LABELS[item.method] ?? item.method;
+}
+
 function host(url: string): string {
   try {
     return new URL(url).hostname.replace(/^www\./, "");
@@ -45,12 +51,17 @@ export function EvidencePanel({ evidence }: { evidence: Evidence[] }) {
             {item.packed && (
               <span className="ml-2 text-xs text-amber-700 dark:text-amber-400">may be the packed size</span>
             )}
+            {item.match === "uncertain" && (
+              <span className="ml-2 text-xs text-amber-700 dark:text-amber-400">
+                possible match only, not used: check it&apos;s the same product
+              </span>
+            )}
           </p>
           <blockquote className="mt-1 border-l-2 border-neutral-300 pl-3 text-neutral-700 dark:border-neutral-700 dark:text-neutral-300">
             “{item.evidence}”
           </blockquote>
           <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-            Found in {METHOD_LABELS[item.method] ?? item.method} on{" "}
+            Found in {sourceLabel(item)} on{" "}
             <a href={item.source_url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
               {host(item.source_url)}
             </a>

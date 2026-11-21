@@ -42,6 +42,7 @@ export function ConfirmForm({ request, busy, error, onConfirm }: Props) {
   const foundSomething = request.dims != null && Object.keys(request.dims).some((k) => k !== "shape");
   const missingFields = new Set(request.missing);
   const confidence = confidenceLabel(request.confidence);
+  const uncertainMatch = request.evidence.some((item) => item.match === "uncertain");
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -69,6 +70,12 @@ export function ConfirmForm({ request, busy, error, onConfirm }: Props) {
               : "Here's what the store lists. Correct anything that looks wrong."
             : "The page doesn't list the size. Enter it from the listing or a tape measure."}
         </p>
+        {uncertainMatch && (
+          <p role="note" className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+            We found a size online, but we&apos;re not sure it&apos;s for this exact product, so we didn&apos;t fill it in.
+            Check it under &ldquo;Where these numbers came from&rdquo; before you use it.
+          </p>
+        )}
         {confidence && (
           <span className="mt-2 inline-block rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
             {confidence}

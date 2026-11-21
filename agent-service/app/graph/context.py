@@ -16,7 +16,8 @@ from app.budget.scan import ScanCaps
 from app.config import Settings
 from app.graph.state import Dims
 from app.llm.claude import Claude
-from app.llm.extract import Extraction, extract_dimensions
+from app.llm.extract import Extraction, LlmEvent, extract_dimensions
+from app.llm.research import Research, ResearchRequest, research_dimensions
 from app.storage.supabase import upload_bytes
 from app.tools.browser import RenderResult, render_page
 from app.tools.fixtures import FixtureLibrary
@@ -49,6 +50,9 @@ class ScanContext:
     caps: ScanCaps = ScanCaps()  # per-scan limits on Claude use (plan 3.8)
     # Headless Chromium (app/tools/browser.py); None when ENABLE_BROWSER is off or in DEV_FIXTURES mode.
     render: Callable[[str], Awaitable[RenderResult]] | None = None
+    # Sonnet's web research (app/llm/research.py): (request, trace-event hook) → Research.
+    # None: no Claude (tests, scripts), the step is skipped.
+    research: Callable[[ResearchRequest, Callable[[LlmEvent], None]], Awaitable[Research]] | None = None
 
 
 def live_context(
@@ -69,6 +73,8 @@ def live_context(
         fetch = library.fetch
     render = render_page if settings.enable_browser and not settings.dev_fixtures else None
     extract = partial(extract_dimensions, claude) if claude is not None else None
+    research = partial(research_dimensions, claude) if claude is not None else None
     return ScanContext(
-        fetch=fetch, upload_glb=upload_glb, save_result=save_result, render=render, extract_with_llm=extract
+        fetch=fetch, upload_glb=upload_glb, save_result=save_result, render=render,
+        extract_with_llm=extract, research=research, caps=ScanCaps(max_cost_usd=settings.max_scan_usd),
     )

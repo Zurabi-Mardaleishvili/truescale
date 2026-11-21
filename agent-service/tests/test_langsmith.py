@@ -84,6 +84,8 @@ def test_tracing_on_scrubs_runs_and_wraps_the_anthropic_client(monkeypatch):
     assert ENV["DEMO_ACCESS_CODE"] not in error
     client = make_client("sk-ant-test", tracer)
     assert "create" in vars(client.messages)  # replaced by LangSmith's tracing wrapper
+    # ...but not stream: langsmith 0.15.1's stream reducer breaks on anthropic 2.9
+    assert vars(client.messages)["stream"].__self__ is client.messages
 
 
 def test_settings_tracing_is_off_by_default_and_needs_a_key():

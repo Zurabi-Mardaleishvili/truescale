@@ -18,7 +18,8 @@ above and outside the price table; a refusal is handled as "no answer").
 import asyncio
 import logging
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import AsyncIterator, Callable, Mapping, Sequence
+from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, field, fields, replace
 from typing import Any, Literal, Protocol
 
@@ -49,8 +50,9 @@ class ModelProfile:
 
 CHEAP = ModelProfile(HAIKU, max_tokens=1024)
 # Room for adaptive thinking plus tool calls in one research-agent turn; the per-scan
-# token cap (app/budget/scan.py) is what bounds a scan's spend, not this.
-AGENT = ModelProfile(SONNET, max_tokens=8000)
+# token cap (app/budget/scan.py) is what bounds a scan's spend, not this. Medium effort
+# (Sonnet 5.5 defaults to high): the research agent has a 60 s budget for the whole scan.
+AGENT = ModelProfile(SONNET, max_tokens=8000, effort="medium")
 
 
 # --- usage and cost ----------------------------------------------------------------------------
@@ -160,8 +162,16 @@ def usage_line(usage: CallUsage) -> str:
 # --- the client --------------------------------------------------------------------------------
 
 
+class MessageStream(Protocol):
+    """What Claude.stream needs from the SDK's AsyncMessageStream."""
+
+    def __aiter__(self) -> AsyncIterator[Any]: ...
+    async def get_final_message(self) -> Message: ...
+
+
 class MessagesAPI(Protocol):
     async def create(self, **params: Any) -> Message: ...
+    def stream(self, **params: Any) -> AbstractAsyncContextManager[MessageStream]: ...
 
 
 class AnthropicLike(Protocol):
@@ -172,6 +182,7 @@ class AnthropicLike(Protocol):
 
 
 UsageHook = Callable[[CallUsage], None]
+BlockHook = Callable[[Any], None]  # gets each finished content block of a streamed response
 
 
 @dataclass(frozen=True)
@@ -203,6 +214,36 @@ class Claude:
         self._hooks = tuple(on_usage)
         self._prices = prices
 
+    def _params(
+        self,
+        profile: ModelProfile,
+        messages: list[dict[str, Any]],
+        system: str | None,
+        tools: list[dict[str, Any]] | None,
+        tool_choice: dict[str, Any] | None,
+        cache_messages: bool = False,
+    ) -> dict[str, Any]:
+        params: dict[str, Any] = {"model": profile.model, "max_tokens": profile.max_tokens, "messages": messages}
+        if system:
+            params["system"] = cached_system(system)
+        if tools:
+            params["tools"] = tools
+        if tool_choice:
+            params["tool_choice"] = tool_choice
+        if profile.effort:
+            params["output_config"] = {"effort": profile.effort}
+        if cache_messages:  # automatic breakpoint on the last message: agent loops re-send a growing history
+            params["cache_control"] = {"type": "ephemeral"}
+        return params
+
+    def _report(self, profile: ModelProfile, message: Message, started: float) -> Reply:
+        duration_ms = round((time.perf_counter() - started) * 1000)
+        usage = call_usage(profile.model, message.usage, duration_ms, self._prices)
+        log.info("Claude call %s (request %s)", usage_line(usage), getattr(message, "_request_id", None))
+        for hook in self._hooks:
+            hook(usage)
+        return Reply(message, usage)
+
     async def create(
         self,
         profile: ModelProfile,
@@ -214,31 +255,46 @@ class Claude:
         timeout_s: float | None = None,
     ) -> Reply:
         """One request. `timeout_s` bounds the whole call, SDK retries included (TimeoutError)."""
-        params: dict[str, Any] = {"model": profile.model, "max_tokens": profile.max_tokens, "messages": messages}
-        if system:
-            params["system"] = cached_system(system)
-        if tools:
-            params["tools"] = tools
-        if tool_choice:
-            params["tool_choice"] = tool_choice
-        if profile.effort:
-            params["output_config"] = {"effort": profile.effort}
+        params = self._params(profile, messages, system, tools, tool_choice)
         started = time.perf_counter()
         async with asyncio.timeout(timeout_s):
             message = await self._client.messages.create(**params)
-        duration_ms = round((time.perf_counter() - started) * 1000)
-        usage = call_usage(profile.model, message.usage, duration_ms, self._prices)
-        log.info("Claude call %s (request %s)", usage_line(usage), getattr(message, "_request_id", None))
-        for hook in self._hooks:
-            hook(usage)
-        return Reply(message, usage)
+        return self._report(profile, message, started)
+
+    async def stream(
+        self,
+        profile: ModelProfile,
+        messages: list[dict[str, Any]],
+        *,
+        system: str | None = None,
+        tools: list[dict[str, Any]] | None = None,
+        on_block: BlockHook | None = None,
+        cache_messages: bool = False,
+        timeout_s: float | None = None,
+    ) -> Reply:
+        """One streamed request; `on_block` sees each content block as soon as it is complete.
+
+        For long turns with server tools: the caller can report each search and
+        fetch while the request is still running. A timeout (TimeoutError) or an
+        API error reports no usage, like `create`.
+        """
+        params = self._params(profile, messages, system, tools, None, cache_messages)
+        started = time.perf_counter()
+        async with asyncio.timeout(timeout_s):
+            async with self._client.messages.stream(**params) as stream:
+                async for event in stream:
+                    if on_block is not None and event.type == "content_block_stop":
+                        on_block(event.content_block)
+                message = await stream.get_final_message()
+        return self._report(profile, message, started)
 
 
 def make_client(api_key: str, tracer: langsmith.Client | None = None) -> AsyncAnthropic:
     """The app's one AsyncAnthropic client; close it at shutdown (`await client.close()`).
 
     With a tracer (LANGSMITH_TRACING=true, app/observability/langsmith.py) every
-    messages.create is traced through LangSmith's Anthropic wrapper. The API key
+    messages.create is traced through LangSmith's Anthropic wrapper; messages.stream
+    (the research agent) is left unwrapped, see below. The API key
     lives on the client, not in the traced request; the tracer scrubs secrets anyway.
     """
     if not PRICES_CONFIRMED:
@@ -246,4 +302,12 @@ def make_client(api_key: str, tracer: langsmith.Client | None = None) -> AsyncAn
     client = AsyncAnthropic(api_key=api_key)
     if tracer is None:
         return client
-    return wrap_anthropic(client, tracing_extra={"client": tracer, "tags": ["truescale"]})
+    sdk_stream = client.messages.stream
+    wrapped = wrap_anthropic(client, tracing_extra={"client": tracer, "tags": ["truescale"]})
+    # langsmith 0.15.1 traces messages.stream with a reducer that calls the SDK's
+    # accumulate_event() without the json_bufs argument anthropic 2.9 requires: the
+    # TypeError surfaces when the stream ends and fails the research agent. Keep
+    # the SDK's own stream (those calls aren't traced to LangSmith; the scan trace
+    # still has every step) until a langsmith release is checked to work.
+    wrapped.messages.stream = sdk_stream  # type: ignore[method-assign]
+    return wrapped

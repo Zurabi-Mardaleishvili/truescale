@@ -5,7 +5,7 @@ import asyncio
 import pytest
 
 from app.graph import retry
-from app.graph.dims import assemble_dims, candidates_from, describe_dims, describe_partial, first_values, same_dims
+from app.graph.dims import compare_dims, assemble_dims, candidates_from, describe_dims, describe_partial, first_values, same_dims
 from app.graph.retry import RetryableStatus, is_retryable, is_retryable_store_fetch, retryable_status, with_retries
 from app.storage.supabase import StorageError
 from app.tools.jsonld import Dimension, ProductData
@@ -172,3 +172,33 @@ def test_with_retries_uses_the_given_policy_and_attempts(no_backoff):
     with pytest.raises(RetryableStatus):
         asyncio.run(with_retries(call, lambda *_: None, attempts=2, retryable=is_retryable_store_fetch))
     assert calls["n"] == 1
+
+
+# --- compare_dims (eval against expected.yaml) ------------------------------------------------------
+
+
+def test_compare_box_matches_sides_by_length_not_by_name():
+    found = {"shape": "box", "length_mm": 600.0, "width_mm": 660.0, "height_mm": 1850.0}
+    rows = compare_dims(found, "box", {"height": 1853, "width": 595, "depth": 658})
+    assert [(r.name, r.expected_mm, r.found_mm) for r in rows] == [
+        ("longer side", 658, 660.0), ("shorter side", 595, 600.0), ("height", 1853, 1850.0),
+    ]
+    assert rows[0].error_mm == 2.0 and rows[0].error_pct == 0.3
+    assert rows[2].error_mm == -3.0 and rows[2].error_pct == -0.2
+
+
+def test_compare_reports_missing_sides():
+    rows = compare_dims({"shape": "box", "length_mm": 500.0, "width_mm": 400.0}, "box", {"width": 500, "depth": 400, "height": 800})
+    assert rows[-1].name == "height" and rows[-1].found_mm is None and rows[-1].error_mm is None and rows[-1].error_pct is None
+    assert [r.found_mm for r in compare_dims(None, "box", {"width": 1, "depth": 1})] == [None, None]
+
+
+def test_compare_cylinder_and_shape_mismatch():
+    rows = compare_dims({"shape": "cylinder", "diameter_mm": 1190.0, "height_mm": 750.0}, "cylinder", {"diameter": 1200, "height": 750})
+    assert [(r.name, r.error_mm) for r in rows] == [("diameter", -10.0), ("height", 0.0)]
+    # a box found for a round table: its longer side stands in for the diameter
+    rows = compare_dims({"shape": "box", "length_mm": 1200.0, "width_mm": 1200.0, "height_mm": 750.0}, "cylinder", {"diameter": 1200})
+    assert rows[0].found_mm == 1200.0
+    # a cylinder found for a box: the diameter is both horizontal sides
+    rows = compare_dims({"shape": "cylinder", "diameter_mm": 550.0, "height_mm": 450.0}, "box", {"length": 549.275, "width": 549.275})
+    assert [r.found_mm for r in rows] == [550.0, 550.0]
