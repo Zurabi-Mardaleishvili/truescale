@@ -8,7 +8,9 @@ cap is hit, the AI step is skipped and the scan goes on to manual entry.
 
 The cost cap counts every call at its estimated price (app/llm/claude.py):
 uncached input, output, cache writes and cache reads, plus web searches. The
-token cap stays as a second limit (it counts cache reads at full weight).
+token cap is a second limit on uncached tokens only (uncached input, cache
+writes and output): cache reads don't count, since an agent turn with server
+tools re-reads its cached context many times at a tenth of the price.
 """
 
 from dataclasses import dataclass
@@ -27,13 +29,14 @@ class ScanCaps:
     web_search_max_uses: int = 3
     web_fetch_max_uses: int = 3
     time_limit_s: float = 60.0  # wall time spent in Claude calls
-    max_tokens: int = 60_000  # prompt + output tokens, all calls of the scan
+    max_tokens: int = 60_000  # uncached input + cache writes + output, all calls of the scan
     max_cost_usd: float = DEFAULT_MAX_SCAN_USD  # estimated spend, all calls of the scan (MAX_SCAN_USD)
 
 
 class ScanUsage(TypedDict):
     llm_calls: int
     input_tokens: int  # all prompt tokens, cached ones included
+    cache_read_tokens: int  # the part of input_tokens read from the prompt cache
     output_tokens: int
     cost_usd: float
     llm_ms: int
@@ -44,7 +47,7 @@ class ScanUsage(TypedDict):
 
 def empty_usage() -> ScanUsage:
     return {
-        "llm_calls": 0, "input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0,
+        "llm_calls": 0, "input_tokens": 0, "cache_read_tokens": 0, "output_tokens": 0, "cost_usd": 0.0,
         "llm_ms": 0, "tool_calls": 0, "web_searches": 0, "web_fetches": 0,
     }
 
@@ -60,6 +63,7 @@ def add_calls(usage: ScanUsage, calls: list[CallUsage], tool_calls: int = 0) -> 
     for call in calls:
         total["llm_calls"] += 1
         total["input_tokens"] += call.prompt_tokens
+        total["cache_read_tokens"] += call.cache_read_tokens
         total["output_tokens"] += call.output_tokens
         total["cost_usd"] = round(total["cost_usd"] + call.cost_usd, 6)
         total["llm_ms"] += call.duration_ms
@@ -76,11 +80,16 @@ def remaining_s(usage: ScanUsage, caps: ScanCaps) -> float:
 COST_STOP = "Stopped: this scan's cost limit was reached"
 
 
+def capped_tokens(usage: ScanUsage) -> int:
+    """What the token cap counts: uncached input, cache writes and output (not cache reads)."""
+    return usage["input_tokens"] - usage["cache_read_tokens"] + usage["output_tokens"]
+
+
 def cap_reached(usage: ScanUsage, caps: ScanCaps) -> str | None:
     """The first cap the scan has used up, in words for the trace; None if Claude may be called."""
     if usage["cost_usd"] >= caps.max_cost_usd:
         return "cost"
-    if usage["input_tokens"] + usage["output_tokens"] >= caps.max_tokens:
+    if capped_tokens(usage) >= caps.max_tokens:
         return "token"
     if remaining_s(usage, caps) <= 0:
         return "time"

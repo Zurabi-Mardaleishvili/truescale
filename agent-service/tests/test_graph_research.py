@@ -15,7 +15,7 @@ from app.llm.research import Research, ResearchCandidate, ResearchReport, Resear
 from tests.fakes import FakeWeb, page, product_page
 from tests.test_graph import START, Run, drive, scan
 
-SPEC_URL = "https://maker.test/specs.pdf"
+SPEC_URL = "https://maker.test/w-100/specs.pdf"  # names the page's model (product_page: mpn W-100)
 TURN = CallUsage(SONNET, input_tokens=12_000, output_tokens=800, web_search_requests=1, cost_usd=0.042, duration_ms=9_000)
 
 
@@ -42,7 +42,8 @@ def first_run(web: FakeWeb, **start: Any) -> Run:
 
 
 def nothing_on_the_page() -> FakeWeb:
-    return FakeWeb([page("<html><body>A desk</body></html>")])
+    """A product page (Acme W-100 in JSON-LD) that gives no size."""
+    return FakeWeb([page(product_page())])
 
 
 def test_no_dims_research_fills_the_box_and_the_verifier_scores_it():
@@ -53,7 +54,8 @@ def test_no_dims_research_fills_the_box_and_the_verifier_scores_it():
     assert first.interrupt is not None
     assert first.interrupt["dims"] == {"shape": "box", "length_mm": 1200.0, "width_mm": 600.0, "height_mm": 750.0}
     assert first.interrupt["missing"] == []
-    assert first.interrupt["confidence"] == pytest.approx(0.6)
+    assert first.interrupt["confidence"] == pytest.approx(0.75)  # plan 3.5: manufacturer document naming the model
+    assert first.interrupt["confidence_level"] == "medium"
     evidence = first.interrupt["evidence"]
     assert all(c["method"] == "research" and c["chosen"] and c["source_url"] == SPEC_URL for c in evidence)
     assert evidence[0]["field"] == "manufacturer document" and evidence[0]["unit"] == "mm"
@@ -105,7 +107,10 @@ def test_no_candidates_go_to_manual_entry():
     assert first.interrupt is not None and first.interrupt["dims"] is None
     assert "No size from the web; asking you to enter the dimensions" in first.summaries("decision")
     assert "Research agent: No source names this model." in first.summaries("decision")
-    assert state.values["usage"]["llm_calls"] == 2  # Haiku on the page, then the research run: kept without an answer
+    # Haiku on the page, then one research round: "nothing found" isn't sent back to research
+    assert state.values["usage"]["llm_calls"] == 2
+    assert [r.round for r in web.research_requests] == [1] and web.research_requests[0].feedback is None
+    assert any(s.startswith("Not passed: No dimensions found yet") for s in first.summaries("decision"))
 
 
 def test_no_research_when_the_daily_budget_is_used_up():

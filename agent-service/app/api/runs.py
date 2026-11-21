@@ -32,6 +32,7 @@ from app.graph.build import RUN_OPTIONS, ScanGraph
 from app.graph.context import ScanContext
 from app.graph.state import Dims
 from app.observability.trace import ScanTrace, TraceSink, event_json, iso_ts, make_trace, trace_from_custom
+from app.verify.confidence import level
 
 log = logging.getLogger(__name__)
 
@@ -238,6 +239,7 @@ def scan_view(row: Mapping[str, Any], state: Mapping[str, Any], events: list[dic
         "confirmed": done,
         "missing": [] if done else state.get("missing") or [],
         "confidence": row["confidence"],
+        "confidence_level": None if row["confidence"] is None else level(float(row["confidence"])),
         "fitbox_url": row["fitbox_url"],
         "model_url": row["model_url"],
         "evidence": state.get("candidates") or [],

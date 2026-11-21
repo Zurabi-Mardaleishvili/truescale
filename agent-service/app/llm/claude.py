@@ -222,6 +222,7 @@ class Claude:
         tools: list[dict[str, Any]] | None,
         tool_choice: dict[str, Any] | None,
         cache_messages: bool = False,
+        output_format: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         params: dict[str, Any] = {"model": profile.model, "max_tokens": profile.max_tokens, "messages": messages}
         if system:
@@ -230,8 +231,13 @@ class Claude:
             params["tools"] = tools
         if tool_choice:
             params["tool_choice"] = tool_choice
+        output_config: dict[str, Any] = {}
         if profile.effort:
-            params["output_config"] = {"effort": profile.effort}
+            output_config["effort"] = profile.effort
+        if output_format:  # structured outputs: the first text block is JSON matching the schema
+            output_config["format"] = output_format
+        if output_config:
+            params["output_config"] = output_config
         if cache_messages:  # automatic breakpoint on the last message: agent loops re-send a growing history
             params["cache_control"] = {"type": "ephemeral"}
         return params
@@ -252,10 +258,11 @@ class Claude:
         system: str | None = None,
         tools: list[dict[str, Any]] | None = None,
         tool_choice: dict[str, Any] | None = None,
+        output_format: dict[str, Any] | None = None,
         timeout_s: float | None = None,
     ) -> Reply:
         """One request. `timeout_s` bounds the whole call, SDK retries included (TimeoutError)."""
-        params = self._params(profile, messages, system, tools, tool_choice)
+        params = self._params(profile, messages, system, tools, tool_choice, output_format=output_format)
         started = time.perf_counter()
         async with asyncio.timeout(timeout_s):
             message = await self._client.messages.create(**params)

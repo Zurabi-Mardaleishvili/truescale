@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { AccessCodeField, saveTypedCode } from "@/components/AccessCodeField";
 import { EvidencePanel, ProductPhotos } from "@/components/EvidencePanel";
-import type { ConfirmBody, ConfirmRequest, DimField, Shape } from "@/lib/types";
+import type { ConfidenceLevel, ConfirmBody, ConfirmRequest, DimField, Shape } from "@/lib/types";
 import { FIELD_LABELS, MAX_CM, SHAPE_FIELDS, cmTextToMm, mmToCmText } from "@/lib/units";
 
 type Props = {
@@ -24,11 +24,17 @@ function prefill(request: ConfirmRequest): Record<DimField, string> {
   return values;
 }
 
-function confidenceLabel(confidence: number | null): string | null {
+const LEVEL_LABELS: Record<ConfidenceLevel, string> = {
+  high: "High confidence",
+  medium: "Medium confidence",
+  low: "Low confidence",
+};
+
+/** The verifier's level; older scans without one fall back to the same thresholds. */
+function confidenceLabel(level: ConfidenceLevel | null | undefined, confidence: number | null): string | null {
+  if (level) return LEVEL_LABELS[level];
   if (confidence == null) return null;
-  if (confidence >= 0.85) return "High confidence";
-  if (confidence >= 0.6) return "Medium confidence";
-  return "Low confidence";
+  return LEVEL_LABELS[confidence >= 0.85 ? "high" : confidence >= 0.6 ? "medium" : "low"];
 }
 
 /** Shows what was found and lets the user confirm or correct it, in centimetres. */
@@ -41,7 +47,7 @@ export function ConfirmForm({ request, busy, error, onConfirm }: Props) {
   const fields = SHAPE_FIELDS[shape];
   const foundSomething = request.dims != null && Object.keys(request.dims).some((k) => k !== "shape");
   const missingFields = new Set(request.missing);
-  const confidence = confidenceLabel(request.confidence);
+  const confidence = confidenceLabel(request.confidence_level, request.confidence);
   const uncertainMatch = request.evidence.some((item) => item.match === "uncertain");
 
   function submit(event: React.FormEvent) {

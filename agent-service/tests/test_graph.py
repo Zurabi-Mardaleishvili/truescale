@@ -100,7 +100,7 @@ def test_json_ld_dims_go_through_verifier_and_pause():
     assert first.interrupt["images"] == ["https://shop.test/img/w100.jpg"]
     assert first.interrupt["identity"] == {"brand": "Acme", "mpn": "W-100"}
     assert first.interrupt["name"] == "Wardrobe W-100"
-    assert first.kinds("verifier") == ["node_start", "decision", "node_end"]
+    assert first.kinds("verifier") == ["node_start", "decision", "decision", "node_end"]  # no norms yet; passed
     assert state.next == ("human_confirm",)
     assert web.fetched == [PRODUCT_URL]
 
@@ -167,7 +167,7 @@ def test_partial_dims_pause_with_what_was_found_and_what_is_missing():
     assert first.interrupt["evidence"][0]["axis"] == "diameter"
     assert "Found diameter 200 mm (cylinder); missing height; asking you to fill in the rest" in first.summaries("decision")
     assert "Web research is switched off; asking you for the missing dimensions" in first.summaries("decision")
-    assert "Dimensions incomplete (missing height); you'll fill in the rest" in first.summaries("decision")
+    assert "Not passed: Still missing: height. You'll check and fill in the dimensions." in first.summaries("decision")
 
 
 def test_evidence_cites_the_page_without_tracking_parameters():

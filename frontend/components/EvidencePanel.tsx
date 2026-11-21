@@ -48,8 +48,14 @@ export function EvidencePanel({ evidence }: { evidence: Evidence[] }) {
               {item.min_mm != null ? `${mmToCmText(item.min_mm)}–` : ""}
               {mmToCmText(item.value_mm)} cm
             </span>
-            {item.packed && (
+            {item.packed && !item.warning && !item.rejected && (
               <span className="ml-2 text-xs text-amber-700 dark:text-amber-400">may be the packed size</span>
+            )}
+            {item.rejected && (
+              <span className="ml-2 text-xs text-red-700 dark:text-red-400">not used: {item.rejected}</span>
+            )}
+            {!item.rejected && item.warning && (
+              <span className="ml-2 text-xs text-amber-700 dark:text-amber-400">{item.warning}</span>
             )}
             {item.match === "uncertain" && (
               <span className="ml-2 text-xs text-amber-700 dark:text-amber-400">
@@ -57,6 +63,7 @@ export function EvidencePanel({ evidence }: { evidence: Evidence[] }) {
               </span>
             )}
           </p>
+          {item.note && <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">{item.note}</p>}
           <blockquote className="mt-1 border-l-2 border-neutral-300 pl-3 text-neutral-700 dark:border-neutral-700 dark:text-neutral-300">
             “{item.evidence}”
           </blockquote>

@@ -17,6 +17,7 @@ from typing import Any
 from app.db.queries import TraceKind
 from app.graph.dims import assemble_dims, to_candidate
 from app.graph.state import Candidate
+from app.tools.door_depth import door_note, with_door
 from app.tools.identity import merge_identity, text_identity
 from app.tools.jsonld import Dimension, ProductData, extract_product
 from app.tools.page_text import visible_text
@@ -73,19 +74,37 @@ def _mm_text(value: float) -> str:
 # --- structured sources (platform, JSON-LD) ------------------------------------------
 
 
+def _door(d: Dimension) -> bool:
+    return with_door(d.axis, d.field, d.raw)
+
+
 def add_structured(selection: Selection, dimensions: Iterable[Dimension]) -> None:
-    """Fill empty axes with the first value per axis (unpacked values first); note conflicts."""
+    """Fill empty axes with the first value per axis (unpacked values, then body depths, first); note conflicts.
+
+    An appliance's depth with the door doesn't conflict with its body depth: it
+    becomes a note on the body depth (app/tools/door_depth.py).
+    """
     dims = list(dimensions)
     selection.considered += dims
     conflicted: set[str] = set()
-    for d in sorted(dims, key=lambda d: d.packed):
+    for d in sorted(dims, key=lambda d: (d.packed, _door(d))):
         if d.axis not in selection.values:
             selection.values[d.axis] = d
+        elif _door(d) and not _door(chosen := selection.values[d.axis]) and chosen.syntax == d.syntax:
+            _add_note(selection, chosen, door_note(d.value_mm))
         elif selection.values[d.axis].value_mm != d.value_mm and selection.values[d.axis].syntax == d.syntax:
             conflicted.add(d.axis)
     for axis in sorted(conflicted):
         chosen = selection.values[axis]
         selection.notes.append(("warning", f"The page gives more than one {axis}; using {_mm_text(chosen.value_mm)}"))
+
+
+def _add_note(selection: Selection, chosen: Dimension, note: str) -> None:
+    """Put the note on the chosen value (Dimension is frozen: swap it in both lists)."""
+    noted = replace(chosen, note=f"{chosen.note}; {note}" if chosen.note else note)
+    selection.values[chosen.axis] = noted
+    selection.considered = [noted if d is chosen else d for d in selection.considered]
+    selection.notes.append(("decision", f"Using the body {chosen.axis} {_mm_text(chosen.value_mm)}; {note}"))
 
 
 # --- regex matches -------------------------------------------------------------------

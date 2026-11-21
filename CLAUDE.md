@@ -62,6 +62,9 @@ Use `curl.exe`, not `curl` (a PowerShell alias). Restart the backend after any `
 - **Secrets:** never read, print, copy or commit values from `.env` files. Use `agent-service/.env.example` for variable names.
   - `ANTHROPIC_API_KEY`, `DATABASE_URL`, `SUPABASE_SECRET_KEY` and `DEMO_ACCESS_CODE` never go into the frontend or `NEXT_PUBLIC_` variables.
 - **Deterministic first:** call an LLM only where the plan says (plan §3.2, §3.4, §3.8, §4). Respect per-scan caps and the daily budget.
+- **Research retries (override of plan §3.6):** the verifier sends a scan back to `research_agent` (at most 2 research rounds) only when it rejected something specific: a misquote, a value not in its quote, a wrong or missing model, or a packed size. "Still missing" or "nothing found" goes straight to `human_confirm`.
+- **Per-scan caps (plan §3.8):** `MAX_SCAN_USD` (default 0.10) counts every call at its price, cache reads and writes included. The 60k token cap counts only uncached tokens (uncached input, cache writes, output), not cache reads.
+- **Confidence (addition to plan §3.5):** an external source that names no identifier, but that the Sonnet judge confirms is the same product, gets base 0.50 (`JUDGED_SAME` in `app/verify/confidence.py`).
 - **Next.js 16.4 has breaking changes:** follow `frontend/AGENTS.md` and the bundled docs in `frontend/node_modules/next/dist/docs/`.
   - Components that fetch uncached data go inside `<Suspense>`.
 - **Every backend call from the frontend goes through `frontend/lib/api.ts`** (it adds the ngrok header and the `x-access-code` header).

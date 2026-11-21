@@ -49,8 +49,8 @@ function reducer(state: State, action: Action): State {
       const e = action.event;
       if (e.type === "trace") return { ...state, trace: mergeTrace(state.trace, [traceOf(e)]) };
       if (e.type === "awaiting_confirmation") {
-        const { dims, missing, confidence, evidence, images, name } = e;
-        return { ...state, phase: "awaiting", request: { dims, missing, confidence, evidence, images, name } };
+        const { dims, missing, confidence, confidence_level, evidence, images, name } = e;
+        return { ...state, phase: "awaiting", request: { dims, missing, confidence, confidence_level, evidence, images, name } };
       }
       if (e.type === "done") return { ...state, phase: "done", resultPath: e.result_path };
       if (e.type === "error") return { ...state, phase: "failed", error: e.message };
@@ -60,8 +60,8 @@ function reducer(state: State, action: Action): State {
       const v = action.view;
       const trace = mergeTrace(state.trace, v.trace);
       if (v.status === "awaiting_confirmation") {
-        const { dims, missing, confidence, evidence, images, name } = v;
-        return { ...state, trace, phase: "awaiting", request: { dims, missing, confidence, evidence, images, name } };
+        const { dims, missing, confidence, confidence_level, evidence, images, name } = v;
+        return { ...state, trace, phase: "awaiting", request: { dims, missing, confidence, confidence_level, evidence, images, name } };
       }
       if (v.status === "done") return { ...state, trace, phase: "done", resultPath: `/r/${v.scan_id}` };
       if (v.status === "failed") {

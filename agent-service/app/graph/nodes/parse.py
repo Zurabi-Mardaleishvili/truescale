@@ -25,10 +25,11 @@ from app.safety.ssrf import BlockedURL
 from app.tools.jsonld import ProductData
 from app.tools.platforms import PlatformPage, PlatformProduct, platform_product
 from app.tools.safe_fetch import FetchError
-from app.tools.urls import canonical_url
+from app.tools.urls import canonical_url, same_page_key
 
 NODE = "parse_structured"
 MAX_IMAGES = 8
+MAX_SOURCE_TEXT = 100_000  # characters of page text kept for the verifier's quote checks
 
 
 def found_summary(product: ProductData) -> str:
@@ -155,4 +156,5 @@ async def parse_structured(state: ScanState, runtime: Runtime[ScanContext]) -> d
         "candidates": selection.candidates(canonical_url(url)),
         "dims": dims,
         "missing": missing,
+        "source_texts": {same_page_key(url): analysis.text[:MAX_SOURCE_TEXT]},
     }

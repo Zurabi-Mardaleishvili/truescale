@@ -24,7 +24,6 @@ opens the scan's own URL).
 """
 
 import logging
-import re
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Literal
@@ -35,19 +34,21 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, ValidationIn
 from app.budget.scan import COST_STOP, ScanCaps, ScanUsage, add_calls, cap_reached, remaining_s, web_tools
 from app.geometry.fitbox import MAX_DIMENSION_MM
 from app.llm.claude import AGENT, CallUsage, Claude
-from app.llm.extract import LlmEvent, squash
+from app.llm.extract import LlmEvent
 from app.tools.browser import RenderResult
-from app.tools.dimensions import MM_PER_UNIT
 from app.tools.render_tool import RENDER_PAGE_TOOL, RenderPageTool
 from app.tools.urls import domain_of, same_page_key
+from app.verify.rules import numbers_in, quote_in_source, stated_in
 
 log = logging.getLogger(__name__)
 
 TOOL_NAME = "report_candidates"
 MAX_CANDIDATES = 5
 MAX_EVIDENCE = 400
+MAX_NOTE = 200
 MAX_SUMMARY = 300
 MAX_REPROMPTS = 1  # plan 3.7: re-prompt once with the validation error
+MAX_SOURCE_TEXT = 60_000  # characters of a cited page kept for the verifier
 MAX_PAUSES = 3  # pause_turn continuations per run (the server's own loop limit was reached)
 AGENT_NAME = "Research agent (Sonnet)"
 
@@ -89,7 +90,11 @@ What to report, for each source that gives the size:
 - shape: "cylinder" for round products (give diameter and height), otherwise "box" (give \
 width, depth or length, and height).
 - dims: every size the source states for the assembled product in use, converted to \
-millimetres. For an adjustable size (a height-adjustable desk) give the largest value.
+millimetres. For an adjustable size (a height-adjustable desk) give the largest value. For an \
+appliance (fridge, washing machine, oven, dishwasher) whose source gives both the body depth \
+and the depth with the door (or hatch, or handles), give the body depth as the depth.
+- note: the depth with the door when you left it out, as "with the door: 525 mm"; otherwise \
+an empty string.
 - unit: the unit the source wrote the numbers in.
 - packed: true if the numbers are the package, box or shipping size; false for the product.
 - source_url: the exact URL of the page or document the numbers are from, one you searched or \
@@ -146,8 +151,9 @@ REPORT_TOOL: dict[str, Any] = {
                             "enum": ["manufacturer_document", "manufacturer_page", "retailer_page", "store_page", "other"],
                         },
                         "match": {"type": "string", "enum": ["exact", "likely", "uncertain"]},
+                        "note": {"type": "string"},
                     },
-                    "required": ["shape", "dims", "unit", "packed", "source_url", "evidence", "method", "match"],
+                    "required": ["shape", "dims", "unit", "packed", "source_url", "evidence", "method", "match", "note"],
                     "additionalProperties": False,
                 },
             },
@@ -185,33 +191,6 @@ class Sources:
         return len(self._pages)
 
 
-_FRACTION = re.compile(r"(\d+)\s+(\d+)/(\d+)")  # 21 5/8
-_NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
-QUOTE_UNITS = ("mm", "cm", "m", "in", "ft")
-
-
-def numbers_in(text: str) -> set[float]:
-    """Every number a quote states: decimals with a point or comma, thousands separators, mixed fractions."""
-    found: set[float] = set()
-    for match in _NUMBER.findall(text):
-        found.add(float(match.replace(",", "")) if match.count(",") + match.count(".") > 1 else float(match.replace(",", ".")))
-        if "," in match:
-            found.add(float(match.replace(",", "")))  # 1,200 mm
-    for whole, num, den in _FRACTION.findall(text):
-        if int(den):
-            found.add(int(whole) + int(num) / int(den))
-    return found
-
-
-def stated_in(value_mm: float, numbers: set[float]) -> bool:
-    """True when the value, in one of the length units, is a number of the quote (within rounding)."""
-    for unit in QUOTE_UNITS:
-        value = value_mm / MM_PER_UNIT[unit]
-        if any(abs(value - n) <= max(0.01 * n, 0.051) for n in numbers):
-            return True
-    return False
-
-
 class FoundDim(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -230,6 +209,7 @@ class ResearchCandidate(BaseModel):
     evidence: str = Field(min_length=1, max_length=MAX_EVIDENCE)
     method: Method
     match: Match
+    note: str = Field(default="", max_length=MAX_NOTE)  # e.g. "with the door: 525 mm"
 
     @field_validator("source_url")
     @classmethod
@@ -266,7 +246,7 @@ class ResearchCandidate(BaseModel):
             )
         sources: Sources | None = (info.context or {}).get("sources")
         text = sources.text(self.source_url) if sources is not None else None
-        if text is not None and squash(self.evidence) not in squash(text):
+        if text is not None and not quote_in_source(self.evidence, text):
             raise ValueError(f"evidence {self.evidence[:80]!r} is not in the text of {self.source_url}; copy it exactly")
         return self
 
@@ -421,6 +401,7 @@ class Research:
     report: ResearchReport | None = None
     calls: list[CallUsage] = field(default_factory=list)
     reason: str = ""  # for "cap", "error" and "none": why, in words
+    texts: dict[str, str] = field(default_factory=dict)  # source URL → page text, for the cited pages we read
     messages: list[dict[str, Any]] = field(default_factory=list)  # the transcript, for debugging
 
     @property
@@ -613,6 +594,8 @@ class _Run:
 
     def finish(self, report: ResearchReport) -> Research:
         self.result.report = report
+        self.result.texts = {c.source_url: text[:MAX_SOURCE_TEXT] for c in report.candidates
+                             if (text := self.sources.text(c.source_url)) is not None}
         self.result.outcome = "found" if report.candidates else "none"
         self.result.reason = _short(report.summary, MAX_SUMMARY)
         return self.result

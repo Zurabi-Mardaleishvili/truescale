@@ -33,7 +33,11 @@ class Candidate(TypedDict):
     packed: NotRequired[bool]  # packed-size words sit next to it (plan 3.4)
     min_mm: NotRequired[float]  # the lower end of a range ("120-150 cm")
     unit: NotRequired[str]  # research: the unit the source wrote the numbers in
-    match: NotRequired[str]  # research: exact | likely | uncertain (the source is about this exact product?)
+    note: NotRequired[str]  # e.g. "with the door: 525 mm" next to an appliance's body depth
+    match: NotRequired[str]  # research: exact | likely | uncertain (the agent's own view; never scored)
+    source_kind: NotRequired[str]  # research: manufacturer_document | manufacturer_page | retailer_page | store_page | other
+    rejected: NotRequired[str]  # the verifier dropped it from the dims, and why
+    warning: NotRequired[str]  # the verifier's warning about it (possible packed size, ...)
 
 
 class ScanState(TypedDict, total=False):
@@ -47,8 +51,14 @@ class ScanState(TypedDict, total=False):
     candidates: list[Candidate]
     dims: Dims | None
     missing: list[str]  # dims fields still needed, e.g. ["height_mm"]; ["shape"] if unknown
-    confidence: float | None
-    verifier_feedback: str | None
+    confidence: float | None  # computed by the verifier (app/verify/confidence.py), never self-reported
+    confidence_level: str | None  # high | medium | low
+    verifier_feedback: str | None  # what the research agent should fix; None when the check passed
+    retry_research: bool  # the verifier sends the scan back to research_agent (at most 2 research rounds)
+    # same_page_key(url) → text of the pages candidates quote (the store page, pages the
+    # research agent read). Only between the nodes that produce candidates and the verifier,
+    # which clears it before human_confirm, so it never reaches a checkpoint.
+    source_texts: dict[str, str]
     research_rounds: int
     confirmed: Dims | None
     fitbox_glb: bytes | None  # between build_fitbox and publish; publish clears it

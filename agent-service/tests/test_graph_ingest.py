@@ -11,7 +11,6 @@ from app.budget.scan import ScanCaps
 from app.graph import retry
 from app.graph.build import compile_graph
 from app.graph.nodes.publish import source_method
-from app.graph.nodes.verify import confidence
 from app.tools.jsonld import Dimension
 from tests.fakes import PRODUCT_URL, FakeWeb, page, product_page
 from tests.test_graph import START, drive, scan
@@ -147,7 +146,7 @@ def test_packed_size_is_used_with_a_warning_and_lower_confidence():
     assert first.interrupt["dims"]["height_mm"] == 1750.0
     assert first.interrupt["confidence"] == pytest.approx(0.5)  # 0.80 − 0.30
     assert any(s.startswith("Only a packed size was found") for s in first.summaries("warning"))
-    assert "These may be the packed (shipping) size, not the product itself" in first.summaries("warning")
+    assert any("may be the packed size" in w for w in first.summaries("warning"))
     assert all(c.get("packed") for c in evidence(first))
 
 
@@ -176,8 +175,8 @@ def test_haiku_hook_runs_only_when_the_rules_find_nothing():
 
 
 def test_haiku_hook_results_are_used():
-    web = FakeWeb([page(html("<p>A lovely stool, seventy centimetres tall.</p>"))])
-    web.llm_dims = [Dimension("height", 700.0, "llm", "page text", "seventy centimetres tall")]
+    web = FakeWeb([page(html("<p>A lovely stool, its seat at 70 from the floor.</p>"))])
+    web.llm_dims = [Dimension("height", 700.0, "llm", "page text", "its seat at 70 from the floor")]
     first, _, _ = scan(web)
     assert first.interrupt["dims"] == {"height_mm": 700.0}
     assert first.interrupt["evidence"][0]["method"] == "llm"
@@ -230,23 +229,9 @@ def test_haiku_is_skipped_when_the_scan_has_used_its_time():
     assert "Skipping the AI page reader: this scan reached its time limit" in run.summaries("decision")
 
 
-# --- confidence and source method -------------------------------------------------------------
-
-
-def candidate(method: str, chosen: bool = True, packed: bool = False) -> dict:
-    c = {"axis": "width", "value_mm": 1.0, "method": method, "field": "", "evidence": "", "source_url": "", "chosen": chosen}
-    return {**c, "packed": True} if packed else c
-
-
-def test_confidence_per_source():
-    assert confidence([candidate("json-ld")]) == 0.9  # type: ignore[list-item]
-    assert confidence([candidate("shopify"), candidate("regex")]) == 0.8  # type: ignore[list-item]
-    assert confidence([candidate("llm")]) == 0.7  # type: ignore[list-item]
-    assert confidence([candidate("regex", packed=True)]) == 0.5  # type: ignore[list-item]
-    assert confidence([candidate("regex", chosen=False), candidate("json-ld")]) == 0.9  # type: ignore[list-item]
+# --- source method -------------------------------------------------------------
 
 
 def test_source_method_handles_old_candidates_without_flags():
     old = {"axis": "width", "value_mm": 1.0, "method": "json-ld", "field": "", "evidence": "", "source_url": ""}
     assert source_method([old]) == "json-ld"  # type: ignore[list-item]
-    assert confidence([old]) == 0.9  # type: ignore[list-item]

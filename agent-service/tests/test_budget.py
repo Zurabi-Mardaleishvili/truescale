@@ -12,6 +12,7 @@ from app.budget.scan import (
     ScanCaps,
     add_calls,
     cap_reached,
+    capped_tokens,
     current_usage,
     empty_usage,
     remaining_s,
@@ -34,7 +35,7 @@ def call(prompt: int = 1000, output: int = 100, cost: float = 0.01, ms: int = 20
 def test_add_calls_sums_tokens_cost_time_and_tools():
     usage = add_calls(empty_usage(), [call(cache_read_tokens=500, web_search_requests=2), call(web_fetch_requests=1)], tool_calls=3)
     assert usage == {
-        "llm_calls": 2, "input_tokens": 2500, "output_tokens": 200, "cost_usd": 0.02,
+        "llm_calls": 2, "input_tokens": 2500, "cache_read_tokens": 500, "output_tokens": 200, "cost_usd": 0.02,
         "llm_ms": 4000, "tool_calls": 3, "web_searches": 2, "web_fetches": 1,
     }
 
@@ -53,6 +54,12 @@ def test_current_usage_defaults_to_zero():
 def test_caps():
     assert cap_reached(empty_usage(), CAPS) is None
     assert cap_reached(add_calls(empty_usage(), [call(prompt=9000, output=1000)]), CAPS) == "token"
+    # cache reads don't count toward the token cap (they do toward the cost cap)
+    cached = add_calls(empty_usage(), [call(prompt=100, output=100, cache_read_tokens=60_000, cache_write_5m_tokens=500)])
+    assert cached["input_tokens"] == 60_600 and capped_tokens(cached) == 700
+    assert cap_reached(cached, CAPS) is None
+    written = add_calls(empty_usage(), [call(prompt=100, output=100, cache_write_5m_tokens=9_800)])
+    assert capped_tokens(written) == 10_000 and cap_reached(written, CAPS) == "token"  # cache writes count
     assert cap_reached(add_calls(empty_usage(), [call(ms=60_000)]), CAPS) == "time"
     assert cap_reached(add_calls(empty_usage(), [], tool_calls=4), CAPS) == "tool call"
 

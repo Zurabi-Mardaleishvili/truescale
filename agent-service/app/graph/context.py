@@ -8,7 +8,7 @@ import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from functools import partial
-from typing import TypedDict
+from typing import Any, Protocol, TypedDict
 
 import httpx
 
@@ -18,6 +18,8 @@ from app.graph.state import Dims
 from app.llm.claude import Claude
 from app.llm.extract import Extraction, LlmEvent, extract_dimensions
 from app.llm.research import Research, ResearchRequest, research_dimensions
+from app.verify.judge import Judge, PackedQuestion, VariantQuestion, Verdict
+from app.verify.rules import CategoryNorm
 from app.storage.supabase import upload_bytes
 from app.tools.browser import RenderResult, render_page
 from app.tools.fixtures import FixtureLibrary
@@ -26,6 +28,11 @@ from app.tools.safe_fetch import FetchResult, safe_fetch
 log = logging.getLogger(__name__)
 
 FITBOX_BUCKET = "fitboxes"
+
+
+class JudgeLike(Protocol):
+    async def packed(self, question: PackedQuestion, timeout_s: float) -> Verdict: ...
+    async def same_variant(self, question: VariantQuestion, timeout_s: float) -> Verdict: ...
 
 
 class PublishedScan(TypedDict):
@@ -53,6 +60,10 @@ class ScanContext:
     # Sonnet's web research (app/llm/research.py): (request, trace-event hook) → Research.
     # None: no Claude (tests, scripts), the step is skipped.
     research: Callable[[ResearchRequest, Callable[[LlmEvent], None]], Awaitable[Research]] | None = None
+    # The verifier's LLM judge (app/verify/judge.py). None: undecided questions stay undecided.
+    judge: JudgeLike | None = None
+    # Category norms for the scan's product (plan 4, Stage 3). None: plausibility isn't checked.
+    norms: Callable[[Any], Awaitable[CategoryNorm | None]] | None = None
 
 
 def live_context(
@@ -77,4 +88,5 @@ def live_context(
     return ScanContext(
         fetch=fetch, upload_glb=upload_glb, save_result=save_result, render=render,
         extract_with_llm=extract, research=research, caps=ScanCaps(max_cost_usd=settings.max_scan_usd),
+        judge=Judge(claude) if claude is not None else None,
     )

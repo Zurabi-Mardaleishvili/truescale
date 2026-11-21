@@ -25,6 +25,7 @@ def confirmation_request(state: ScanState) -> dict[str, Any]:
         "dims": state.get("dims"),
         "missing": state.get("missing") or [],
         "confidence": state.get("confidence"),
+        "confidence_level": state.get("confidence_level"),
         "evidence": state.get("candidates") or [],
         "images": page.get("images") or [],
         "identity": state.get("identity") or {},

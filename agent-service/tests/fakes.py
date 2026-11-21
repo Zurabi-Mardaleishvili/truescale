@@ -1,7 +1,7 @@
 """In-memory stand-ins for the network and the database, shared by graph and API tests."""
 
 import json
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from datetime import UTC, date, datetime
 from typing import Any
 
@@ -12,6 +12,8 @@ from app.graph.context import PublishedScan, ScanContext
 from app.llm.claude import CallUsage
 from app.llm.extract import Extraction, LlmEvent
 from app.llm.research import Research, ResearchRequest
+from app.verify.judge import PackedQuestion, VariantQuestion, Verdict
+from app.verify.rules import CategoryNorm
 from app.tools.browser import RenderResult
 from app.tools.jsonld import Dimension
 from app.tools.safe_fetch import FetchResult
@@ -74,6 +76,10 @@ class FakeWeb:
         self.research_result: Callable[[ResearchRequest], Research] | None = None
         self.research_requests: list[ResearchRequest] = []
         self.research_events: list[LlmEvent] = []  # what the stand-in reports while it "runs"
+        # The verifier's judge stand-in: None means no judge; answers are popped per question kind.
+        self.judge_answers: dict[str, list[Verdict]] | None = None
+        self.judge_questions: list[PackedQuestion | VariantQuestion] = []
+        self.norms: Callable[[Any], Awaitable[CategoryNorm | None]] | None = None  # category norms (Stage 3)
 
     async def fetch(self, url: str) -> FetchResult:
         self.fetched.append(url)
@@ -115,12 +121,22 @@ class FakeWeb:
             on_event(event)
         return self.research_result(request)
 
+    async def packed(self, question: PackedQuestion, timeout_s: float) -> Verdict:
+        self.judge_questions.append(question)
+        return (self.judge_answers or {}).get("packed", [Verdict("unclear", "no answer scripted")]).pop(0)
+
+    async def same_variant(self, question: VariantQuestion, timeout_s: float) -> Verdict:
+        self.judge_questions.append(question)
+        return (self.judge_answers or {}).get("variant", [Verdict("unclear", "no answer scripted")]).pop(0)
+
     def context(self) -> ScanContext:
         return ScanContext(
             fetch=self.fetch, upload_glb=self.upload_glb, save_result=self.save_result,
             extract_with_llm=self.extract_with_llm,
             render=self.render if self._renders is not None else None,
             research=self.research if self.research_result is not None else None,
+            judge=self if self.judge_answers is not None else None,
+            norms=self.norms,
         )
 
 

@@ -25,6 +25,8 @@ def to_candidate(d: Dimension, source_url: str, chosen: bool = False) -> Candida
         candidate["packed"] = True
     if d.min_mm is not None:
         candidate["min_mm"] = d.min_mm
+    if d.note:
+        candidate["note"] = d.note
     return candidate
 
 

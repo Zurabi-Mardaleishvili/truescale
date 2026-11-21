@@ -18,7 +18,12 @@ export type Evidence = {
   min_mm?: number; // the lower end of a range ("120-150 cm")
   unit?: string; // research: the unit the source wrote the numbers in
   match?: "exact" | "likely" | "uncertain"; // research: is the source about this exact product?
+  rejected?: string; // the verifier dropped it, and why
+  warning?: string; // the verifier's warning (e.g. may be the packed size)
+  note?: string; // e.g. "with the door: 525 mm" next to an appliance's body depth
 };
+
+export type ConfidenceLevel = "high" | "medium" | "low";
 
 export type TraceKind =
   | "node_start"
@@ -44,6 +49,7 @@ export type ConfirmRequest = {
   dims: Dims | null;
   missing: string[]; // e.g. ["height_mm"], or ["shape"] when the shape is unknown
   confidence: number | null;
+  confidence_level?: ConfidenceLevel | null; // computed by the verifier from the score
   evidence: Evidence[];
   images: string[];
   name: string | null;

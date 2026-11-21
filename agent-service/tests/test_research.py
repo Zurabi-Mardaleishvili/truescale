@@ -19,12 +19,11 @@ from app.llm.research import (
     ResearchRequest,
     Sources,
     parse_report,
-    numbers_in,
     research_dimensions,
-    stated_in,
     user_message,
 )
 from app.tools.browser import RenderResult
+from app.verify.rules import numbers_in, stated_in
 from tests.claude_fakes import FakeAnthropic, message
 
 URL = "https://shop.test/products/desk-etd2"
@@ -101,7 +100,7 @@ def test_report_tool_is_strict_and_closed():
     schema = REPORT_TOOL["input_schema"]
     item = schema["properties"]["candidates"]["items"]
     assert schema["additionalProperties"] is False and item["additionalProperties"] is False
-    assert set(item["required"]) == {"shape", "dims", "unit", "packed", "source_url", "evidence", "method", "match"}
+    assert set(item["required"]) == {"shape", "dims", "unit", "packed", "source_url", "evidence", "method", "match", "note"}
     assert item["properties"]["match"]["enum"] == ["exact", "likely", "uncertain"]
 
 

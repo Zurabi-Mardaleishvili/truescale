@@ -26,7 +26,7 @@ from app.graph.state import Candidate, Dims, ScanState
 from app.llm.extract import LlmEvent
 from app.llm.research import METHOD_TEXT, Research, ResearchCandidate, ResearchRequest
 from app.observability.trace import call_metrics, emit, traced
-from app.tools.urls import domain_of
+from app.tools.urls import domain_of, same_page_key
 
 NODE = "research_agent"
 METHOD_RANK = ("manufacturer_document", "manufacturer_page", "store_page", "retailer_page", "other")
@@ -50,10 +50,13 @@ def to_candidates(found: ResearchCandidate) -> list[Candidate]:
             "source_url": found.source_url,
             "unit": found.unit,
             "match": found.match,
+            "source_kind": found.method,
             "chosen": False,
         }
         if found.packed:
             candidate["packed"] = True
+        if found.note.strip() and d.axis == "depth":
+            candidate["note"] = found.note.strip()
         out.append(candidate)
     return out
 
@@ -66,9 +69,13 @@ def merge(page: Sequence[Candidate], found: Sequence[ResearchCandidate]) -> tupl
     marked chosen. Uncertain matches are kept as evidence but never chosen.
     """
     values = {c["axis"]: c["value_mm"] for c in page if c.get("chosen")}
+    seen = {_same(c) for c in page}
     researched: list[Candidate] = []
     for item in best_first(found):
         for candidate in to_candidates(item):
+            if _same(candidate) in seen:  # a later round found the same value in the same place again
+                continue
+            seen.add(_same(candidate))
             if item.match != "uncertain" and candidate["axis"] not in values:
                 values[candidate["axis"]] = candidate["value_mm"]
                 candidate["chosen"] = True
@@ -79,6 +86,10 @@ def merge(page: Sequence[Candidate], found: Sequence[ResearchCandidate]) -> tupl
         if candidate["chosen"] and candidate["axis"] not in used:
             candidate["chosen"] = False
     return [*page, *researched], dims, missing
+
+
+def _same(c: Candidate) -> tuple[str, str, float, str]:
+    return (same_page_key(c["source_url"]), c["axis"], round(c["value_mm"], 1), c["evidence"])
 
 
 def found_text(state: ScanState) -> str | None:
@@ -123,7 +134,7 @@ async def research_agent(state: ScanState, runtime: Runtime[ScanContext]) -> dic
     request = ResearchRequest(
         url=state["url"], final_url=page.get("url"), name=page.get("name"),
         identity=state.get("identity") or {}, found=found_text(state),
-        feedback=state.get("verifier_feedback") if rounds > 1 else None,
+        feedback=state.get("verifier_feedback"),
         round=rounds, usage=usage, caps=caps, render=context.render,
     )
 
@@ -134,7 +145,8 @@ async def research_agent(state: ScanState, runtime: Runtime[ScanContext]) -> dic
     update: dict[str, Any] = {"research_rounds": rounds, "usage": result.usage}
     if result.outcome == "found":
         candidates, dims, missing = merge(state.get("candidates") or [], result.candidates)
-        update |= {"candidates": candidates, "dims": dims, "missing": missing}
+        texts = {**(state.get("source_texts") or {}), **{same_page_key(u): t for u, t in result.texts.items()}}
+        update |= {"candidates": candidates, "dims": dims, "missing": missing, "source_texts": texts}
         added = any(c["method"] == "research" and c.get("chosen") for c in candidates)
     else:
         dims, missing, added = state.get("dims"), state.get("missing") or ["shape"], False

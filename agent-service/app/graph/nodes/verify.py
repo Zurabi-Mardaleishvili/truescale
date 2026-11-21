@@ -1,62 +1,184 @@
-"""verifier: a placeholder that passes when dimensions exist, with a computed starting confidence.
+"""verifier: deterministic rules, the LLM judge where they can't decide, and the computed confidence.
 
-The confidence uses plan section 3.5's base per source (the weakest source in
-the dims wins) and its −0.30 for a possible packed size. The full rules,
-norms check and LLM judge (plan section 3.4) replace the rest in Stage 2.
+Plan sections 3.4 to 3.6. The rules and the decision are pure functions in
+app/verify; this node adds what needs I/O: the judge (only within the
+scan's caps and the daily AI budget; without it an undecided question stays
+undecided), category norms (Stage 3; none yet), and the trace.
+
+When it rejected something research can fix (a misquote, a value not in its
+quote, a wrong or missing model, a packed size), it writes specific feedback
+and sets retry_research, so route_after_verify sends the scan back to
+research_agent, at most MAX_RESEARCH_ROUNDS research runs in all. Anything
+else, "still missing" and "nothing found" included, goes on to human_confirm
+(packed sizes rejected for an earlier round come back, with a warning), and
+source_texts is cleared first so page texts never reach the checkpoint
+written at the confirmation pause.
 """
 
-from collections.abc import Sequence
 from typing import Any
 
 from langgraph.runtime import Runtime
 
+from app.budget.scan import ScanUsage, add_calls, cap_reached, current_usage, remaining_s
 from app.graph.context import ScanContext
-from app.graph.state import Candidate, ScanState
-from app.observability.trace import emit, traced
+from app.graph.dims import describe_dims
+from app.graph.state import ScanState
+from app.llm.claude import CallUsage
+from app.observability.trace import StreamWriter, call_metrics, emit, traced
+from app.tools.urls import domain_of, same_page_key
+from app.verify.assess import (
+    CandidateCheck,
+    actionable,
+    Decision,
+    apply_packed_verdict,
+    apply_variant_verdict,
+    check_chosen,
+    decide,
+    restore_packed,
+)
+from app.verify.judge import PackedQuestion, VariantQuestion, Verdict
+from app.verify.rules import context_around, identifiers, norms_check
 
 NODE = "verifier"
-BASE_CONFIDENCE: dict[str, float] = {
-    "shopify": 0.90, "woocommerce": 0.90, "json-ld": 0.90, "microdata": 0.90, "opengraph": 0.90,
-    "regex": 0.80,
-    "llm": 0.70,
-    "research": 0.60,  # plan 3.5's "other retailer"; source kind and identifier checks come with the full verifier
-}
-UNKNOWN_SOURCE_CONFIDENCE = 0.70
-PACKED_PENALTY = 0.30
-SOURCE_TEXT = {"regex": "the page text", "llm": "AI extraction from the page text", "research": "web research"}
+MAX_RESEARCH_ROUNDS = 2  # plan 3.6
 
 
-def chosen(candidates: Sequence[Candidate]) -> list[Candidate]:
-    """The candidates behind the dims (older checkpoints don't flag them: then all of them)."""
-    flagged = [c for c in candidates if c.get("chosen")]
-    return flagged or [c for c in candidates if "chosen" not in c]
+class _Budget:
+    """The scan's Claude usage while the verifier runs; says whether another judge call may start."""
+
+    def __init__(self, state: ScanState, context: ScanContext) -> None:
+        self.usage: ScanUsage = current_usage(state)
+        self.caps = context.caps
+        self.allowed = state.get("llm_allowed", True) and context.judge is not None
+        self.used = False
+
+    def may_call(self) -> bool:
+        return self.allowed and cap_reached(self.usage, self.caps) is None
+
+    def record(self, usage: CallUsage | None) -> None:
+        if usage is not None:
+            self.usage = add_calls(self.usage, [usage])
+            self.used = True
 
 
-def confidence(candidates: Sequence[Candidate]) -> float:
-    used = chosen(candidates)
-    base = min((BASE_CONFIDENCE.get(c["method"], UNKNOWN_SOURCE_CONFIDENCE) for c in used), default=UNKNOWN_SOURCE_CONFIDENCE)
-    penalty = PACKED_PENALTY if any(c.get("packed") for c in used) else 0.0
-    return round(base - penalty, 2)
+def can_research(state: ScanState, context: ScanContext, usage: ScanUsage) -> bool:
+    return (
+        context.research is not None
+        and state.get("llm_allowed", True)
+        and state.get("research_rounds", 0) < MAX_RESEARCH_ROUNDS
+        and cap_reached(usage, context.caps) is None
+    )
 
 
-def sources_text(candidates: Sequence[Candidate]) -> str:
-    methods = dict.fromkeys(c["method"] for c in chosen(candidates))
-    names = dict.fromkeys(SOURCE_TEXT.get(m, "the store's structured data") for m in methods)
-    return " and ".join(names) or "the page"
+async def _judge_packed(checks: list[CandidateCheck], budget: _Budget, context: ScanContext, writer: StreamWriter,
+                        texts: dict[str, str]) -> None:
+    """One Haiku question per quote that the rules couldn't place (several sides often share one quote)."""
+    groups: dict[tuple[str, str], list[CandidateCheck]] = {}
+    for check in checks:
+        if check.needs_packed_judge:
+            groups.setdefault((check.candidate["source_url"], check.candidate["evidence"]), []).append(check)
+    for (url, quote), group in groups.items():
+        verdict: Verdict | None = None
+        if budget.may_call():
+            emit(writer, NODE, "tool_call", f"Asking the judge (Haiku): assembled or packed size? “{quote[:60]}”")
+            question = PackedQuestion(quote, group[0].candidate.get("field", ""), _context(group[0], texts))
+            verdict = await context.judge.packed(question, remaining_s(budget.usage, budget.caps))  # type: ignore[union-attr]
+            budget.record(verdict.usage)
+            emit(writer, NODE, "tool_result", f"Judge: {verdict.answer} ({verdict.reason})", **call_metrics(verdict.usage))
+        for check in group:
+            apply_packed_verdict(check, verdict.answer if verdict else None, verdict.reason if verdict else "")
+
+
+def _context(check: CandidateCheck, texts: dict[str, str]) -> str | None:
+    text = texts.get(same_page_key(check.candidate["source_url"]))
+    return context_around(check.candidate["evidence"], text) if text else None
+
+
+async def _judge_variants(checks: list[CandidateCheck], budget: _Budget, context: ScanContext, writer: StreamWriter,
+                          state: ScanState, texts: dict[str, str]) -> None:
+    """One Sonnet question per external source that names no identifier we could compare."""
+    groups: dict[str, list[CandidateCheck]] = {}
+    for check in checks:
+        if check.needs_variant_judge:
+            groups.setdefault(check.candidate["source_url"], []).append(check)
+    page = state.get("page") or {}
+    for url, group in groups.items():
+        verdict: Verdict | None = None
+        if budget.may_call():
+            emit(writer, NODE, "tool_call", f"Asking the judge (Sonnet): is {domain_of(url)} about this exact product?")
+            question = VariantQuestion(page.get("name"), dict(state.get("identity") or {}), url,
+                                       group[0].candidate["evidence"], texts.get(same_page_key(url)))
+            verdict = await context.judge.same_variant(question, remaining_s(budget.usage, budget.caps))  # type: ignore[union-attr]
+            budget.record(verdict.usage)
+            emit(writer, NODE, "tool_result", f"Judge: {verdict.answer} ({verdict.reason})", **call_metrics(verdict.usage))
+        else:
+            emit(writer, NODE, "decision", f"No judge available for {domain_of(url)} (AI budget or scan limits)")
+        for check in group:
+            apply_variant_verdict(check, verdict.answer if verdict else None, verdict.reason if verdict else "")
+
+
+def _report(writer: StreamWriter, decision: Decision, retry: bool) -> None:
+    for what, why in decision.rejected:
+        emit(writer, NODE, "warning", f"Rejected {what}: {why}")
+    for warning in decision.warnings:
+        emit(writer, NODE, "warning", warning[:1].upper() + warning[1:])
+    if decision.score is not None and decision.passed:
+        s = decision.score
+        emit(writer, NODE, "decision",
+             f"Passed: {describe_dims(decision.dims)}, confidence {s.value:.2f} ({s.level}): {s.explain()}")  # type: ignore[arg-type]
+    elif decision.score is not None:
+        emit(writer, NODE, "decision", f"Confidence {decision.score.value:.2f} ({decision.score.level}): {decision.score.explain()}")
+    if decision.feedback and retry:
+        emit(writer, NODE, "decision", f"Sending back to research: {decision.feedback}")
+    elif decision.feedback:
+        emit(writer, NODE, "decision", f"Not passed: {decision.feedback} You'll check and fill in the dimensions.")
 
 
 @traced(NODE, "Checking the dimensions")
 async def verifier(state: ScanState, runtime: Runtime[ScanContext]) -> dict[str, Any]:
-    writer = runtime.stream_writer
-    if not state.get("dims"):
-        emit(writer, NODE, "decision", "No dimensions to check")
-        return {"verifier_feedback": "No dimensions found.", "confidence": None}
-    if missing := state.get("missing"):
-        gaps = ", ".join(m.removesuffix("_mm") for m in missing)
-        emit(writer, NODE, "decision", f"Dimensions incomplete (missing {gaps}); you'll fill in the rest")
-        return {"verifier_feedback": f"Missing {gaps}.", "confidence": None}
-    candidates = state.get("candidates") or []
-    if any(c.get("packed") for c in chosen(candidates)):
-        emit(writer, NODE, "warning", "These may be the packed (shipping) size, not the product itself")
-    emit(writer, NODE, "decision", f"Basic check passed: dimensions come from {sources_text(candidates)}")
-    return {"verifier_feedback": None, "confidence": confidence(candidates)}
+    writer, context = runtime.stream_writer, runtime.context
+    texts = dict(state.get("source_texts") or {})
+    page = state.get("page") or {}
+    store_url = page.get("url") or state["url"]
+    candidates = list(state.get("candidates") or [])
+    dims, missing = state.get("dims"), state.get("missing") or []
+    budget = _Budget(state, context)
+
+    ids = identifiers(state.get("identity") or {}, page.get("name"))
+    checks = check_chosen(candidates, texts, ids, store_url)
+    await _judge_packed(checks, budget, context, writer, texts)
+    await _judge_variants(checks, budget, context, writer, state, texts)
+
+    # Back to research only for something specific it can fix (plan 3.6, at most 2 rounds);
+    # "still missing" or "nothing found" goes straight to the confirm form.
+    retry = actionable(checks, True) and can_research(state, context, budget.usage)
+    if not retry and (restored := restore_packed(candidates)) is not None:
+        candidates, dims, missing = restored
+        emit(writer, NODE, "decision", "No more research: using the packed size the page gave, with a warning")
+        done = {k.index for k in checks}
+        checks += [k for k in check_chosen(candidates, texts, ids, store_url) if k.index not in done]
+
+    norm_problems = None
+    if context.norms is not None and dims:
+        norm = await context.norms(state)
+        norm_problems = norms_check(dims, norm)
+    if norm_problems is None:
+        emit(writer, NODE, "decision", "No category norms yet: size plausibility not checked")
+
+    decision = decide(candidates, dims, missing, checks, retry, norm_problems)
+    _report(writer, decision, retry)
+
+    update: dict[str, Any] = {
+        "candidates": decision.candidates,
+        "dims": decision.dims,
+        "missing": decision.missing or ([] if decision.dims else ["shape"]),
+        "confidence": decision.score.value if decision.score else None,
+        "confidence_level": decision.score.level if decision.score else None,
+        "verifier_feedback": decision.feedback,
+        "retry_research": retry,
+    }
+    if not retry:
+        update["source_texts"] = {}  # never in the checkpoint at the confirmation pause
+    if budget.used:
+        update["usage"] = budget.usage
+    return update

@@ -65,6 +65,7 @@ class Dimension:
     raw: str  # the value as it appears in the source (evidence)
     packed: bool = False  # packed-size words ("package", "შეფუთვა", "упаковка") sit next to it
     min_mm: float | None = None  # the lower end of a range
+    note: str | None = None  # e.g. the depth with the door, for a body depth (app/tools/door_depth.py)
 
 
 @dataclass

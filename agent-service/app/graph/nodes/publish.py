@@ -7,13 +7,18 @@ from langgraph.runtime import Runtime
 
 from app.graph.context import PublishedScan, ScanContext
 from app.graph.dims import same_dims
-from app.graph.nodes.verify import chosen
 from app.graph.retry import with_retries
 from app.graph.state import Candidate, ScanState
 from app.observability.trace import emit, retry_reporter, traced
 
 NODE = "publish"
 IDENTIFIER_KEYS = ("gtin", "mpn", "model", "sku")  # most specific first
+
+
+def chosen(candidates: Sequence[Candidate]) -> list[Candidate]:
+    """The candidates behind the dims (older checkpoints don't flag them: then all of them)."""
+    flagged = [c for c in candidates if c.get("chosen")]
+    return flagged or [c for c in candidates if "chosen" not in c]
 
 
 def source_method(candidates: Sequence[Candidate]) -> str:
