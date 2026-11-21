@@ -21,6 +21,7 @@ from app.graph.context import live_context
 from app.llm.claude import Claude, make_client
 from app.observability.langsmith import env_secrets, setup_tracing
 from app.observability.trace import TraceSink
+from app.rag.norms import catalog_from_rows
 from app.safety.access_code import require_access_code
 from app.safety.ratelimit import limiter
 from app.tools.browser import shutdown_browser
@@ -44,9 +45,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     anthropic = make_client(settings.anthropic_api_key, tracer)
     claude = Claude(anthropic, on_usage=[budget.record])  # every Claude call counts against the daily budget
     checkpointer = await create_checkpointer(pool)
+    norms = catalog_from_rows(await store.category_norms())  # once; the classifier's prompt is built from it
     scans = ScanService(
         graph=compile_graph(checkpointer),
-        context=live_context(http, settings, store.save_published, claude),
+        context=live_context(http, settings, store.save_published, claude, norms),
         store=store,
         sink=sink,
         budget=budget,

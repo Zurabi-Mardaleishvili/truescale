@@ -1,7 +1,7 @@
 """In-memory stand-ins for the network and the database, shared by graph and API tests."""
 
 import json
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, date, datetime
 from typing import Any
 
@@ -12,6 +12,7 @@ from app.graph.context import PublishedScan, ScanContext
 from app.llm.claude import CallUsage
 from app.llm.extract import Extraction, LlmEvent
 from app.llm.research import Research, ResearchRequest
+from app.rag.norms import UNKNOWN, Classification
 from app.verify.judge import PackedQuestion, VariantQuestion, Verdict
 from app.verify.rules import CategoryNorm
 from app.tools.browser import RenderResult
@@ -19,6 +20,25 @@ from app.tools.jsonld import Dimension
 from app.tools.safe_fetch import FetchResult
 
 PRODUCT_URL = "https://shop.test/products/wardrobe?utm_source=x"
+CLASSIFY_USAGE = CallUsage("claude-haiku-5-5", input_tokens=40, output_tokens=12, cache_read_tokens=2500,
+                           cost_usd=0.0004, duration_ms=500)
+
+
+class FakeNorms:
+    """The category classifier stand-in: always answers `answer`; records the titles it was given."""
+
+    def __init__(self, *norms: CategoryNorm, answer: str = UNKNOWN, reason: str = "",
+                 usage: CallUsage | None = CLASSIFY_USAGE) -> None:
+        self.norms = {n.id: n for n in norms}
+        self.answer, self.reason, self.usage = answer, reason, usage
+        self.titles: list[str] = []
+
+    def get(self, category_id: str | None) -> CategoryNorm | None:
+        return self.norms.get(category_id) if category_id else None
+
+    async def classify(self, title: str, timeout_s: float) -> Classification:
+        self.titles.append(title)
+        return Classification(self.answer, self.reason, self.usage)
 
 
 def quantity(value: float, unit_code: str = "CMT") -> dict[str, Any]:
@@ -79,7 +99,7 @@ class FakeWeb:
         # The verifier's judge stand-in: None means no judge; answers are popped per question kind.
         self.judge_answers: dict[str, list[Verdict]] | None = None
         self.judge_questions: list[PackedQuestion | VariantQuestion] = []
-        self.norms: Callable[[Any], Awaitable[CategoryNorm | None]] | None = None  # category norms (Stage 3)
+        self.norms: FakeNorms | None = None  # category norms: None means no catalog (not checked)
 
     async def fetch(self, url: str) -> FetchResult:
         self.fetched.append(url)

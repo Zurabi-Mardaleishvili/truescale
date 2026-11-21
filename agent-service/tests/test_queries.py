@@ -12,6 +12,7 @@ from app.db.queries import (
     _adapt_scan_value,
     _scan_update_query,
     insert_trace_events,
+    list_category_norms,
     new_scan_id,
     update_scan,
 )
@@ -76,3 +77,23 @@ def test_add_daily_usage_upserts_and_returns_the_day_total():
     assert conn.calls == [(_ADD_DAILY_USAGE, (date(2026, 11, 28), 1, 10, 2, 0.5))]
     assert "on conflict (date) do update" in _ADD_DAILY_USAGE
     assert "returning cost_usd_estimate" in _ADD_DAILY_USAGE
+
+
+def test_list_category_norms_reads_every_column_by_id():
+    class Cursor:
+        async def fetchall(self):
+            return [{"id": "sofa"}]
+
+    class Conn:
+        def __init__(self):
+            self.queries = []
+
+        async def execute(self, query):
+            self.queries.append(query)
+            return Cursor()
+
+    conn = Conn()
+    assert asyncio.run(list_category_norms(conn)) == [{"id": "sofa"}]  # type: ignore[arg-type]
+    (query,) = conn.queries
+    assert "id, name, description, shape, min_mm, max_mm, aspect_rules from category_norms" in query
+    assert query.endswith("order by id")

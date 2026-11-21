@@ -10,7 +10,7 @@
   (within 2%) on each side of the Fit Box.
 - identifier_check: an external source names the product's model number or GTIN.
 - norms_check: the size is within the category's plausible ranges and aspect
-  ratios. Category norms arrive in Stage 3; without them nothing is checked.
+  ratios (category from app/rag/norms.py); without a category nothing is checked.
 
 The LLM judge (app/verify/judge.py) gets only what these rules can't decide.
 """
@@ -393,7 +393,9 @@ def is_external(candidate: Mapping[str, object], store_url: str) -> bool:
 @dataclass(frozen=True)
 class CategoryNorm:
     """A row of category_norms (sql/schema.sql). Sides are named length (the longer horizontal side),
-    width (the shorter), height and diameter; aspect_rules map "a/b" to [min, max] of side a over side b."""
+    width (the shorter), height and diameter; aspect_rules map "a/b" to [min, max] of side a over side b.
+    `shape` is the usual Fit Box; the other shape is accepted too when the ranges name its sides
+    (a box-shaped table with a diameter range accepts round tables)."""
 
     id: str
     name: str
@@ -401,6 +403,11 @@ class CategoryNorm:
     min_mm: Mapping[str, float]
     max_mm: Mapping[str, float]
     aspect_rules: Mapping[str, Sequence[float]] = field(default_factory=dict)
+    description: str = ""
+
+    def accepts(self, shape: str) -> bool:
+        side = {"box": "length", "cylinder": "diameter"}.get(shape)
+        return shape == self.shape or (side is not None and (side in self.min_mm or side in self.max_mm))
 
 
 def norm_sides(dims: Mapping[str, object]) -> dict[str, float]:
@@ -416,19 +423,25 @@ def norms_check(dims: Mapping[str, object], norm: CategoryNorm | None) -> list[s
     """What's outside the category's norms (empty: all plausible); None when there are no norms to check."""
     if norm is None:
         return None
-    sides, problems = norm_sides(dims), []
-    if dims.get("shape") and dims.get("shape") != norm.shape:
-        problems.append(f"a {norm.name} is usually a {norm.shape}, not a {dims.get('shape')}")
+    sides, problems, a_name = norm_sides(dims), [], with_article(norm.name)
+    shape = dims.get("shape")
+    if isinstance(shape, str) and not norm.accepts(shape):
+        problems.append(f"{a_name} is usually a {norm.shape}, not a {shape}")
     for side, value in sides.items():
         low, high = norm.min_mm.get(side), norm.max_mm.get(side)
         if low is not None and value < low:
-            problems.append(f"{side} {value:g} mm is below the usual {low:g} mm for a {norm.name}")
+            problems.append(f"{side} {value:g} mm is below the usual {low:g} mm for {a_name}")
         if high is not None and value > high:
-            problems.append(f"{side} {value:g} mm is above the usual {high:g} mm for a {norm.name}")
+            problems.append(f"{side} {value:g} mm is above the usual {high:g} mm for {a_name}")
     for ratio, bounds in norm.aspect_rules.items():
         a, _, b = ratio.partition("/")
         if a in sides and b in sides and sides[b] and len(bounds) == 2:
             value = sides[a] / sides[b]
             if not bounds[0] <= value <= bounds[1]:
-                problems.append(f"{a}/{b} ratio {value:.2f} is outside {bounds[0]:g}–{bounds[1]:g} for a {norm.name}")
+                problems.append(f"{a}/{b} ratio {value:.2f} is outside {bounds[0]:g}–{bounds[1]:g} for {a_name}")
     return problems
+
+
+def with_article(name: str) -> str:
+    """'a sofa', 'an inflatable pool', 'a TV' (by the first letter; good enough for category names)."""
+    return f"{'an' if name[:1].lower() in 'aeiou' else 'a'} {name}"

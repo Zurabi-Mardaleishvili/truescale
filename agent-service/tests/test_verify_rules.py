@@ -264,7 +264,7 @@ def test_within_norms():
 def test_outside_norms():
     problems = norms_check({"shape": "cylinder", "diameter_mm": 305.0, "height_mm": 760.0}, POOL)
     assert problems is not None and len(problems) == 2
-    assert problems[0] == "diameter 305 mm is below the usual 1500 mm for a inflatable pool"
+    assert problems[0] == "diameter 305 mm is below the usual 1500 mm for an inflatable pool"
     assert problems[1].startswith("height/diameter ratio 2.49 is outside 0.1–0.6")
 
 

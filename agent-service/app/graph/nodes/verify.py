@@ -3,7 +3,10 @@
 Plan sections 3.4 to 3.6. The rules and the decision are pure functions in
 app/verify; this node adds what needs I/O: the judge (only within the
 scan's caps and the daily AI budget; without it an undecided question stays
-undecided), category norms (Stage 3; none yet), and the trace.
+undecided), category norms (one Haiku call per scan picks the category from
+the product title, within the same limits; a size outside its norms costs
+−0.40 and shows a warning, but never sends the scan back to research), and
+the trace.
 
 When it rejected something research can fix (a misquote, a value not in its
 quote, a wrong or missing model, a packed size), it writes specific feedback
@@ -25,6 +28,7 @@ from app.graph.dims import describe_dims
 from app.graph.state import ScanState
 from app.llm.claude import CallUsage
 from app.observability.trace import StreamWriter, call_metrics, emit, traced
+from app.rag.norms import UNKNOWN
 from app.tools.urls import domain_of, same_page_key
 from app.verify.assess import (
     CandidateCheck,
@@ -37,19 +41,19 @@ from app.verify.assess import (
     restore_soft_rejections,
 )
 from app.verify.judge import PackedQuestion, VariantQuestion, Verdict
-from app.verify.rules import context_around, identifiers, norms_check
+from app.verify.rules import CategoryNorm, context_around, identifiers, norms_check, with_article
 
 NODE = "verifier"
 MAX_RESEARCH_ROUNDS = 2  # plan 3.6
 
 
 class _Budget:
-    """The scan's Claude usage while the verifier runs; says whether another judge call may start."""
+    """The scan's Claude usage while the verifier runs; says whether another Claude call may start."""
 
     def __init__(self, state: ScanState, context: ScanContext) -> None:
         self.usage: ScanUsage = current_usage(state)
         self.caps = context.caps
-        self.allowed = state.get("llm_allowed", True) and context.judge is not None
+        self.allowed = state.get("llm_allowed", True)
         self.used = False
 
     def may_call(self) -> bool:
@@ -79,7 +83,7 @@ async def _judge_packed(checks: list[CandidateCheck], budget: _Budget, context: 
             groups.setdefault((check.candidate["source_url"], check.candidate["evidence"]), []).append(check)
     for (url, quote), group in groups.items():
         verdict: Verdict | None = None
-        if budget.may_call():
+        if context.judge is not None and budget.may_call():
             emit(writer, NODE, "tool_call", f"Asking the judge (Haiku): assembled or packed size? “{quote[:60]}”")
             question = PackedQuestion(quote, group[0].candidate.get("field", ""), _context(group[0], texts))
             verdict = await context.judge.packed(question, remaining_s(budget.usage, budget.caps))  # type: ignore[union-attr]
@@ -104,7 +108,7 @@ async def _judge_variants(checks: list[CandidateCheck], budget: _Budget, context
     page = state.get("page") or {}
     for url, group in groups.items():
         verdict: Verdict | None = None
-        if budget.may_call():
+        if context.judge is not None and budget.may_call():
             emit(writer, NODE, "tool_call", f"Asking the judge (Sonnet): is {domain_of(url)} about this exact product?")
             question = VariantQuestion(page.get("name"), dict(state.get("identity") or {}), url,
                                        group[0].candidate["evidence"], texts.get(same_page_key(url)))
@@ -115,6 +119,35 @@ async def _judge_variants(checks: list[CandidateCheck], budget: _Budget, context
             emit(writer, NODE, "decision", f"No judge available for {domain_of(url)} (AI budget or scan limits)")
         for check in group:
             apply_variant_verdict(check, verdict.answer if verdict else None, verdict.reason if verdict else "")
+
+
+async def _category(state: ScanState, context: ScanContext, budget: _Budget, writer: StreamWriter) -> str | None:
+    """The product's category: from an earlier round, or one Haiku call; None when it can't be asked."""
+    if (known := state.get("category_id")) is not None:
+        return known
+    assert context.norms is not None
+    title = (state.get("page") or {}).get("name")
+    if not title:
+        emit(writer, NODE, "decision", "No product title: category unknown, size plausibility not checked")
+        return None
+    if not budget.may_call():
+        emit(writer, NODE, "decision", "No AI budget to classify the product: size plausibility not checked")
+        return None
+    emit(writer, NODE, "tool_call", f"Classifying the product (Haiku): “{title[:60]}”")
+    found = await context.norms.classify(title, remaining_s(budget.usage, budget.caps))
+    budget.record(found.usage)
+    norm = context.norms.get(found.category_id)
+    what = norm.name if norm else f"unknown{f' ({found.reason})' if found.reason else ''}"
+    emit(writer, NODE, "tool_result", f"Category: {what}", **call_metrics(found.usage))
+    return found.category_id
+
+
+def _plausibility(writer: StreamWriter, norm: CategoryNorm | None, problems: list[str] | None,
+                  category_id: str | None) -> None:
+    if norm is not None and not problems:
+        emit(writer, NODE, "decision", f"Size is plausible for {with_article(norm.name)}")
+    elif norm is None and category_id == UNKNOWN:
+        emit(writer, NODE, "decision", "Category unknown: size plausibility not checked")
 
 
 def _report(writer: StreamWriter, decision: Decision, retry: bool) -> None:
@@ -159,12 +192,14 @@ async def verifier(state: ScanState, runtime: Runtime[ScanContext]) -> dict[str,
         done = {k.index for k in checks}
         checks += [k for k in check_chosen(candidates, texts, ids, store_url) if k.index not in done]
 
-    norm_problems = None
-    if context.norms is not None and dims:
-        norm = await context.norms(state)
-        norm_problems = norms_check(dims, norm)
-    if norm_problems is None:
+    norm_problems, category_id = None, state.get("category_id")
+    if context.norms is None:
         emit(writer, NODE, "decision", "No category norms yet: size plausibility not checked")
+    elif dims:
+        category_id = await _category(state, context, budget, writer)
+        norm = context.norms.get(category_id)
+        norm_problems = norms_check(dims, norm)
+        _plausibility(writer, norm, norm_problems, category_id)
 
     decision = decide(candidates, dims, missing, checks, retry, norm_problems, len(state.get("size_options") or []))
     _report(writer, decision, retry)
@@ -178,6 +213,8 @@ async def verifier(state: ScanState, runtime: Runtime[ScanContext]) -> dict[str,
         "verifier_feedback": decision.feedback,
         "retry_research": retry,
     }
+    if category_id is not None:
+        update["category_id"] = category_id
     if not retry:
         update["source_texts"] = {}  # never in the checkpoint at the confirmation pause
     if budget.used:

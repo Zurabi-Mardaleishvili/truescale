@@ -92,7 +92,7 @@ class PgScanStore:
                 "canonical_url": result["canonical_url"],
                 "identifier": result["identifier"],
                 "title": result["title"],
-                "category_id": None,
+                "category_id": result.get("category_id"),
                 "dims": dict(result["confirmed"]),
                 "source_method": result["source_method"],
                 "source_url": result["source_url"],
@@ -102,6 +102,10 @@ class PgScanStore:
                 "confirmed": dict(result["confirmed"]),
                 "fitbox_url": result["fitbox_url"],
             })
+
+    async def category_norms(self) -> list[dict[str, Any]]:
+        async with self._pool.connection() as conn:
+            return [dict(row) for row in await q.list_category_norms(conn)]
 
     async def fail_stale_scans(self, idle_s: float, summary: str) -> list[str]:
         async with self._pool.connection() as conn:

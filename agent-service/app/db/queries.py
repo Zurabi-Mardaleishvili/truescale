@@ -235,3 +235,11 @@ async def insert_confirmation(conn: Conn, confirmation: NewConfirmation) -> int:
     row = await cur.fetchone()
     assert row is not None
     return row["id"]
+
+
+async def list_category_norms(conn: Conn) -> list[DictRow]:
+    """Every category_norms row, by id (about 70 rows, read once at startup)."""
+    cur = await conn.execute(
+        "select id, name, description, shape, min_mm, max_mm, aspect_rules from category_norms order by id"
+    )
+    return await cur.fetchall()

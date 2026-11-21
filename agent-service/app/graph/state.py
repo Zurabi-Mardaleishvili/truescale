@@ -63,6 +63,9 @@ class ScanState(TypedDict, total=False):
     # which clears it before human_confirm, so it never reaches a checkpoint.
     source_texts: dict[str, str]
     research_rounds: int
+    # The product's category_norms id from the verifier's classifier (app/rag/norms.py), or
+    # "unknown"; set once per scan so later research rounds don't classify again.
+    category_id: str
     confirmed: Dims | None
     fitbox_glb: bytes | None  # between build_fitbox and publish; publish clears it
     fitbox_url: str | None

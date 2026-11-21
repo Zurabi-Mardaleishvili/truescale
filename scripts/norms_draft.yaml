@@ -1,0 +1,660 @@
+# Category norms draft (plan section 4, Demo Day version). REVIEW BEFORE INSERTING.
+#
+# One row per category of public.category_norms. scripts/seed_norms.py checks this file and,
+# with --insert, upserts it into the table.
+#
+# Sides (all millimetres, the assembled product in use, not its package):
+#   length    the longer horizontal side
+#   width     the shorter horizontal side (stores often call it depth)
+#   height    vertical
+#   diameter  round products (a cylinder Fit Box)
+# The verifier sorts the two horizontal sides itself, so "length" here is always >= "width".
+#
+# shape: the usual Fit Box shape. A category also accepts the other shape when its ranges
+#   name that shape's sides too (a "box" table with a diameter range accepts round tables;
+#   a "cylinder" pool with length/width ranges accepts rectangular pools).
+# min_mm / max_mm: plausible range per side. Deliberately generous: they are there to catch
+#   unit mistakes (cm read as mm, 10x off), swapped axes and packed sizes, not unusual models.
+#   A size outside them costs -0.40 confidence (plan 3.5) and shows a warning.
+# aspect_rules: "a/b": [min, max] of side a divided by side b. Checked only when both
+#   sides are known.
+
+- id: inflatable_pool
+  name: inflatable pool
+  description: Inflatable swimming or paddling pool (Intex Easy Set, Bestway, kids' and baby pools), round or rectangular.
+  shape: cylinder
+  min_mm: {diameter: 500, length: 900, width: 600, height: 150}
+  max_mm: {diameter: 6100, length: 6000, width: 3000, height: 1400}
+  aspect_rules: {height/diameter: [0.08, 0.8], length/width: [1.0, 3.0]}
+
+- id: frame_pool
+  name: frame pool
+  description: Above-ground metal-frame or steel-wall pool (Intex Metal Frame / Ultra XTR, Bestway Steel Pro), round, oval or rectangular.
+  shape: cylinder
+  min_mm: {diameter: 1500, length: 1500, width: 1000, height: 380}
+  max_mm: {diameter: 7400, length: 10000, width: 5000, height: 1400}
+  aspect_rules: {height/diameter: [0.08, 0.6], length/width: [1.0, 3.0]}
+
+- id: hot_tub
+  name: hot tub
+  description: Inflatable or portable hot tub / spa (Lay-Z-Spa, Bestway, Intex PureSpa), round or square.
+  shape: cylinder
+  min_mm: {diameter: 1400, length: 1400, width: 1400, height: 550}
+  max_mm: {diameter: 2500, length: 2500, width: 2500, height: 1000}
+  aspect_rules: {height/diameter: [0.2, 0.7]}
+
+- id: trampoline
+  name: trampoline
+  description: Garden trampoline with or without safety net, or a fitness mini trampoline; round or rectangular.
+  shape: cylinder
+  min_mm: {diameter: 800, length: 1500, width: 900, height: 180}
+  max_mm: {diameter: 5000, length: 5200, width: 3700, height: 3300}
+  aspect_rules: {height/diameter: [0.15, 1.5], length/width: [1.0, 2.0]}
+
+- id: playhouse
+  name: playhouse
+  description: Children's playhouse, wooden or plastic, including play tents and castles; not a swing set or slide.
+  shape: box
+  min_mm: {length: 800, width: 600, height: 900}
+  max_mm: {length: 3500, width: 3000, height: 2800}
+  aspect_rules: {length/width: [1.0, 3.0]}
+
+- id: swing_set
+  name: swing set
+  description: Garden swing set or play tower with swings, A-frame swings, nest swings with frame.
+  shape: box
+  min_mm: {length: 1200, width: 700, height: 1500}
+  max_mm: {length: 6000, width: 4000, height: 3000}
+  aspect_rules: {length/width: [1.0, 5.0]}
+
+- id: kids_slide
+  name: children's slide
+  description: Freestanding children's slide (plastic or with a ladder), indoor or garden.
+  shape: box
+  min_mm: {length: 800, width: 350, height: 500}
+  max_mm: {length: 4500, width: 1300, height: 2500}
+  aspect_rules: {length/width: [1.2, 8.0]}
+
+- id: sandbox
+  name: sandbox
+  description: Children's sandbox / sandpit, with or without lid or canopy; also sand-and-water tables.
+  shape: box
+  min_mm: {diameter: 600, length: 600, width: 500, height: 100}
+  max_mm: {diameter: 2500, length: 3000, width: 3000, height: 1800}
+  aspect_rules: {length/width: [1.0, 3.0]}
+
+- id: tent
+  name: tent
+  description: Camping, beach or pop-up tent (footprint when pitched); not a garden gazebo.
+  shape: box
+  min_mm: {length: 1200, width: 800, height: 700}
+  max_mm: {length: 7000, width: 5000, height: 2600}
+  aspect_rules: {length/width: [1.0, 3.5]}
+
+- id: gazebo
+  name: gazebo
+  description: Garden gazebo, pergola, pop-up canopy or party tent.
+  shape: box
+  min_mm: {length: 2000, width: 1500, height: 2000}
+  max_mm: {length: 8000, width: 5000, height: 4000}
+  aspect_rules: {length/width: [1.0, 3.0]}
+
+- id: garden_shed
+  name: garden shed
+  description: Garden shed, tool shed or outdoor storage house (metal, wood or plastic), walk-in size.
+  shape: box
+  min_mm: {length: 1000, width: 600, height: 1200}
+  max_mm: {length: 6000, width: 5000, height: 3200}
+  aspect_rules: {length/width: [1.0, 4.0]}
+
+- id: outdoor_storage_box
+  name: outdoor storage box
+  description: Garden deck box, cushion box or small outdoor storage cabinet (not walk-in).
+  shape: box
+  min_mm: {length: 500, width: 350, height: 400}
+  max_mm: {length: 2200, width: 1000, height: 1900}
+  aspect_rules: {length/width: [1.0, 4.0]}
+
+- id: grill
+  name: grill
+  description: Barbecue grill (charcoal, gas, electric, kettle, kamado, smoker), freestanding or tabletop.
+  shape: box
+  min_mm: {diameter: 300, length: 300, width: 250, height: 200}
+  max_mm: {diameter: 1000, length: 2200, width: 1000, height: 1500}
+  aspect_rules: {length/width: [1.0, 4.0]}
+
+- id: fire_pit
+  name: fire pit
+  description: Garden fire pit or fire bowl, round or square.
+  shape: cylinder
+  min_mm: {diameter: 350, length: 350, width: 350, height: 150}
+  max_mm: {diameter: 1500, length: 1500, width: 1500, height: 900}
+  aspect_rules: {height/diameter: [0.1, 1.5]}
+
+- id: patio_heater
+  name: patio heater
+  description: Outdoor patio heater (gas mushroom or pyramid, standing electric heater).
+  shape: cylinder
+  min_mm: {diameter: 300, length: 300, width: 300, height: 800}
+  max_mm: {diameter: 1000, length: 1000, width: 1000, height: 2500}
+  aspect_rules: {height/diameter: [1.0, 8.0]}
+
+- id: parasol
+  name: parasol
+  description: Garden or patio umbrella / parasol (open size), including cantilever umbrellas.
+  shape: cylinder
+  min_mm: {diameter: 1200, length: 1200, width: 1200, height: 1700}
+  max_mm: {diameter: 4500, length: 4500, width: 4000, height: 3200}
+  aspect_rules: {height/diameter: [0.4, 2.2]}
+
+- id: sun_lounger
+  name: sun lounger
+  description: Sun lounger, deck chair bed or daybed for garden or pool.
+  shape: box
+  min_mm: {length: 1400, width: 500, height: 250}
+  max_mm: {length: 2200, width: 1500, height: 1200}
+  aspect_rules: {length/width: [1.2, 4.0]}
+
+- id: hammock
+  name: hammock with stand
+  description: Hammock with its own stand, or a hanging egg chair with stand.
+  shape: box
+  min_mm: {length: 900, width: 700, height: 1500}
+  max_mm: {length: 4500, width: 1600, height: 2200}
+  aspect_rules: {length/width: [1.0, 5.0]}
+
+- id: bench
+  name: bench
+  description: Bench for garden, hallway or dining, with or without backrest; also garden swing benches without frame.
+  shape: box
+  min_mm: {length: 600, width: 250, height: 350}
+  max_mm: {length: 2500, width: 900, height: 1200}
+  aspect_rules: {length/width: [1.2, 8.0]}
+
+- id: garden_furniture_set
+  name: garden furniture set
+  description: Outdoor lounge or dining set sold as one product (sofa/chairs/table); size of the largest piece or the set's footprint.
+  shape: box
+  min_mm: {length: 600, width: 400, height: 300}
+  max_mm: {length: 4000, width: 3500, height: 1200}
+  aspect_rules: {length/width: [1.0, 5.0]}
+
+- id: raised_bed_planter
+  name: raised bed or planter
+  description: Garden raised bed, plant box, large planter or flower pot.
+  shape: box
+  min_mm: {diameter: 150, length: 200, width: 150, height: 100}
+  max_mm: {diameter: 1500, length: 3000, width: 1500, height: 1200}
+  aspect_rules: {}
+
+- id: greenhouse
+  name: greenhouse
+  description: Garden greenhouse or polytunnel (walk-in or small growing cabinet).
+  shape: box
+  min_mm: {length: 600, width: 400, height: 800}
+  max_mm: {length: 8000, width: 4000, height: 3000}
+  aspect_rules: {length/width: [1.0, 5.0]}
+
+- id: lawn_mower
+  name: lawn mower
+  description: Walk-behind lawn mower (petrol, electric, cordless, manual reel) or robot lawn mower.
+  shape: box
+  min_mm: {length: 450, width: 300, height: 200}
+  max_mm: {length: 1900, width: 750, height: 1250}
+  aspect_rules: {length/width: [1.0, 4.0]}
+
+- id: ride_on_mower
+  name: ride-on mower
+  description: Ride-on lawn mower or garden tractor.
+  shape: box
+  min_mm: {length: 1300, width: 700, height: 850}
+  max_mm: {length: 2800, width: 1700, height: 1500}
+  aspect_rules: {length/width: [1.1, 3.0]}
+
+- id: wheelbarrow
+  name: wheelbarrow
+  description: Garden wheelbarrow or garden cart / trolley.
+  shape: box
+  min_mm: {length: 800, width: 450, height: 400}
+  max_mm: {length: 1800, width: 900, height: 1100}
+  aspect_rules: {length/width: [1.0, 3.5]}
+
+- id: kids_ride_on
+  name: children's ride-on
+  description: Children's electric ride-on car, tractor, quad or push car.
+  shape: box
+  min_mm: {length: 500, width: 300, height: 350}
+  max_mm: {length: 2000, width: 1300, height: 1300}
+  aspect_rules: {length/width: [1.0, 3.0]}
+
+- id: dog_house
+  name: dog house
+  description: Dog house, kennel, pet crate, cat house or rabbit hutch.
+  shape: box
+  min_mm: {length: 400, width: 300, height: 300}
+  max_mm: {length: 2500, width: 1500, height: 1800}
+  aspect_rules: {length/width: [1.0, 3.5]}
+
+- id: sofa
+  name: sofa
+  description: Straight sofa, couch, loveseat or sofa bed (two or three seats); not a corner sofa.
+  shape: box
+  min_mm: {length: 1100, width: 600, height: 550}
+  max_mm: {length: 3200, width: 1300, height: 1150}
+  aspect_rules: {length/width: [1.1, 4.5], height/width: [0.4, 1.5]}
+
+- id: corner_sofa
+  name: corner sofa
+  description: Corner sofa, L-shaped or U-shaped sofa, sectional or modular sofa with chaise.
+  shape: box
+  min_mm: {length: 1800, width: 1200, height: 550}
+  max_mm: {length: 4200, width: 3200, height: 1150}
+  aspect_rules: {length/width: [1.0, 3.0]}
+
+- id: armchair
+  name: armchair
+  description: Armchair, recliner, accent chair, rocking chair or chair bed; also massage chairs.
+  shape: box
+  min_mm: {length: 500, width: 450, height: 600}
+  max_mm: {length: 1900, width: 1200, height: 1300}
+  aspect_rules: {length/width: [1.0, 2.5]}
+
+- id: ottoman
+  name: ottoman or pouf
+  description: Ottoman, pouf, footstool or bean bag.
+  shape: box
+  min_mm: {diameter: 300, length: 300, width: 250, height: 200}
+  max_mm: {diameter: 1500, length: 1800, width: 1300, height: 1100}
+  aspect_rules: {}
+
+- id: dining_table
+  name: dining table
+  description: Dining or kitchen table, indoor or garden, rectangular, round, oval or extendable (unextended size).
+  shape: box
+  min_mm: {diameter: 600, length: 600, width: 500, height: 650}
+  max_mm: {diameter: 1800, length: 3200, width: 1300, height: 800}
+  aspect_rules: {length/width: [1.0, 3.5]}
+
+- id: coffee_table
+  name: coffee table
+  description: Coffee table or low lounge table, rectangular or round, indoor or garden.
+  shape: box
+  min_mm: {diameter: 350, length: 400, width: 300, height: 200}
+  max_mm: {diameter: 1400, length: 1800, width: 1100, height: 600}
+  aspect_rules: {length/width: [1.0, 3.5]}
+
+- id: side_table
+  name: side table
+  description: Side table, end table, console table or bar / bistro table.
+  shape: box
+  min_mm: {diameter: 250, length: 250, width: 200, height: 400}
+  max_mm: {diameter: 1000, length: 1600, width: 700, height: 1150}
+  aspect_rules: {}
+
+- id: desk
+  name: desk
+  description: Writing, computer, gaming or standing desk (incl. L-shaped corner desks); not a dining table.
+  shape: box
+  min_mm: {length: 600, width: 350, height: 650}
+  max_mm: {length: 2400, width: 1700, height: 1300}
+  aspect_rules: {length/width: [1.0, 4.5]}
+
+- id: office_chair
+  name: office chair
+  description: Office, computer, gaming or ergonomic swivel chair on castors.
+  shape: box
+  min_mm: {length: 450, width: 450, height: 750}
+  max_mm: {length: 900, width: 800, height: 1500}
+  aspect_rules: {length/width: [1.0, 1.8]}
+
+- id: chair
+  name: chair
+  description: Dining, kitchen, garden or folding chair (four legs, no castors); not an armchair.
+  shape: box
+  min_mm: {length: 350, width: 350, height: 650}
+  max_mm: {length: 800, width: 750, height: 1200}
+  aspect_rules: {length/width: [1.0, 1.8]}
+
+- id: stool
+  name: stool
+  description: Bar stool, counter stool, step stool or low stool.
+  shape: box
+  min_mm: {diameter: 250, length: 250, width: 250, height: 250}
+  max_mm: {diameter: 650, length: 650, width: 650, height: 1250}
+  aspect_rules: {length/width: [1.0, 1.8]}
+
+- id: bed
+  name: bed
+  description: Adult bed frame (single, double, queen, king), divan or box-spring bed, with or without headboard; not a bunk bed.
+  shape: box
+  min_mm: {length: 1900, width: 800, height: 200}
+  max_mm: {length: 2600, width: 2300, height: 1600}
+  aspect_rules: {length/width: [1.0, 2.8]}
+
+- id: bunk_bed
+  name: bunk bed
+  description: Bunk bed or loft (high-sleeper) bed, for children or adults.
+  shape: box
+  min_mm: {length: 1600, width: 750, height: 1200}
+  max_mm: {length: 2300, width: 1600, height: 2100}
+  aspect_rules: {length/width: [1.1, 3.0]}
+
+- id: kids_bed
+  name: children's bed
+  description: Toddler or children's bed (e.g. 140x70, 160x80 cm), car bed or house bed; not a baby cot.
+  shape: box
+  min_mm: {length: 1300, width: 650, height: 250}
+  max_mm: {length: 2200, width: 1100, height: 1900}
+  aspect_rules: {length/width: [1.2, 3.0]}
+
+- id: baby_cot
+  name: baby cot
+  description: Baby cot, crib, bassinet or travel cot / playpen.
+  shape: box
+  min_mm: {length: 700, width: 450, height: 550}
+  max_mm: {length: 1500, width: 1000, height: 1200}
+  aspect_rules: {length/width: [1.0, 2.5]}
+
+- id: mattress
+  name: mattress
+  description: Mattress or mattress topper, any size (cot to super king).
+  shape: box
+  min_mm: {length: 1100, width: 550, height: 20}
+  max_mm: {length: 2200, width: 2200, height: 450}
+  aspect_rules: {length/width: [1.0, 2.8], height/width: [0.005, 0.5]}
+
+- id: wardrobe
+  name: wardrobe
+  description: Wardrobe, closet or armoire (hinged or sliding doors), including open clothes racks with frame.
+  shape: box
+  min_mm: {length: 400, width: 300, height: 1400}
+  max_mm: {length: 3600, width: 800, height: 2700}
+  aspect_rules: {height/width: [1.8, 9.0]}
+
+- id: chest_of_drawers
+  name: chest of drawers
+  description: Chest of drawers, dresser or drawer unit.
+  shape: box
+  min_mm: {length: 350, width: 250, height: 450}
+  max_mm: {length: 2000, width: 650, height: 1600}
+  aspect_rules: {length/width: [1.0, 6.0]}
+
+- id: nightstand
+  name: nightstand
+  description: Bedside table or nightstand.
+  shape: box
+  min_mm: {length: 250, width: 200, height: 300}
+  max_mm: {length: 800, width: 600, height: 850}
+  aspect_rules: {length/width: [1.0, 3.0]}
+
+- id: bookcase
+  name: bookcase or shelving unit
+  description: Bookcase, shelving unit, cube storage, display cabinet or vitrine, utility / garage shelving.
+  shape: box
+  min_mm: {length: 300, width: 200, height: 500}
+  max_mm: {length: 2600, width: 700, height: 2600}
+  aspect_rules: {height/width: [1.0, 13.0]}
+
+- id: storage_cabinet
+  name: storage cabinet
+  description: Free-standing storage or utility cabinet with doors (kitchen pantry, bathroom tall cabinet, metal locker, plastic cabinet).
+  shape: box
+  min_mm: {length: 300, width: 200, height: 600}
+  max_mm: {length: 1600, width: 700, height: 2200}
+  aspect_rules: {length/width: [1.0, 5.0]}
+
+- id: sideboard
+  name: sideboard
+  description: Sideboard, buffet, credenza or low cabinet.
+  shape: box
+  min_mm: {length: 600, width: 300, height: 450}
+  max_mm: {length: 2600, width: 650, height: 1200}
+  aspect_rules: {length/width: [1.2, 7.0]}
+
+- id: tv_stand
+  name: TV stand
+  description: TV stand, TV cabinet or media unit (low, long).
+  shape: box
+  min_mm: {length: 600, width: 250, height: 250}
+  max_mm: {length: 3200, width: 650, height: 900}
+  aspect_rules: {length/width: [1.5, 10.0], length/height: [1.0, 8.0]}
+
+- id: shoe_cabinet
+  name: shoe cabinet
+  description: Shoe cabinet, shoe rack or hallway storage unit.
+  shape: box
+  min_mm: {length: 400, width: 150, height: 300}
+  max_mm: {length: 1600, width: 500, height: 2000}
+  aspect_rules: {}
+
+- id: bathroom_vanity
+  name: bathroom vanity
+  description: Bathroom vanity unit or sink cabinet (with or without basin), floor-standing or wall-hung.
+  shape: box
+  min_mm: {length: 400, width: 250, height: 350}
+  max_mm: {length: 1800, width: 650, height: 1000}
+  aspect_rules: {length/width: [1.0, 5.0]}
+
+- id: bathtub
+  name: bathtub
+  description: Bathtub, freestanding or built-in, including corner baths.
+  shape: box
+  min_mm: {length: 1200, width: 600, height: 400}
+  max_mm: {length: 2000, width: 1600, height: 800}
+  aspect_rules: {length/width: [1.0, 2.8]}
+
+- id: shower_cabin
+  name: shower cabin
+  description: Shower cabin, shower enclosure or shower tray with walls.
+  shape: box
+  min_mm: {length: 700, width: 700, height: 1800}
+  max_mm: {length: 1800, width: 1200, height: 2400}
+  aspect_rules: {length/width: [1.0, 2.2]}
+
+- id: toilet
+  name: toilet
+  description: Toilet (floor-standing or wall-hung, with or without cistern) or bidet.
+  shape: box
+  min_mm: {length: 450, width: 330, height: 300}
+  max_mm: {length: 850, width: 500, height: 900}
+  aspect_rules: {length/width: [1.0, 2.5]}
+
+- id: fridge
+  name: fridge
+  description: Full-height refrigerator or fridge-freezer, including side-by-side and French-door models.
+  shape: box
+  min_mm: {length: 500, width: 450, height: 1200}
+  max_mm: {length: 1000, width: 950, height: 2100}
+  aspect_rules: {height/length: [1.3, 4.2]}
+
+- id: mini_fridge
+  name: mini fridge
+  description: Under-counter, table-top or minibar fridge (up to about 90 cm tall).
+  shape: box
+  min_mm: {length: 350, width: 350, height: 400}
+  max_mm: {length: 700, width: 700, height: 950}
+  aspect_rules: {}
+
+- id: wine_cooler
+  name: wine cooler
+  description: Wine fridge / wine cooler or beverage cooler.
+  shape: box
+  min_mm: {length: 250, width: 150, height: 450}
+  max_mm: {length: 800, width: 750, height: 1900}
+  aspect_rules: {}
+
+- id: freezer
+  name: freezer
+  description: Chest freezer or upright freezer.
+  shape: box
+  min_mm: {length: 450, width: 450, height: 750}
+  max_mm: {length: 2100, width: 900, height: 2000}
+  aspect_rules: {}
+
+- id: washing_machine
+  name: washing machine
+  description: Washing machine (front- or top-loading), washer-dryer or tumble dryer.
+  shape: box
+  min_mm: {length: 400, width: 320, height: 550}
+  max_mm: {length: 800, width: 800, height: 1150}
+  aspect_rules: {height/length: [0.9, 2.3]}
+
+- id: dishwasher
+  name: dishwasher
+  description: Dishwasher (full-size, slimline, built-in or countertop).
+  shape: box
+  min_mm: {length: 420, width: 420, height: 400}
+  max_mm: {length: 700, width: 700, height: 900}
+  aspect_rules: {}
+
+- id: cooker
+  name: cooker or oven
+  description: Freestanding cooker / range with oven, or a built-in oven.
+  shape: box
+  min_mm: {length: 450, width: 400, height: 450}
+  max_mm: {length: 1300, width: 750, height: 1000}
+  aspect_rules: {}
+
+- id: hob
+  name: hob
+  description: Built-in or freestanding hob / cooktop (gas, electric, induction), including portable induction plates.
+  shape: box
+  min_mm: {length: 250, width: 250, height: 20}
+  max_mm: {length: 1000, width: 650, height: 150}
+  aspect_rules: {height/width: [0.02, 0.5]}
+
+- id: range_hood
+  name: range hood
+  description: Cooker hood / range hood / extractor (chimney, built-in or slim).
+  shape: box
+  min_mm: {length: 450, width: 200, height: 40}
+  max_mm: {length: 1300, width: 700, height: 1500}
+  aspect_rules: {}
+
+- id: microwave
+  name: microwave
+  description: Microwave oven (freestanding or built-in), also mini ovens and toaster ovens.
+  shape: box
+  min_mm: {length: 350, width: 250, height: 200}
+  max_mm: {length: 650, width: 600, height: 480}
+  aspect_rules: {length/height: [1.0, 2.6]}
+
+- id: small_kitchen_appliance
+  name: small kitchen appliance
+  description: Countertop appliance (coffee machine, air fryer, kettle, toaster, blender, stand mixer, food processor, multicooker, bread maker).
+  shape: box
+  min_mm: {diameter: 80, length: 100, width: 80, height: 80}
+  max_mm: {diameter: 500, length: 600, width: 500, height: 600}
+  aspect_rules: {}
+
+- id: water_dispenser
+  name: water dispenser
+  description: Free-standing or table-top water dispenser / water cooler for bottles.
+  shape: box
+  min_mm: {length: 250, width: 250, height: 350}
+  max_mm: {length: 450, width: 450, height: 1250}
+  aspect_rules: {}
+
+- id: water_heater
+  name: water heater
+  description: Electric or gas water heater / boiler tank (vertical, horizontal or flat), or a combi gas boiler.
+  shape: cylinder
+  min_mm: {diameter: 250, length: 250, width: 150, height: 300}
+  max_mm: {diameter: 700, length: 1000, width: 700, height: 2000}
+  aspect_rules: {}
+
+- id: air_conditioner
+  name: air conditioner
+  description: Air conditioner (wall-mounted split indoor unit, outdoor unit, or portable / mobile air conditioner).
+  shape: box
+  min_mm: {length: 300, width: 150, height: 250}
+  max_mm: {length: 1400, width: 600, height: 950}
+  aspect_rules: {}
+
+- id: heater
+  name: heater
+  description: Indoor space heater (oil-filled radiator, convector, fan heater, infrared panel) or electric fireplace.
+  shape: box
+  min_mm: {length: 150, width: 80, height: 200}
+  max_mm: {length: 2000, width: 450, height: 1100}
+  aspect_rules: {}
+
+- id: air_purifier
+  name: air purifier or dehumidifier
+  description: Air purifier, dehumidifier or humidifier (floor-standing or desktop).
+  shape: box
+  min_mm: {diameter: 150, length: 150, width: 120, height: 200}
+  max_mm: {diameter: 500, length: 600, width: 500, height: 1100}
+  aspect_rules: {}
+
+- id: fan
+  name: fan
+  description: Pedestal, tower, floor or desk fan.
+  shape: cylinder
+  min_mm: {diameter: 200, length: 200, width: 150, height: 250}
+  max_mm: {diameter: 800, length: 800, width: 700, height: 1600}
+  aspect_rules: {}
+
+- id: vacuum_cleaner
+  name: vacuum cleaner
+  description: Vacuum cleaner (canister, upright, cordless stick) or steam mop; not a robot vacuum.
+  shape: box
+  min_mm: {length: 150, width: 100, height: 200}
+  max_mm: {length: 600, width: 450, height: 1350}
+  aspect_rules: {}
+
+- id: robot_vacuum
+  name: robot vacuum
+  description: Robot vacuum or robot mop (without a separate base station's size).
+  shape: cylinder
+  min_mm: {diameter: 250, length: 250, width: 250, height: 50}
+  max_mm: {diameter: 420, length: 450, width: 420, height: 150}
+  aspect_rules: {height/diameter: [0.12, 0.5]}
+
+- id: tv
+  name: TV
+  description: Television (LED, OLED, QLED, smart TV), size with or without stand; not a monitor or projector screen.
+  shape: box
+  min_mm: {length: 450, width: 20, height: 250}
+  max_mm: {length: 2400, width: 500, height: 1500}
+  aspect_rules: {length/height: [1.35, 2.0]}
+
+- id: floor_lamp
+  name: floor lamp
+  description: Floor lamp, arc lamp or standing lamp.
+  shape: box
+  min_mm: {diameter: 150, length: 150, width: 150, height: 1000}
+  max_mm: {diameter: 700, length: 2000, width: 700, height: 2300}
+  aspect_rules: {}
+
+- id: rug
+  name: rug
+  description: Rug, carpet, runner or play mat (rectangular, round or oval).
+  shape: box
+  min_mm: {diameter: 600, length: 600, width: 400, height: 2}
+  max_mm: {diameter: 4000, length: 5000, width: 4000, height: 50}
+  aspect_rules: {length/width: [1.0, 5.0]}
+
+- id: treadmill
+  name: treadmill
+  description: Treadmill or walking pad.
+  shape: box
+  min_mm: {length: 1100, width: 500, height: 100}
+  max_mm: {length: 2300, width: 1000, height: 1700}
+  aspect_rules: {length/width: [1.3, 3.5]}
+
+- id: exercise_bike
+  name: exercise bike
+  description: Exercise bike, spin bike, rowing machine or elliptical cross-trainer.
+  shape: box
+  min_mm: {length: 700, width: 400, height: 400}
+  max_mm: {length: 2500, width: 800, height: 1800}
+  aspect_rules: {length/width: [1.0, 5.0]}
+
+- id: christmas_tree
+  name: Christmas tree
+  description: Artificial Christmas tree (height and base diameter).
+  shape: cylinder
+  min_mm: {diameter: 300, height: 600}
+  max_mm: {diameter: 2000, height: 3500}
+  aspect_rules: {height/diameter: [1.0, 4.5]}

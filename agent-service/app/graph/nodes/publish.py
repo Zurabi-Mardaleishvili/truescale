@@ -10,6 +10,7 @@ from app.graph.dims import same_dims
 from app.graph.retry import with_retries
 from app.graph.state import Candidate, ScanState
 from app.observability.trace import emit, retry_reporter, traced
+from app.rag.norms import UNKNOWN
 
 NODE = "publish"
 IDENTIFIER_KEYS = ("gtin", "mpn", "model", "sku")  # most specific first
@@ -41,6 +42,7 @@ def published_scan(state: ScanState, fitbox_url: str) -> PublishedScan:
         "confirmed": confirmed,
         "identifier": next((identity[k] for k in IDENTIFIER_KEYS if identity.get(k)), None),
         "title": page.get("name"),
+        "category_id": category if (category := state.get("category_id")) != UNKNOWN else None,
         "source_method": source_method(candidates) if from_page else "user",
         "source_url": page.get("url") if from_page else None,
     }

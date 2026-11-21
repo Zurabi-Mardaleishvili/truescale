@@ -5,6 +5,7 @@ from typing import Any
 
 import pytest
 from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.types import Command
 
 from app.budget.scan import empty_usage
 from app.graph.build import compile_graph
@@ -13,7 +14,7 @@ from app.llm.claude import HAIKU, SONNET, CallUsage
 from app.llm.research import Research, ResearchReport, ResearchRequest
 from app.verify.judge import Verdict
 from app.verify.rules import CategoryNorm
-from tests.fakes import FakeWeb, page, product_page
+from tests.fakes import CLASSIFY_USAGE, FakeNorms, FakeWeb, page, product_page
 from tests.test_graph import CONFIG, START, Run, drive
 from tests.test_graph_research import SPEC_URL, found
 
@@ -187,17 +188,76 @@ def test_no_judge_calls_once_the_cost_cap_is_reached():
 # --- category norms ------------------------------------------------------------------------------------------
 
 
+STOOL = CategoryNorm("stool", "stool", "box", {}, {"height": 500}, {})
+DESK = CategoryNorm("desk", "desk", "box", {"length": 600, "width": 350, "height": 650},
+                    {"length": 2400, "width": 1700, "height": 1300}, {"length/width": [1.0, 4.5]})
+
+
+def desk_page() -> FakeWeb:
+    return FakeWeb([page(product_page(name="Oak desk 120", width=120, depth=60, height=75))])
+
+
 def test_norms_outside_the_range_cost_point_four():
-    web = FakeWeb([page(product_page(width=120, depth=60, height=75))])
-    stool = CategoryNorm("stool", "stool", "box", {}, {"height": 500}, {})
-
-    async def norms(state):
-        return stool
-
-    web.norms = norms
-    first, _ = run(web)
+    web = desk_page()
+    web.norms = FakeNorms(STOOL, answer="stool")
+    first, state = run(web)
     assert first.interrupt is not None and first.interrupt["confidence"] == pytest.approx(0.50)  # 0.90 − 0.40
     assert "Outside category norms: height 750 mm is above the usual 500 mm for a stool" in first.summaries("warning")
+    assert state["retry_research"] is False  # outside the norms is a warning, never a research retry
+
+
+def test_the_title_is_classified_once_and_a_plausible_size_keeps_its_score():
+    web = desk_page()
+    web.norms = FakeNorms(DESK, answer="desk")
+    first, state = run(web)
+    assert web.norms.titles == ["Oak desk 120"]
+    assert "Classifying the product (Haiku): “Oak desk 120”" in first.summaries("tool_call")
+    assert "Category: desk" in first.summaries("tool_result")
+    assert "Size is plausible for a desk" in first.summaries("decision")
+    assert first.interrupt is not None and first.interrupt["confidence"] == pytest.approx(0.9)
+    assert state["category_id"] == "desk"
+    assert state["usage"]["llm_calls"] == 1 and state["usage"]["cost_usd"] == pytest.approx(CLASSIFY_USAGE.cost_usd)
+
+
+def test_unknown_category_is_not_checked():
+    web = desk_page()
+    web.norms = FakeNorms(DESK, answer="unknown", reason="the classifier ran out of time", usage=None)
+    first, state = run(web)
+    assert "Category: unknown (the classifier ran out of time)" in first.summaries("tool_result")
+    assert "Category unknown: size plausibility not checked" in first.summaries("decision")
+    assert first.interrupt is not None and first.interrupt["confidence"] == pytest.approx(0.9)
+    assert state["category_id"] == "unknown"
+
+
+def test_a_category_from_an_earlier_round_is_not_asked_again():
+    web = desk_page()
+    web.norms = FakeNorms(DESK, answer="stool")
+    first, _ = run(web, category_id="desk")
+    assert web.norms.titles == []
+    assert "Size is plausible for a desk" in first.summaries("decision")
+
+
+def test_no_ai_budget_means_no_classification():
+    web = desk_page()
+    web.norms = FakeNorms(DESK, answer="desk")
+    first, state = run(web, llm_allowed=False)
+    assert web.norms.titles == []
+    assert "No AI budget to classify the product: size plausibility not checked" in first.summaries("decision")
+    assert "category_id" not in state
+
+
+def test_the_category_is_published_with_the_confirmation():
+    web = desk_page()
+    web.norms = FakeNorms(DESK, answer="desk")
+
+    async def main():
+        graph = compile_graph(InMemorySaver())
+        first = await drive(graph, START, web)
+        assert first.interrupt is not None
+        await drive(graph, Command(resume=first.interrupt["dims"]), web)
+
+    asyncio.run(main())
+    assert web.published[0]["category_id"] == "desk"
 
 
 def test_without_norms_plausibility_is_not_checked():
