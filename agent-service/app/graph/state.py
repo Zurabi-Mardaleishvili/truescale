@@ -66,6 +66,12 @@ class ScanState(TypedDict, total=False):
     # The product's category_norms id from the verifier's classifier (app/rag/norms.py), or
     # "unknown"; set once per scan so later research rounds don't classify again.
     category_id: str
+    # Look for a confirmed result by identifier after parse_structured (app/rag/confirmations.py).
+    # ScanService sets it (False on a rescan); missing (graph tests) means don't look.
+    use_past: bool
+    # The confirmed result this scan reuses: confirmation_id, confirmed_at (ISO), match ("url" or
+    # "identifier"), identifier, source_method, source_url. None: found the usual way.
+    recalled: dict[str, Any] | None
     confirmed: Dims | None
     fitbox_glb: bytes | None  # between build_fitbox and publish; publish clears it
     fitbox_url: str | None

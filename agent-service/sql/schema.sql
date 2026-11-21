@@ -76,6 +76,9 @@ create table if not exists public.confirmations (
 
 create index if not exists confirmations_identifier_idx
     on public.confirmations (identifier);
+-- Past-confirmation lookups compare identifiers without case (app/rag/confirmations.py).
+create index if not exists confirmations_identifier_upper_idx
+    on public.confirmations (upper(identifier));
 create index if not exists confirmations_canonical_url_idx
     on public.confirmations (canonical_url);
 create index if not exists confirmations_scan_id_idx

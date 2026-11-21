@@ -7,6 +7,11 @@ Each line is one JSON object with a "type":
     done                   last line of POST /scans/{id}/confirm: fitbox_url, result_path
     error                  last line when the run failed: message
 
+Before the graph runs, POST /scans looks for a confirmed result for the same
+canonical URL (app/rag/confirmations.py); on a match the graph starts at the
+confirm step, and the store isn't fetched. A rescan skips that lookup and the
+graph's lookup by identifier.
+
 A run happens in a background task that feeds a queue; the response only
 reads the queue. If the browser goes away (a reload), the run still finishes
 and saves its result, and GET /scans/{id} picks it up.
@@ -32,6 +37,7 @@ from app.graph.build import RUN_OPTIONS, ScanGraph
 from app.graph.context import ScanContext
 from app.graph.state import Dims
 from app.observability.trace import ScanTrace, TraceSink, event_json, iso_ts, make_trace, trace_from_custom
+from app.rag.confirmations import PastConfirmation, found_summary, public_recall, url_recall_input
 from app.verify.confidence import level
 
 log = logging.getLogger(__name__)
@@ -42,6 +48,8 @@ INTERRUPT_KEY = "__interrupt__"
 FAILED_MESSAGE = "Something went wrong with this scan. Try again, or enter the dimensions yourself."
 WAITING_SUMMARY = "Waiting for you to confirm the dimensions"
 BUDGET_NODE = "budget"
+RECALL_NODE = "recall"
+RESCAN_SUMMARY = "Rescan: measuring again without saved results"
 STALE_AFTER_S = 10 * 60
 STALE_SUMMARY = "Marked as failed: the backend stopped while this scan was running"
 
@@ -120,9 +128,9 @@ class ScanService:
     budget: DailyBudget | None = None  # None: no daily cap (tests)
     runs: RunRegistry = field(default_factory=RunRegistry)
 
-    def start(self, scan_id: str, url: str, canonical_url: str) -> AsyncIterator[bytes]:
-        """Run the graph up to the confirmation interrupt, as NDJSON."""
-        return self.runs.stream(self._start_lines(scan_id, url, canonical_url))
+    def start(self, scan_id: str, url: str, canonical_url: str, rescan: bool = False) -> AsyncIterator[bytes]:
+        """Run the graph up to the confirmation interrupt, as NDJSON. `rescan` skips confirmed results."""
+        return self.runs.stream(self._start_lines(scan_id, url, canonical_url, rescan))
 
     def confirm(self, scan_id: str, confirmed: Dims, first_seq: int) -> AsyncIterator[bytes]:
         """Resume with the user's dimensions and run to the end, as NDJSON."""
@@ -155,17 +163,21 @@ class ScanService:
                     elif isinstance(update, Mapping):
                         outcome.updates.update(update)
 
-    async def _start_lines(self, scan_id: str, url: str, canonical_url: str) -> AsyncIterator[Line]:
+    async def _start_lines(self, scan_id: str, url: str, canonical_url: str, rescan: bool) -> AsyncIterator[Line]:
         yield {"type": "scan", "scan_id": scan_id, "status": "running"}
         trace = ScanTrace(scan_id, first_seq=0, sink=self.sink)
         outcome = RunOutcome()
-        check = await self._check_budget()
+        check, past = await asyncio.gather(self._check_budget(), self._recall_by_url(canonical_url, rescan))
         if not check.allowed:
             yield trace_line(trace.record(make_trace(BUDGET_NODE, "decision", check.summary)))
+        if rescan:
+            yield trace_line(trace.record(make_trace(RECALL_NODE, "decision", RESCAN_SUMMARY)))
+        if past is not None:
+            yield trace_line(trace.record(make_trace(RECALL_NODE, "decision", found_summary(past, "url"))))
         graph_input = {
             "scan_id": scan_id, "url": url, "canonical_url": canonical_url, "research_rounds": 0,
-            "llm_allowed": check.allowed,
-        }
+            "llm_allowed": check.allowed, "use_past": not rescan,
+        } | (url_recall_input(past, url) if past is not None else {})
         try:
             async for line in self._graph_lines(graph_input, scan_id, trace, outcome):
                 yield line
@@ -190,6 +202,16 @@ class ScanService:
             yield {"type": "done", "scan_id": scan_id, "fitbox_url": fitbox_url, "result_path": f"/r/{scan_id}"}
         except Exception:
             yield await self._failed(scan_id)
+
+    async def _recall_by_url(self, canonical_url: str, rescan: bool) -> PastConfirmation | None:
+        """The latest confirmed result for this URL; None on a rescan, no match or a failed lookup."""
+        if rescan:
+            return None
+        try:
+            return await self.store.confirmation_by_url(canonical_url)
+        except Exception:
+            log.exception("Confirmation lookup by URL failed; measuring as usual")
+            return None
 
     async def _check_budget(self) -> BudgetCheck:
         """Count the scan against today's AI budget; without a budget every scan may use Claude."""
@@ -244,6 +266,7 @@ def scan_view(row: Mapping[str, Any], state: Mapping[str, Any], events: list[dic
         "model_url": row["model_url"],
         "evidence": state.get("candidates") or [],
         "size_options": [] if done else state.get("size_options") or [],
+        "recalled": None if done else public_recall(state.get("recalled")),
         "images": page.get("images") or [],
         "trace": [event_json({k: e.get(k) for k in PUBLIC_TRACE_FIELDS}) for e in events],
     }

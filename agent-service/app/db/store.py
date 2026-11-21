@@ -13,6 +13,7 @@ from app.budget.scan import ScanUsage
 from app.db import queries as q
 from app.db.pool import Pool
 from app.graph.context import PublishedScan
+from app.rag.confirmations import PastConfirmation, past_confirmation
 
 
 class ScanStore(Protocol):
@@ -28,6 +29,8 @@ class ScanStore(Protocol):
     async def save_published(self, result: PublishedScan) -> None: ...
     async def fail_stale_scans(self, idle_s: float, summary: str) -> list[str]: ...
     async def add_daily_usage(self, day: date, delta: DailyDelta) -> float: ...
+    async def confirmation_by_url(self, canonical_url: str) -> PastConfirmation | None: ...
+    async def confirmation_by_identifier(self, identifiers: Sequence[str]) -> PastConfirmation | None: ...
 
 
 def usage_fields(usage: ScanUsage | None) -> q.ScanUpdate:
@@ -102,6 +105,16 @@ class PgScanStore:
                 "confirmed": dict(result["confirmed"]),
                 "fitbox_url": result["fitbox_url"],
             })
+
+    async def confirmation_by_url(self, canonical_url: str) -> PastConfirmation | None:
+        async with self._pool.connection() as conn:
+            return past_confirmation(await q.latest_confirmation_for_url(conn, canonical_url))
+
+    async def confirmation_by_identifier(self, identifiers: Sequence[str]) -> PastConfirmation | None:
+        if not identifiers:
+            return None
+        async with self._pool.connection() as conn:
+            return past_confirmation(await q.latest_confirmation_for_identifiers(conn, identifiers))
 
     async def category_norms(self) -> list[dict[str, Any]]:
         async with self._pool.connection() as conn:

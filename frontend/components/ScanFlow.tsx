@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useEffectEvent, useReducer, useState } from "react";
+import { useEffect, useEffectEvent, useReducer, useState, useSyncExternalStore } from "react";
 import { ConfirmForm } from "@/components/ConfirmForm";
 import { TracePanel } from "@/components/TracePanel";
-import { ApiError } from "@/lib/api";
-import { followScan, hasLiveScan } from "@/lib/live-scan";
+import { ApiError, networkErrorMessage } from "@/lib/api";
+import { followScan, hasLiveScan, scanUrl, startScan } from "@/lib/live-scan";
 import { useScanPolling } from "@/lib/scans";
 import { postStream } from "@/lib/stream";
 import type { ConfirmBody, ConfirmRequest, ScanView, StreamEvent, TraceEvent } from "@/lib/types";
@@ -31,6 +31,8 @@ type Action =
 
 const initialState: State = { phase: "running", trace: [], request: null, error: null, resultPath: null };
 
+const noSubscription = () => () => {};
+
 /** Add events by seq: replays, reconnects and polling may deliver one twice. */
 function mergeTrace(trace: TraceEvent[], more: TraceEvent[]): TraceEvent[] {
   const bySeq = new Map(trace.map((e) => [e.seq, e]));
@@ -49,8 +51,12 @@ function reducer(state: State, action: Action): State {
       const e = action.event;
       if (e.type === "trace") return { ...state, trace: mergeTrace(state.trace, [traceOf(e)]) };
       if (e.type === "awaiting_confirmation") {
-        const { dims, missing, confidence, confidence_level, evidence, size_options, images, name } = e;
-        return { ...state, phase: "awaiting", request: { dims, missing, confidence, confidence_level, evidence, size_options, images, name } };
+        const { dims, missing, confidence, confidence_level, evidence, size_options, images, name, recalled } = e;
+        return {
+          ...state,
+          phase: "awaiting",
+          request: { dims, missing, confidence, confidence_level, evidence, size_options, images, name, recalled },
+        };
       }
       if (e.type === "done") return { ...state, phase: "done", resultPath: e.result_path };
       if (e.type === "error") return { ...state, phase: "failed", error: e.message };
@@ -60,8 +66,13 @@ function reducer(state: State, action: Action): State {
       const v = action.view;
       const trace = mergeTrace(state.trace, v.trace);
       if (v.status === "awaiting_confirmation") {
-        const { dims, missing, confidence, confidence_level, evidence, size_options, images, name } = v;
-        return { ...state, trace, phase: "awaiting", request: { dims, missing, confidence, confidence_level, evidence, size_options, images, name } };
+        const { dims, missing, confidence, confidence_level, evidence, size_options, images, name, recalled } = v;
+        return {
+          ...state,
+          trace,
+          phase: "awaiting",
+          request: { dims, missing, confidence, confidence_level, evidence, size_options, images, name, recalled },
+        };
       }
       if (v.status === "done") return { ...state, trace, phase: "done", resultPath: `/r/${v.scan_id}` };
       if (v.status === "failed") {
@@ -87,6 +98,9 @@ export function ScanFlow({ id }: { id: string }) {
   // Poll GET /scans/{id} when this tab has no live stream (a reload) or loses it.
   const [polling, setPolling] = useState(() => !hasLiveScan(id));
   const [pollError, setPollError] = useState<string | null>(null);
+  // The pasted link, if this tab started the scan (null while rendering on the server).
+  const pastedUrl = useSyncExternalStore(noSubscription, () => scanUrl(id), () => null);
+  const [rescanning, setRescanning] = useState(false);
 
   const onLiveEvent = useEffectEvent((event: StreamEvent) => dispatch({ type: "event", event }));
   const onLiveEnd = useEffectEvent(() => {
@@ -139,6 +153,18 @@ export function ScanFlow({ id }: { id: string }) {
     }
   }
 
+  async function rescan() {
+    if (!pastedUrl) return;
+    setRescanning(true);
+    try {
+      const newId = await startScan(pastedUrl, { rescan: true });
+      router.push(`/scan/${encodeURIComponent(newId)}`);
+    } catch (error) {
+      dispatch({ type: "confirm_failed", message: networkErrorMessage(error) });
+      setRescanning(false);
+    }
+  }
+
   const working = state.phase === "running" || state.phase === "confirming";
 
   return (
@@ -146,9 +172,10 @@ export function ScanFlow({ id }: { id: string }) {
       {(state.phase === "awaiting" || state.phase === "confirming") && state.request && (
         <ConfirmForm
           request={state.request}
-          busy={state.phase === "confirming"}
+          busy={state.phase === "confirming" || rescanning}
           error={state.error}
           onConfirm={confirm}
+          onRescan={pastedUrl ? rescan : undefined}
         />
       )}
 

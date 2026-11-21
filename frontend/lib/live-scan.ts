@@ -7,6 +7,10 @@
 // keeps this module alive. After a reload the buffer is gone, and the scan
 // page falls back to polling GET /scans/{id}: the backend finishes the run
 // either way.
+//
+// It also remembers the link pasted for each scan (in memory and in
+// sessionStorage, this tab only), so the scan page can offer a rescan; the
+// backend never sends the link back.
 
 import { networkErrorMessage } from "@/lib/api";
 import { postStream } from "@/lib/stream";
@@ -25,6 +29,28 @@ type LiveScan = {
 };
 
 const live = new Map<string, LiveScan>();
+const urls = new Map<string, string>();
+const URL_KEY_PREFIX = "truescale.scanUrl.";
+
+function rememberUrl(id: string, url: string): void {
+  urls.set(id, url);
+  try {
+    window.sessionStorage.setItem(URL_KEY_PREFIX + id, url);
+  } catch {
+    // Storage blocked: the rescan option then lasts until a reload.
+  }
+}
+
+/** The link pasted for a scan started in this tab, or null. */
+export function scanUrl(id: string): string | null {
+  const known = urls.get(id);
+  if (known) return known;
+  try {
+    return window.sessionStorage.getItem(URL_KEY_PREFIX + id);
+  } catch {
+    return null;
+  }
+}
 
 function push(scan: LiveScan, event: StreamEvent): void {
   scan.events.push(event);
@@ -37,17 +63,22 @@ function finish(scan: LiveScan, error: string | null): void {
   scan.followers.forEach((f) => f.end(error));
 }
 
-/** Start a scan; resolves with its id as soon as the backend names it. */
-export function startScan(url: string): Promise<string> {
+/**
+ * Start a scan; resolves with its id as soon as the backend names it.
+ * `rescan` measures again, ignoring confirmed results for this page or model.
+ */
+export function startScan(url: string, options: { rescan?: boolean } = {}): Promise<string> {
+  const body = options.rescan ? { url, rescan: true } : { url };
   return new Promise<string>((resolve, reject) => {
     let scan: LiveScan | null = null;
     (async () => {
       try {
-        for await (const event of postStream("/scans", { url })) {
+        for await (const event of postStream("/scans", body)) {
           if (scan === null) {
             if (event.type !== "scan") throw new Error("The server's stream started unexpectedly.");
             scan = { events: [], ended: false, error: null, followers: new Set() };
             live.set(event.scan_id, scan);
+            rememberUrl(event.scan_id, url);
             resolve(event.scan_id);
           } else {
             push(scan, event);

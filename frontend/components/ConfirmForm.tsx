@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { AccessCodeField, saveTypedCode } from "@/components/AccessCodeField";
 import { EvidencePanel, ProductPhotos } from "@/components/EvidencePanel";
-import type { ConfidenceLevel, ConfirmBody, ConfirmRequest, DimField, Dims, Shape, SizeOption } from "@/lib/types";
+import type { ConfidenceLevel, ConfirmBody, ConfirmRequest, DimField, Dims, Recalled, Shape, SizeOption } from "@/lib/types";
 import { FIELD_LABELS, MAX_CM, SHAPE_FIELDS, cmTextToMm, mmToCmText } from "@/lib/units";
 
 type Props = {
@@ -11,6 +11,7 @@ type Props = {
   busy: boolean;
   error: string | null;
   onConfirm: (body: ConfirmBody) => void;
+  onRescan?: () => void; // measure again without the confirmed result (only when the pasted link is known)
 };
 
 const ALL_FIELDS: DimField[] = ["length_mm", "width_mm", "height_mm", "diameter_mm"];
@@ -44,8 +45,18 @@ function confidenceLabel(level: ConfidenceLevel | null | undefined, confidence: 
   return LEVEL_LABELS[confidence >= 0.85 ? "high" : confidence >= 0.6 ? "medium" : "low"];
 }
 
+function recalledText(recalled: Recalled): string {
+  const date = new Date(recalled.confirmed_at).toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+  const what = recalled.match === "url" ? "this page" : "this model";
+  return `This size was confirmed for ${what} on ${date}. Check it, or measure again from the store.`;
+}
+
 /** Shows what was found and lets the user confirm or correct it, in centimetres. */
-export function ConfirmForm({ request, busy, error, onConfirm }: Props) {
+export function ConfirmForm({ request, busy, error, onConfirm, onRescan }: Props) {
   const [shape, setShape] = useState<Shape>(request.dims?.shape ?? "box");
   const [values, setValues] = useState(() => prefill(request.dims));
   const [invalid, setInvalid] = useState<DimField[]>([]);
@@ -84,7 +95,9 @@ export function ConfirmForm({ request, busy, error, onConfirm }: Props) {
       <div>
         <h2 className="text-lg font-semibold">{request.name ?? "Check the dimensions"}</h2>
         <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
-          {foundSomething
+          {request.recalled
+            ? recalledText(request.recalled)
+            : foundSomething
             ? missingFields.size > 0
               ? "We found some of the size on the page. Fill in the rest, then build the Fit Box."
               : "Here's what the store lists. Correct anything that looks wrong."
@@ -100,6 +113,16 @@ export function ConfirmForm({ request, busy, error, onConfirm }: Props) {
           <span className="mt-2 inline-block rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
             {confidence}
           </span>
+        )}
+        {request.recalled && onRescan && (
+          <button
+            type="button"
+            onClick={onRescan}
+            disabled={busy}
+            className="mt-2 ml-2 inline-block text-xs font-medium text-blue-600 underline underline-offset-2 disabled:opacity-60 dark:text-blue-400"
+          >
+            Measure again
+          </button>
         )}
       </div>
 

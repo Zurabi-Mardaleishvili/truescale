@@ -14,6 +14,7 @@ from app.graph.context import ScanContext
 from app.graph.dims import describe_dims, same_dims
 from app.graph.state import Dims, ScanState
 from app.observability.trace import emit
+from app.rag.confirmations import public_recall
 
 NODE = "human_confirm"
 
@@ -31,6 +32,7 @@ def confirmation_request(state: ScanState) -> dict[str, Any]:
         "images": page.get("images") or [],
         "identity": state.get("identity") or {},
         "name": page.get("name"),
+        "recalled": public_recall(state.get("recalled")),  # a confirmed result: when, and how it matched
     }
 
 

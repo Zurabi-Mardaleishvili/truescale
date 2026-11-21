@@ -1,11 +1,13 @@
 """The scan API (plan section 5).
 
-    POST /scans                 {url}          → NDJSON until awaiting_confirmation
+    POST /scans                 {url, rescan?} → NDJSON until awaiting_confirmation
     POST /scans/{id}/confirm    {shape, dims}  → NDJSON until done
     GET  /scans/{id}                           → status, dims, evidence, trace (reloads, result page)
 
 The two POSTs need the access code; GET doesn't, because the result page
 is opened on phones through the QR code. See app/api/runs.py for the line format.
+A scan reuses a confirmed result for the same page or model number unless
+`rescan` is true (app/rag/confirmations.py).
 """
 
 from typing import Annotated, Any, Literal
@@ -36,6 +38,7 @@ Millimetres = Annotated[float, Field(gt=0, le=MAX_DIMENSION_MM, allow_inf_nan=Fa
 
 class ScanRequest(BaseModel):
     url: str = Field(min_length=1, max_length=MAX_URL_LENGTH)
+    rescan: bool = False  # measure again, ignoring confirmed results for this page or model
 
 
 class BoxDims(BaseModel):
@@ -100,7 +103,7 @@ async def start_scan(
     url = checked_url(body.url)
     canonical = canonical_url(url)
     scan_id = await scans.store.create(url, canonical, domain_of(url))
-    return ndjson(scans.start(scan_id, url, canonical))
+    return ndjson(scans.start(scan_id, url, canonical, rescan=body.rescan))
 
 
 @router.post("/{scan_id}/confirm")

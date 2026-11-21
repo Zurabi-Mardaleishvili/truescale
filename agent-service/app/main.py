@@ -48,7 +48,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     norms = catalog_from_rows(await store.category_norms())  # once; the classifier's prompt is built from it
     scans = ScanService(
         graph=compile_graph(checkpointer),
-        context=live_context(http, settings, store.save_published, claude, norms),
+        context=live_context(http, settings, store.save_published, claude, norms, store.confirmation_by_identifier),
         store=store,
         sink=sink,
         budget=budget,

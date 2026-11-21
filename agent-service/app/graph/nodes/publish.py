@@ -10,10 +10,10 @@ from app.graph.dims import same_dims
 from app.graph.retry import with_retries
 from app.graph.state import Candidate, ScanState
 from app.observability.trace import emit, retry_reporter, traced
+from app.rag.confirmations import product_identifier
 from app.rag.norms import UNKNOWN
 
 NODE = "publish"
-IDENTIFIER_KEYS = ("gtin", "mpn", "model", "sku")  # most specific first
 
 
 def chosen(candidates: Sequence[Candidate]) -> list[Candidate]:
@@ -28,23 +28,27 @@ def source_method(candidates: Sequence[Candidate]) -> str:
 
 
 def published_scan(state: ScanState, fitbox_url: str) -> PublishedScan:
-    """The result row: dims from the page count as that source; anything else as the user's."""
+    """The result row: dims from the page count as that source; anything else as the user's.
+    A reused confirmed result, confirmed again unchanged, keeps the source it had."""
     confirmed = state["confirmed"]
     assert confirmed is not None
     candidates = state.get("candidates") or []
     from_page = same_dims(confirmed, state.get("dims")) and bool(candidates)
-    identity = state.get("identity") or {}
     page = state.get("page") or {}
+    recalled = state.get("recalled") or {}
+    method, url = (source_method(candidates), page.get("url")) if from_page else ("user", None)
+    if from_page and recalled:
+        method, url = recalled["source_method"], recalled["source_url"]
     return {
         "scan_id": state["scan_id"],
         "canonical_url": state["canonical_url"],
         "fitbox_url": fitbox_url,
         "confirmed": confirmed,
-        "identifier": next((identity[k] for k in IDENTIFIER_KEYS if identity.get(k)), None),
+        "identifier": product_identifier(state.get("identity") or {}) or recalled.get("identifier"),
         "title": page.get("name"),
         "category_id": category if (category := state.get("category_id")) != UNKNOWN else None,
-        "source_method": source_method(candidates) if from_page else "user",
-        "source_url": page.get("url") if from_page else None,
+        "source_method": method,
+        "source_url": url,
     }
 
 

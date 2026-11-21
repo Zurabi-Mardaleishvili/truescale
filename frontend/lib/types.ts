@@ -25,6 +25,12 @@ export type Evidence = {
 
 export type ConfidenceLevel = "high" | "medium" | "low";
 
+/** A size someone confirmed before for the same page ("url") or the same model number ("identifier"). */
+export type Recalled = {
+  confirmed_at: string; // ISO date-time
+  match: "url" | "identifier";
+};
+
 /** One size a page lists for one of its variants (when none is tied to the selected variant). */
 export type SizeOption = {
   label: string | null; // the variant it's listed for, e.g. "Full/Queen"
@@ -61,6 +67,7 @@ export type ConfirmRequest = {
   size_options?: SizeOption[]; // several sizes for different variants: the user picks one
   images: string[];
   name: string | null;
+  recalled?: Recalled | null; // the size is a confirmed result reused from an earlier scan
 };
 
 export type ScanStatus = "running" | "awaiting_confirmation" | "done" | "failed";

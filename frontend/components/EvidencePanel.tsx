@@ -9,6 +9,7 @@ const METHOD_LABELS: Record<string, string> = {
   woocommerce: "the store's WooCommerce product data",
   regex: "the page text",
   llm: "the page text (read by AI)",
+  confirmation: "a size confirmed in an earlier scan",
 };
 
 /** Research candidates name their kind of source in `field` ("manufacturer document", "another retailer"). */

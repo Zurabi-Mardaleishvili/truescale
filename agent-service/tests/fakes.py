@@ -12,6 +12,7 @@ from app.graph.context import PublishedScan, ScanContext
 from app.llm.claude import CallUsage
 from app.llm.extract import Extraction, LlmEvent
 from app.llm.research import Research, ResearchRequest
+from app.rag.confirmations import PastConfirmation, complete_dims
 from app.rag.norms import UNKNOWN, Classification
 from app.verify.judge import PackedQuestion, VariantQuestion, Verdict
 from app.verify.rules import CategoryNorm
@@ -100,6 +101,9 @@ class FakeWeb:
         self.judge_answers: dict[str, list[Verdict]] | None = None
         self.judge_questions: list[PackedQuestion | VariantQuestion] = []
         self.norms: FakeNorms | None = None  # category norms: None means no catalog (not checked)
+        # Past confirmations the identifier lookup searches (newest last); None: no lookup in the context.
+        self.past: list[PastConfirmation] | None = None
+        self.lookups: list[list[str]] = []
 
     async def fetch(self, url: str) -> FetchResult:
         self.fetched.append(url)
@@ -149,6 +153,10 @@ class FakeWeb:
         self.judge_questions.append(question)
         return (self.judge_answers or {}).get("variant", [Verdict("unclear", "no answer scripted")]).pop(0)
 
+    async def find_confirmation(self, identifiers: Sequence[str]) -> PastConfirmation | None:
+        self.lookups.append(list(identifiers))
+        return latest(self.past or [], lambda p: (p.identifier or "").upper() in identifiers)
+
     def context(self) -> ScanContext:
         return ScanContext(
             fetch=self.fetch, upload_glb=self.upload_glb, save_result=self.save_result,
@@ -157,11 +165,16 @@ class FakeWeb:
             research=self.research if self.research_result is not None else None,
             judge=self if self.judge_answers is not None else None,
             norms=self.norms,
+            find_confirmation=self.find_confirmation if self.past is not None else None,
         )
 
 
+def latest(past: Sequence[PastConfirmation], match: Callable[[PastConfirmation], bool]) -> PastConfirmation | None:
+    return max((p for p in past if match(p)), key=lambda p: p.created_at, default=None)
+
+
 class MemoryStore:
-    """ScanStore in memory."""
+    """ScanStore in memory. Published results become confirmations, as in PgScanStore."""
 
     def __init__(self, web: FakeWeb | None = None) -> None:
         self.scans: dict[str, dict[str, Any]] = {}
@@ -170,6 +183,8 @@ class MemoryStore:
         self._web = web
         self.daily: dict[date, DailyDelta] = {}
         self.daily_error: Exception | None = None
+        self.confirmations: list[PastConfirmation] = []
+        self.lookup_error: Exception | None = None
 
     async def create(self, url: str, canonical_url: str, domain: str) -> str:
         self._counter += 1
@@ -233,9 +248,24 @@ class MemoryStore:
                 failed.append(scan_id)
         return failed
 
+    async def confirmation_by_url(self, canonical_url: str) -> PastConfirmation | None:
+        if self.lookup_error:
+            raise self.lookup_error
+        return latest(self.confirmations, lambda p: p.canonical_url == canonical_url)
+
+    async def confirmation_by_identifier(self, identifiers: Sequence[str]) -> PastConfirmation | None:
+        return latest(self.confirmations, lambda p: (p.identifier or "").upper() in identifiers)
+
     async def save_published(self, result: PublishedScan) -> None:
         if self._web is not None:
             await self._web.save_result(result)
+        dims = complete_dims(result["confirmed"])
+        assert dims is not None
+        self.confirmations.append(PastConfirmation(
+            id=len(self.confirmations) + 1, created_at=datetime.now(UTC), canonical_url=result["canonical_url"],
+            identifier=result["identifier"], title=result["title"], category_id=result.get("category_id"),
+            dims=dims, source_method=result["source_method"], source_url=result["source_url"],
+        ))
         self.scans[result["scan_id"]].update(
             status="done", confirmed=dict(result["confirmed"]), fitbox_url=result["fitbox_url"]
         )

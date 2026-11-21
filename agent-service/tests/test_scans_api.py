@@ -41,8 +41,9 @@ class Api:
     def __init__(self, client: TestClient, store: MemoryStore, web: FakeWeb) -> None:
         self.client, self.store, self.web = client, store, web
 
-    def scan(self, url: str = PRODUCT_URL, headers: dict[str, str] = HEADERS) -> Any:
-        return self.client.post("/scans", json={"url": url}, headers=headers)
+    def scan(self, url: str = PRODUCT_URL, headers: dict[str, str] = HEADERS, rescan: bool | None = None) -> Any:
+        body: dict[str, Any] = {"url": url} if rescan is None else {"url": url, "rescan": rescan}
+        return self.client.post("/scans", json=body, headers=headers)
 
     def confirm(self, scan_id: str, body: dict[str, Any] | None = None, headers: dict[str, str] = HEADERS) -> Any:
         body = body or {"shape": "box", "dims": BOX_DIMS}
@@ -73,7 +74,7 @@ def make_api(monkeypatch) -> Iterator[Any]:
             sink.start()
             context = ScanContext(
                 fetch=web.fetch, upload_glb=web.upload_glb, save_result=store.save_published,
-                extract_with_llm=web.extract_with_llm,
+                extract_with_llm=web.extract_with_llm, find_confirmation=store.confirmation_by_identifier,
             )
             budget = None if budget_usd is None else DailyBudget(budget_usd, store.add_daily_usage)
             app.state.scans = ScanService(
@@ -257,7 +258,7 @@ def test_failed_publish_ends_with_an_error_line(make_api):
 
 
 VIEW_KEYS = {
-    "scan_id", "status", "name", "domain", "dims", "confirmed", "missing", "confidence", "confidence_level", "size_options",
+    "scan_id", "status", "name", "domain", "dims", "confirmed", "missing", "confidence", "confidence_level", "size_options", "recalled",
     "fitbox_url", "model_url", "evidence", "images", "trace",
 }
 
@@ -450,3 +451,69 @@ def test_budget_check_failure_means_no_ai(make_api):
     events = lines(api.scan())
     assert any(e.get("summary") == BUDGET_SUMMARIES["unavailable"] for e in events)
     assert api.web.llm_calls == []
+
+
+# --- confirmed results (plan 4) --------------------------------------------------------------
+
+
+def scan_and_confirm(api: Api, url: str = PRODUCT_URL) -> str:
+    scan_id = lines(api.scan(url))[0]["scan_id"]
+    assert lines(api.confirm(scan_id))[-1]["type"] == "done"
+    return scan_id
+
+
+def recall_traces(events: list[dict[str, Any]]) -> list[str]:
+    return [e["summary"] for e in events if e["type"] == "trace" and e["node"] == "recall"]
+
+
+def test_same_url_reuses_the_confirmed_result_without_fetching(api):
+    scan_and_confirm(api)
+    api.web.fetched.clear()
+    events = lines(api.scan("https://shop.test/products/wardrobe?utm_source=newsletter"))  # same canonical URL
+    assert api.web.fetched == []
+    (found,) = recall_traces(events)
+    assert found.startswith("Found a confirmed result from ") and "(this page): 600 × 425 × 1700 mm (box)" in found
+    last = events[-1]
+    assert last["type"] == "awaiting_confirmation"
+    assert last["dims"] == {"shape": "box", **BOX_DIMS}
+    assert last["confidence"] == pytest.approx(0.95) and last["confidence_level"] == "high"
+    assert last["recalled"]["match"] == "url" and last["name"] == "Wardrobe W-100"
+    view = api.client.get(f"/scans/{last['scan_id']}").json()
+    assert view["recalled"]["match"] == "url" and view["confidence_level"] == "high"
+    # Confirming it again stores another confirmation, with the original source.
+    assert lines(api.confirm(last["scan_id"]))[-1]["type"] == "done"
+    assert api.web.published[-1]["source_method"] == "json-ld"
+    assert len(api.store.confirmations) == 2
+
+
+def test_same_identifier_on_another_page_reuses_the_confirmed_result(make_api):
+    other = "https://other.test/p/acme-wardrobe-w100"
+    web = FakeWeb([page(product_page(width=60, depth=42.5, height=170)),
+                   page(product_page(name="Acme W-100 garderobi", width=61, depth=43, height=171), url=other)])
+    api = make_api(web)
+    scan_and_confirm(api)
+    events = lines(api.scan(other))
+    assert api.web.fetched[-1] == other  # the page is read: its identity names the model
+    summaries = recall_traces(events)
+    assert any(s.startswith("Found a confirmed result from ") and "(the same model number, W-100)" in s for s in summaries)
+    last = events[-1]
+    assert last["dims"] == {"shape": "box", **BOX_DIMS}  # the confirmed size, not the page's 610 × 430 × 1710
+    assert last["confidence"] == pytest.approx(0.95)  # within 2% of the page's own size: no warning
+    assert last["recalled"]["match"] == "identifier" and last["name"] == "Acme W-100 garderobi"
+
+
+def test_rescan_skips_confirmed_results(api):
+    scan_and_confirm(api)
+    api.web.fetched.clear()
+    events = lines(api.scan(rescan=True))
+    assert api.web.fetched == [PRODUCT_URL]
+    assert recall_traces(events) == ["Rescan: measuring again without saved results"]
+    last = events[-1]
+    assert last["recalled"] is None and last["confidence"] == pytest.approx(0.9)
+
+
+def test_a_failed_url_lookup_measures_as_usual(api):
+    api.store.lookup_error = OSError("database unreachable")
+    events = lines(api.scan())
+    assert api.web.fetched == [PRODUCT_URL]
+    assert events[-1]["type"] == "awaiting_confirmation" and events[-1]["recalled"] is None

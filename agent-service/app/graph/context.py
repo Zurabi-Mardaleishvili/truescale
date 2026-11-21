@@ -5,7 +5,7 @@ run the real graph with fakes. `live_context` wires the real implementations.
 """
 
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from functools import partial
 from typing import NotRequired, Protocol, TypedDict
@@ -18,6 +18,7 @@ from app.graph.state import Dims
 from app.llm.claude import Claude
 from app.llm.extract import Extraction, LlmEvent, extract_dimensions
 from app.llm.research import Research, ResearchRequest, research_dimensions
+from app.rag.confirmations import PastConfirmation
 from app.rag.norms import Classification, NormsCatalog, NormsClassifier
 from app.verify.judge import Judge, PackedQuestion, VariantQuestion, Verdict
 from app.verify.rules import CategoryNorm
@@ -74,6 +75,9 @@ class ScanContext:
     # Category norms (plan 4): the verifier classifies the product title once per scan and checks
     # the size against its category. None (no Claude, or an empty catalog): plausibility isn't checked.
     norms: NormsLike | None = None
+    # Past confirmations by product identifier (app/rag/confirmations.py), checked right after
+    # parse_structured. None: not checked. (The canonical-URL lookup happens in POST /scans.)
+    find_confirmation: Callable[[Sequence[str]], Awaitable[PastConfirmation | None]] | None = None
 
 
 def live_context(
@@ -82,6 +86,7 @@ def live_context(
     save_result: Callable[[PublishedScan], Awaitable[None]],
     claude: Claude | None = None,
     norms: NormsCatalog | None = None,
+    find_confirmation: Callable[[Sequence[str]], Awaitable[PastConfirmation | None]] | None = None,
 ) -> ScanContext:
     async def upload_glb(path: str, data: bytes) -> str:
         return await upload_bytes(
@@ -101,4 +106,5 @@ def live_context(
         extract_with_llm=extract, research=research, caps=ScanCaps(max_cost_usd=settings.max_scan_usd),
         judge=Judge(claude) if claude is not None else None,
         norms=NormsClassifier(claude, norms) if claude is not None and norms else None,
+        find_confirmation=find_confirmation,
     )

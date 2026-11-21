@@ -15,7 +15,7 @@ export default function ScanPage({ params }: PageProps<"/scan/[id]">) {
       <h1 className="mb-4 text-xl font-semibold">Finding the real size</h1>
       <Suspense fallback={<TraceSkeleton />}>
         {params.then(({ id }) => (
-          <ScanFlow id={id} />
+          <ScanFlow key={id} id={id} />
         ))}
       </Suspense>
     </main>

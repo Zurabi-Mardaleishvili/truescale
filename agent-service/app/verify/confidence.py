@@ -9,6 +9,8 @@ Base, from the weakest source behind the Fit Box:
     other retailer, identifier match                   0.60
     external source without an identifier, judged the
       same product by the LLM judge (our addition)     0.50
+    a size a user confirmed before for the same page
+      or model number (plan 4; our addition)           0.95
 Adjustments:
     two independent sources agree within 2%           +0.10
     a verifier warning (e.g. possible packed size)    −0.30  (once)
@@ -34,6 +36,7 @@ MANUFACTURER_ID = 0.75
 RETAILER_ID = 0.60
 JUDGED_SAME = 0.50
 UNKNOWN_SOURCE = 0.50
+CONFIRMED = 0.95
 AGREEMENT = 0.10
 WARNING = -0.30
 OUTSIDE_NORMS = -0.40

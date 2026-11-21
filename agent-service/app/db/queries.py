@@ -243,3 +243,30 @@ async def list_category_norms(conn: Conn) -> list[DictRow]:
         "select id, name, description, shape, min_mm, max_mm, aspect_rules from category_norms order by id"
     )
     return await cur.fetchall()
+
+
+_CONFIRMATION_COLUMNS = (
+    "id, created_at, canonical_url, identifier, title, category_id, dims, source_method, source_url"
+)
+
+
+async def latest_confirmation_for_url(conn: Conn, canonical_url: str) -> DictRow | None:
+    """The newest confirmation of this canonical URL, or None."""
+    cur = await conn.execute(
+        f"select {_CONFIRMATION_COLUMNS} from confirmations where canonical_url = %s"
+        " order by created_at desc limit 1",
+        (canonical_url,),
+    )
+    return await cur.fetchone()
+
+
+async def latest_confirmation_for_identifiers(conn: Conn, identifiers: Sequence[str]) -> DictRow | None:
+    """The newest confirmation whose identifier is one of these (upper-cased; compared without case)."""
+    if not identifiers:
+        return None
+    cur = await conn.execute(
+        f"select {_CONFIRMATION_COLUMNS} from confirmations where upper(identifier) = any(%s)"
+        " order by created_at desc limit 1",
+        (list(identifiers),),
+    )
+    return await cur.fetchone()
