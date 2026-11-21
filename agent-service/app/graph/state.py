@@ -38,6 +38,17 @@ class Candidate(TypedDict):
     source_kind: NotRequired[str]  # research: manufacturer_document | manufacturer_page | retailer_page | store_page | other
     rejected: NotRequired[str]  # the verifier dropped it from the dims, and why
     warning: NotRequired[str]  # the verifier's warning about it (possible packed size, ...)
+    # Not used, but may be right: an uncertain research match, or a source the judge couldn't
+    # confirm is this exact product. The confirm form offers it to the user to check and use.
+    to_check: NotRequired[bool]
+
+
+class ResearchLog(TypedDict):
+    """What the research agent did in earlier rounds, so a later round doesn't repeat it."""
+
+    searches: list[str]  # web_search queries
+    reads: list[str]  # URLs read with web_fetch
+    rendered: bool  # render_page opened the store's page
 
 
 class ScanState(TypedDict, total=False):
@@ -63,6 +74,7 @@ class ScanState(TypedDict, total=False):
     # which clears it before human_confirm, so it never reaches a checkpoint.
     source_texts: dict[str, str]
     research_rounds: int
+    research_log: ResearchLog  # every research round's searches, reads and renders so far
     # The product's category_norms id from the verifier's classifier (app/rag/norms.py), or
     # "unknown"; set once per scan so later research rounds don't classify again.
     category_id: str

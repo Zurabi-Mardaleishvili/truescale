@@ -10,6 +10,7 @@ from app.llm.claude import HAIKU, SONNET, Claude
 from app.verify.judge import (
     PACKED_FORMAT,
     VARIANT_FORMAT,
+    VARIANT_SYSTEM,
     Judge,
     PackedQuestion,
     VariantQuestion,
@@ -93,3 +94,9 @@ def test_timeouts_and_api_errors_are_unclear_and_cost_nothing():
     error = APIStatusError("overloaded", response=httpx.Response(529, request=httpx.Request("POST", "https://x")), body=None)
     verdict, _ = ask_variant(error)
     assert verdict.answer == "unclear" and verdict.usage is None and "unavailable" in verdict.reason
+
+
+def test_variant_system_prompt_says_colour_only_doubts_are_a_yes():
+    text = " ".join(VARIANT_SYSTEM.split())
+    assert "Colour, pattern, fabric and finish don't change the size" in text
+    assert 'the only doubt is one of these' in text and 'answer "yes", not "unclear"' in text

@@ -22,6 +22,7 @@ export type Evidence = {
   rejected?: string; // the verifier dropped it, and why
   warning?: string; // the verifier's warning (e.g. may be the packed size)
   note?: string; // e.g. "with the door: 525 mm" next to an appliance's body depth
+  to_check?: boolean; // not used, but may be right: the confirm form offers it to the user
 };
 
 export type ConfidenceLevel = "high" | "medium" | "low";

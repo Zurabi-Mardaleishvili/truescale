@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { AccessCodeField, saveTypedCode } from "@/components/AccessCodeField";
 import { ConfidenceBadge } from "@/components/ConfidenceBadge";
-import { EvidencePanel, ProductPhotos, packedWarnings } from "@/components/EvidencePanel";
+import { EvidencePanel, ProductPhotos, packedWarnings, sourceOptions } from "@/components/EvidencePanel";
 import { BoxIcon, CylinderIcon, RetryIcon, Spinner, WarningIcon } from "@/components/Icons";
 import type { ConfirmBody, ConfirmRequest, DimField, Dims, Recalled, Shape, SizeOption } from "@/lib/types";
 import { FIELD_LABELS, MAX_CM, SHAPE_FIELDS, cmTextToMm, mmToCmText } from "@/lib/units";
@@ -70,11 +70,12 @@ export function ConfirmForm({ request, busy, error, onConfirm, onRescan }: Props
   const foundSomething = request.dims != null && Object.keys(request.dims).some((k) => k !== "shape");
   const missingFields = new Set(request.missing);
   const uncertainMatch = request.evidence.some((item) => item.match === "uncertain");
+  const unconfirmed = foundSomething ? [] : sourceOptions(request.evidence);
   const sizeOptions = request.size_options ?? [];
   const packed = packedWarnings(request.evidence);
   const packedAxes = [...new Set(packed.map((item) => AXIS_NAMES[item.axis] ?? item.axis))];
 
-  function pickSize(option: SizeOption) {
+  function pickSize(option: Pick<SizeOption, "dims">) {
     setShape(option.dims.shape ?? "box");
     setValues(prefill(option.dims));
     setInvalid([]);
@@ -140,7 +141,34 @@ export function ConfirmForm({ request, busy, error, onConfirm, onRescan }: Props
         </Note>
       )}
 
-      {uncertainMatch && (
+      {unconfirmed.length > 0 && (
+        <Note tone="amber">
+          <p>
+            We found {unconfirmed.length === 1 ? "a size" : "sizes"} online, but couldn&apos;t confirm{" "}
+            {unconfirmed.length === 1 ? "it's" : "they're"} for this exact product, so we didn&apos;t fill{" "}
+            {unconfirmed.length === 1 ? "it" : "them"} in. Tap one to use it, then check the numbers:
+          </p>
+          <ul className="mt-2 space-y-1.5">
+            {unconfirmed.map((option, i) => (
+              <li key={`${option.domain}-${i}`}>
+                <button
+                  type="button"
+                  onClick={() => pickSize(option)}
+                  title={option.quote}
+                  className="w-full rounded-lg border border-amber-200 bg-white px-3 py-2.5 text-left text-neutral-900 hover:border-amber-500 dark:border-amber-900 dark:bg-neutral-950 dark:text-neutral-100"
+                >
+                  <span className="tabular-nums font-medium">{sizeText(option.dims)}</span>
+                  <span className="mt-0.5 block text-xs text-neutral-600 dark:text-neutral-400">
+                    {option.domain} · {option.label}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Note>
+      )}
+
+      {uncertainMatch && unconfirmed.length === 0 && (
         <Note tone="amber">
           We found a size online, but we&apos;re not sure it&apos;s for this exact product, so we didn&apos;t fill it in.
           Check it under &ldquo;Where the numbers came from&rdquo;.

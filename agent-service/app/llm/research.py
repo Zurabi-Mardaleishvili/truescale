@@ -33,6 +33,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, ValidationIn
 
 from app.budget.scan import COST_STOP, ScanCaps, ScanUsage, add_calls, cap_reached, remaining_s, web_tools
 from app.geometry.fitbox import MAX_DIMENSION_MM
+from app.graph.state import ResearchLog
 from app.llm.claude import AGENT, CallUsage, Claude
 from app.llm.extract import LlmEvent
 from app.tools.browser import RenderResult
@@ -211,7 +212,14 @@ class ResearchCandidate(BaseModel):
     evidence: str = Field(min_length=1, max_length=MAX_EVIDENCE)
     method: Method
     match: Match
-    note: str = Field(default="", max_length=MAX_NOTE)  # e.g. "with the door: 525 mm"
+    note: str = ""  # e.g. "with the door: 525 mm"; cut to MAX_NOTE characters, never a reason to reject
+
+    @field_validator("note", mode="before")
+    @classmethod
+    def short_note(cls, note: Any) -> Any:
+        if isinstance(note, str) and len(note) > MAX_NOTE:
+            return note[: MAX_NOTE - 1].rstrip() + "…"
+        return note
 
     @field_validator("source_url")
     @classmethod
@@ -311,6 +319,8 @@ class BlockReporter:
     sources: Sources
     on_event: Callable[[LlmEvent], None]
     _calls: dict[str, tuple[str, dict[str, Any]]] = field(default_factory=dict)  # server tool_use id → (name, input)
+    searches: list[str] = field(default_factory=list)  # the queries this run sent, in order
+    reads: list[str] = field(default_factory=list)  # the URLs this run fetched, in order
 
     def __call__(self, block: Any) -> None:
         kind = _get(block, "type")
@@ -331,10 +341,14 @@ class BlockReporter:
         name, data = _get(block, "name"), dict(_get(block, "input") or {})
         self._calls[_get(block, "id")] = (name, data)
         if name == "web_search":
+            if query := _query(data):
+                self.searches.append(query)
             self._emit("tool_call", f"Searching the web: “{_short(_query(data))}”")
         elif name == "web_fetch":
             url = str(data.get("url", ""))
             self.sources.add(url)
+            if url:
+                self.reads.append(url)
             self._emit("tool_call", f"Reading {_short(url, 160)}")
         elif name in ("code_execution", "bash_code_execution", "text_editor_code_execution"):
             self._emit("tool_call", "Filtering search results with code")
@@ -389,6 +403,7 @@ class ResearchRequest:
     usage: ScanUsage  # the scan's totals before this run
     caps: ScanCaps
     render: Callable[[str], Awaitable[RenderResult]] | None = None
+    earlier: ResearchLog | None = None  # what earlier rounds did (None in round 1)
 
 
 Outcome = Literal["found", "none", "cap", "error"]
@@ -405,10 +420,47 @@ class Research:
     reason: str = ""  # for "cap", "error" and "none": why, in words
     texts: dict[str, str] = field(default_factory=dict)  # source URL → page text, for the cited pages we read
     messages: list[dict[str, Any]] = field(default_factory=list)  # the transcript, for debugging
+    log: ResearchLog = field(default_factory=lambda: empty_log())  # this run's searches, reads and renders
 
     @property
     def candidates(self) -> list[ResearchCandidate]:
         return self.report.candidates if self.report else []
+
+
+def empty_log() -> ResearchLog:
+    return {"searches": [], "reads": [], "rendered": False}
+
+
+def merge_logs(earlier: ResearchLog | None, new: ResearchLog) -> ResearchLog:
+    """Both rounds' work, each search and read once, in the order they happened."""
+    old = earlier or empty_log()
+    return {
+        "searches": list(dict.fromkeys([*old["searches"], *new["searches"]])),
+        "reads": list(dict.fromkeys([*old["reads"], *new["reads"]])),
+        "rendered": old["rendered"] or new["rendered"],
+    }
+
+
+def earlier_text(log: ResearchLog | None) -> str | None:
+    """What earlier rounds did, for the next round's user message; None when they did nothing."""
+    if log is None:
+        return None
+    done = []
+    if log["searches"]:
+        done.append("searched: " + "; ".join(f"“{q}”" for q in log["searches"]))
+    if log["reads"]:
+        done.append("read: " + ", ".join(log["reads"]))
+    if log["rendered"]:
+        done.append("rendered the store's page with render_page (not available again)")
+    if not done:
+        return None
+    lines = "\n".join(f"- {d}" for d in done)
+    return (
+        "Earlier rounds for this product already did this, and the checker rejected or couldn't use "
+        f"what it gave:\n{lines}\nDon't repeat these searches and reads: their results won't change. Try "
+        "different queries (the model number or GTIN alone, the manufacturer's site, other languages) "
+        "and other sources."
+    )
 
 
 IDENTITY_LABELS = {
@@ -441,6 +493,8 @@ def user_message(request: ResearchRequest, tools: list[dict[str, Any]]) -> str:
             f"<verifier_feedback>\n{request.feedback}\n</verifier_feedback>\n"
             "Fix what it says: find another source or correct the values."
         )
+    if (earlier := earlier_text(request.earlier)) is not None:
+        text += f"\n\n{earlier}"
     return text
 
 
@@ -454,8 +508,9 @@ class _Run:
         self.render_tool = RenderPageTool.for_scan((request.url, request.final_url), request.render)
         # Fixed for the whole run: changing tools mid-conversation would invalidate thinking blocks.
         self.tools = [*web_tools(request.usage, self.caps)]
-        if request.render is not None:
-            self.tools.append(RENDER_PAGE_TOOL)
+        self.rendered = False
+        if request.render is not None and not (request.earlier and request.earlier["rendered"]):
+            self.tools.append(RENDER_PAGE_TOOL)  # once per scan: a second render shows the same page
         self.tools.append(REPORT_TOOL)
         self.messages: list[dict[str, Any]] = [{"role": "user", "content": user_message(request, self.tools)}]
         self.result.messages = self.messages
@@ -532,6 +587,7 @@ class _Run:
                 self.note("warning", f"render_page: {output.content}")
             else:
                 self.sources.add(url, output.content)
+                self.rendered = True
                 if self.render_tool.calls:
                     self.sources.add(self.render_tool.calls[-1], output.content)
                 self.note("tool_result", f"Rendered the store's page ({len(output.content)} characters of text)")
@@ -607,4 +663,7 @@ async def research_dimensions(
     claude: Claude, request: ResearchRequest, on_event: Callable[[LlmEvent], None]
 ) -> Research:
     """Run the research agent once (one round). `on_event` gets trace events as they happen."""
-    return await _Run(claude, request, on_event).run()
+    run = _Run(claude, request, on_event)
+    result = await run.run()
+    result.log = {"searches": list(run.reporter.searches), "reads": list(run.reporter.reads), "rendered": run.rendered}
+    return result

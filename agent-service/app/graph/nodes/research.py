@@ -24,7 +24,7 @@ from app.graph.dims import assemble_dims, describe_dims, describe_partial, used_
 from app.graph.nodes.parse import llm_skip_reason
 from app.graph.state import Candidate, Dims, ScanState
 from app.llm.extract import LlmEvent
-from app.llm.research import METHOD_TEXT, Research, ResearchCandidate, ResearchRequest
+from app.llm.research import METHOD_TEXT, Research, ResearchCandidate, ResearchRequest, merge_logs
 from app.observability.trace import call_metrics, emit, traced
 from app.tools.door_depth import with_door
 from app.tools.urls import domain_of, same_page_key
@@ -79,7 +79,10 @@ def merge(page: Sequence[Candidate], found: Sequence[ResearchCandidate]) -> tupl
             if _same(candidate) in seen:  # a later round found the same value in the same place again
                 continue
             seen.add(_same(candidate))
-            if item.match != "uncertain" and candidate["axis"] not in values:
+            if item.match == "uncertain":
+                if not item.packed:
+                    candidate["to_check"] = True  # never chosen: the user may check and use it
+            elif candidate["axis"] not in values:
                 values[candidate["axis"]] = candidate["value_mm"]
                 candidate["chosen"] = True
             researched.append(candidate)
@@ -138,14 +141,15 @@ async def research_agent(state: ScanState, runtime: Runtime[ScanContext]) -> dic
         url=state["url"], final_url=page.get("url"), name=page.get("name"),
         identity=state.get("identity") or {}, found=found_text(state),
         feedback=state.get("verifier_feedback"),
-        round=rounds, usage=usage, caps=caps, render=context.render,
+        round=rounds, usage=usage, caps=caps, render=context.render, earlier=state.get("research_log"),
     )
 
     def on_event(event: LlmEvent) -> None:
         emit(writer, NODE, event.kind, event.summary, **call_metrics(event.usage))
 
     result = await context.research(request, on_event)
-    update: dict[str, Any] = {"research_rounds": rounds, "usage": result.usage}
+    update: dict[str, Any] = {"research_rounds": rounds, "usage": result.usage,
+                              "research_log": merge_logs(state.get("research_log"), result.log)}
     if result.outcome == "found":
         candidates, dims, missing = merge(state.get("candidates") or [], result.candidates)
         texts = {**(state.get("source_texts") or {}), **{same_page_key(u): t for u, t in result.texts.items()}}

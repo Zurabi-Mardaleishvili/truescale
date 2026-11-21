@@ -185,6 +185,7 @@ def test_uncertain_matches_are_shown_but_never_used():
     assert first.interrupt["confidence"] is None
     evidence = first.interrupt["evidence"]
     assert len(evidence) == 3 and all(c["match"] == "uncertain" and not c["chosen"] for c in evidence)
+    assert all(c["to_check"] for c in evidence)  # the confirm form offers them
     assert ("Possible match only (width 1700 mm, depth 1350 mm, height 725 mm, manufacturer document on maker.test): "
             "not used; shown on the confirm form for you to check") in first.summaries("warning")
     assert "Only uncertain matches on the web; asking you to check them and enter the dimensions" in first.summaries("decision")

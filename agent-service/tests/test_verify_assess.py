@@ -224,3 +224,31 @@ def test_actionable_means_something_research_can_fix():
     assert actionable(misquoted, True) and actionable(misquoted, False)
     packed = check_chosen([cand("height", 1750, "Package: 175 cm", method="regex")], {}, [], STORE)
     assert actionable(packed, True) and not actionable(packed, False)  # packed: only while research can look
+
+
+def test_a_source_the_judge_only_couldnt_confirm_is_not_sent_back_but_offered_to_the_user():
+    def unknown(candidates):
+        return check_chosen(candidates, {}, [], STORE)
+
+    unclear = unknown(table("https://other.test/p"))
+    for check in unclear:
+        apply_variant_verdict(check, "unclear", "colour not stated")
+    assert not actionable(unclear, True)  # nothing specific for research to fix
+    d = decide(table("https://other.test/p"), BOX, [], unclear, False)
+    assert d.dims is None and all(c["to_check"] and not c["chosen"] for c in d.candidates)
+    assert all(c["rejected"] == "couldn't confirm that other.test describes this exact product" for c in d.candidates)
+
+    other = unknown(table("https://other.test/p"))
+    for check in other:
+        apply_variant_verdict(check, "no", "the 160 cm version")
+    assert actionable(other, True)
+    assert not any(c.get("to_check") for c in decide(table("https://other.test/p"), BOX, [], other, True).candidates)
+
+
+def test_an_unconfirmed_source_that_also_misquotes_is_still_sent_back():
+    url = "https://other.test/p"
+    checks = check_chosen([research("height", 1092.2, '18"D x 30"W x 28"H', url)], {}, [], STORE)
+    apply_variant_verdict(checks[0], None)
+    assert actionable(checks, True)
+    d = decide([research("height", 1092.2, '18"D x 30"W x 28"H', url)], None, ["shape"], checks, True)
+    assert "to_check" not in d.candidates[0]

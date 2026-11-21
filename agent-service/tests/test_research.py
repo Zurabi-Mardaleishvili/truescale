@@ -18,6 +18,8 @@ from app.llm.research import (
     Research,
     ResearchRequest,
     Sources,
+    earlier_text,
+    merge_logs,
     parse_report,
     research_dimensions,
     user_message,
@@ -490,3 +492,56 @@ def test_cost_cap_counts_cache_reads_and_writes_mid_run():
     assert len(fake.requests) == 1 and result.outcome == "cap"
     assert result.reason == "Stopped: this scan's cost limit was reached"
     assert result.usage["cost_usd"] == pytest.approx(0.053, abs=0.001)
+
+
+# --- notes and earlier rounds ------------------------------------------------------------------
+
+
+def test_a_long_note_is_cut_not_a_reason_to_reject():
+    long_note = "Package size 45 x 24 x 56 cm left out. " * 10
+    result, _ = run(FakeAnthropic(turn(*search(), *fetch(), report([{**CANDIDATE, "note": long_note}]), searches=1, fetches=1)))
+    assert result.outcome == "found"
+    note = result.candidates[0].note
+    assert len(note) == 200 and note.endswith("…") and note.startswith("Package size 45 x 24 x 56 cm")
+
+
+def test_the_run_logs_its_searches_reads_and_render():
+    async def render(url: str) -> RenderResult:
+        return rendered_page(url)
+
+    fake = FakeAnthropic(
+        turn(*search(query="Kingsmith ETD2 dimensions"), *fetch(), searches=1, fetches=1),
+        turn({"type": "tool_use", "id": "toolu_render", "name": "render_page", "input": {"url": URL}}),
+        turn(report()),
+    )
+    result, _ = run(fake, render=render)
+    assert result.log == {"searches": ["Kingsmith ETD2 dimensions"], "reads": [SPEC_URL], "rendered": True}
+
+
+def test_merge_logs_keeps_each_search_and_read_once_in_order():
+    first = {"searches": ["a", "b"], "reads": ["u1"], "rendered": False}
+    second = {"searches": ["b", "c"], "reads": ["u1", "u2"], "rendered": True}
+    assert merge_logs(None, first) == first
+    assert merge_logs(first, second) == {"searches": ["a", "b", "c"], "reads": ["u1", "u2"], "rendered": True}
+
+
+def test_later_rounds_are_told_what_earlier_rounds_did():
+    earlier = {"searches": ["KikkaBoo Goya 3800171225526 dimensions"], "reads": [SPEC_URL], "rendered": False}
+    text = user_message(request(round=2, feedback="Rejected width.", earlier=earlier), [REPORT_TOOL])
+    assert "- searched: “KikkaBoo Goya 3800171225526 dimensions”" in text
+    assert f"- read: {SPEC_URL}" in text and "Don't repeat these searches and reads" in text
+    assert "render_page" not in earlier_text(earlier)  # type: ignore[operator]
+    assert earlier_text(None) is None
+    assert earlier_text({"searches": [], "reads": [], "rendered": False}) is None
+    assert "Earlier rounds" not in user_message(request(), [REPORT_TOOL])
+
+
+def test_render_page_is_not_offered_again_once_an_earlier_round_rendered():
+    async def render(url: str) -> RenderResult:
+        raise AssertionError("not called")
+
+    earlier = {"searches": [], "reads": [], "rendered": True}
+    fake = FakeAnthropic(turn(report([]), stop="tool_use"))
+    run(fake, render=render, round=2, earlier=earlier)
+    assert "render_page" not in [t["name"] for t in fake.requests[0]["tools"]]
+    assert "rendered the store's page with render_page (not available again)" in fake.requests[0]["messages"][0]["content"]

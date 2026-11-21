@@ -1,5 +1,5 @@
 import { ExternalIcon, WarningIcon } from "@/components/Icons";
-import type { Evidence } from "@/lib/types";
+import type { Dims, Evidence } from "@/lib/types";
 import { mmToCmText } from "@/lib/units";
 
 const METHOD_LABELS: Record<string, string> = {
@@ -152,6 +152,44 @@ export function packedWarnings(evidence: Evidence[]): Evidence[] {
   return evidence.filter(
     (item) => isUsed(item, evidence) && !item.rejected && (item.packed || /packed|package/i.test(item.warning ?? "")),
   );
+}
+
+/** A size from one web source that wasn't used but may be right: the user can tap it to fill the form. */
+export type SourceOption = {
+  domain: string;
+  label: string; // "another retailer's page", ...
+  dims: Dims;
+  quote: string;
+};
+
+const HORIZONTAL_AXES = ["width", "length", "depth"]; // fill length_mm, then width_mm (as the backend does)
+
+function optionDims(values: Map<string, number>): Dims {
+  const height = values.get("height");
+  const diameter = values.get("diameter");
+  if (diameter != null) return { shape: "cylinder", diameter_mm: diameter, ...(height != null && { height_mm: height }) };
+  const [length, width] = HORIZONTAL_AXES.flatMap((axis) => (values.has(axis) ? [values.get(axis)!] : []));
+  return {
+    shape: "box",
+    ...(length != null && { length_mm: length }),
+    ...(width != null && { width_mm: width }),
+    ...(height != null && { height_mm: height }),
+  };
+}
+
+/** Values marked to_check (an uncertain match, or a source the checker couldn't confirm), one option per source quote. */
+export function sourceOptions(evidence: Evidence[]): SourceOption[] {
+  const groups = new Map<string, Evidence[]>();
+  for (const item of evidence) {
+    if (!item.to_check || item.packed) continue;
+    const key = `${item.source_url}\n${item.evidence}`;
+    groups.set(key, [...(groups.get(key) ?? []), item]);
+  }
+  return [...groups.values()].map((items) => {
+    const values = new Map<string, number>();
+    for (const item of items) if (!values.has(item.axis)) values.set(item.axis, item.value_mm);
+    return { domain: host(items[0].source_url), label: sourceLabel(items[0]), dims: optionDims(values), quote: items[0].evidence };
+  });
 }
 
 /** Store image URLs often repeat at several sizes: keep one of each. */

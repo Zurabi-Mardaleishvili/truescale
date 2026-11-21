@@ -297,3 +297,32 @@ def test_parse_without_dims_drops_the_pages_sizes_but_keeps_the_product():
     assert "--force-research: ignoring the page's dimensions" in first.summaries("decision")
     assert first.interrupt is not None and first.interrupt["dims"] == BOX  # research's size
     assert all(c["method"] == "research" for c in first.interrupt["evidence"])
+
+
+def test_a_source_the_judge_cant_confirm_goes_to_the_form_without_a_second_round():
+    web = FakeWeb([page(product_page())])
+    web.research_result = research_answer(at(OTHER_URL, method="retailer_page", match="likely", width=1200, depth=600, height=750))
+    web.judge_answers = {"variant": [Verdict("unclear", "Colour not stated.", JUDGE_USAGE)]}
+    first, state = run(web)
+    assert len(web.research_requests) == 1 and state["retry_research"] is False
+    assert first.interrupt is not None and first.interrupt["dims"] is None
+    offered = [c for c in first.interrupt["evidence"] if c.get("to_check")]
+    assert {c["axis"] for c in offered} == {"width", "depth", "height"} and not any(c["chosen"] for c in offered)
+    assert not any(s.startswith("Sending back to research") for s in first.summaries("decision"))
+
+
+def test_the_second_round_hears_what_the_first_one_did():
+    web = FakeWeb([page(product_page())])
+    misquote = research_answer(found(width=1200, depth=600, height=750), texts={SPEC_URL: "W-100 spec: 1250 x 600 x 750 mm"})
+
+    def logged(request: ResearchRequest) -> Research:
+        result = misquote(request)
+        result.log = {"searches": [f"W-100 dimensions round {request.round}"], "reads": [SPEC_URL], "rendered": False}
+        return result
+
+    web.research_result = logged
+    _, state = run(web)
+    assert [r.earlier for r in web.research_requests] == [
+        None, {"searches": ["W-100 dimensions round 1"], "reads": [SPEC_URL], "rendered": False}]
+    assert state["research_log"] == {"searches": ["W-100 dimensions round 1", "W-100 dimensions round 2"],
+                                     "reads": [SPEC_URL], "rendered": False}

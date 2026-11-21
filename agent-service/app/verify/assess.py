@@ -11,6 +11,10 @@ text, a value that isn't a number of its quote, an external source that
 doesn't name the product's identifier, or a source the judge says is another
 product or can't confirm. A packed size is rejected only while research can
 still look for the assembled size; otherwise it stays, with a warning.
+
+A source the judge couldn't confirm (and nothing else wrong with it) never
+sends the scan back to research: there is nothing specific to fix. Its
+values are marked `to_check`, so the confirm form offers them to the user.
 """
 
 from collections.abc import Mapping, Sequence
@@ -115,6 +119,16 @@ def apply_packed_verdict(check: CandidateCheck, answer: str | None, reason: str 
         check.packed = PackedCheck("unclear", word)
 
 
+def unconfirmed_reason(url: str) -> str:
+    return f"couldn't confirm that {domain_of(url)} describes this exact product"
+
+
+def fixable_problems(check: CandidateCheck) -> list[str]:
+    """The problems research can fix: all but "the judge couldn't confirm this source"."""
+    unconfirmed = unconfirmed_reason(check.candidate["source_url"]) if check.identifier == "unconfirmed" else None
+    return [p for p in check.problems if p != unconfirmed]
+
+
 def apply_variant_verdict(check: CandidateCheck, answer: str | None, reason: str = "") -> None:
     """The judge's same-product answer. Anything but "yes" means the candidate isn't used."""
     domain = domain_of(check.candidate["source_url"])
@@ -125,14 +139,15 @@ def apply_variant_verdict(check: CandidateCheck, answer: str | None, reason: str
         check.problems.append(f"{domain} describes a different product or variant ({_short(reason, 120)})")
     else:
         check.identifier = "unconfirmed"
-        check.problems.append(f"couldn't confirm that {domain} describes this exact product")
+        check.problems.append(unconfirmed_reason(check.candidate["source_url"]))
 
 
 def actionable(checks: Sequence[CandidateCheck], can_research: bool) -> bool:
     """Did the rules or the judge reject something research can fix? A misquote, a value not in its
-    quote, a wrong or missing model, or (while research can still look) a packed or extended size."""
+    quote, a wrong or missing model, or (while research can still look) a packed or extended size.
+    A source the judge only couldn't confirm is not something research can fix."""
     soft = any(k.packed.kind == "packed" or k.extended.kind == "extended" for k in checks)
-    return any(k.problems for k in checks) or (can_research and soft)
+    return any(fixable_problems(k) for k in checks) or (can_research and soft)
 
 
 @dataclass(frozen=True)
@@ -226,6 +241,8 @@ def decide(
             reason = f"{EXTENDED_REASON} (“{check.extended.word}”); find the standard (folded) size"
         if reason is not None:
             c.update(chosen=False, rejected=reason)
+            if check.problems and not fixable_problems(check):
+                c["to_check"] = True  # only unconfirmed: the confirm form offers it to the user
             rejected.append((_what(c), reason))  # type: ignore[arg-type]
             feedback.append(f"Rejected {_what(c)}: {reason}.")  # type: ignore[arg-type]
         elif check.packed.warning:
