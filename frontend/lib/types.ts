@@ -78,6 +78,9 @@ export type ConfirmRequest = {
 
 export type ScanStatus = "running" | "awaiting_confirmation" | "done" | "failed";
 
+/** The automatic 3D model, built after the Fit Box (null: the feature was off for this scan). */
+export type ModelStatus = "queued" | "generating" | "ready" | "failed" | "skipped";
+
 /** GET /scans/{id} */
 export type ScanView = ConfirmRequest & {
   scan_id: string;
@@ -86,6 +89,8 @@ export type ScanView = ConfirmRequest & {
   confirmed: boolean;
   fitbox_url: string | null;
   model_url: string | null;
+  model_status: ModelStatus | null;
+  model_error: string | null; // one line: why there's no 3D model (failed or skipped)
   trace: TraceEvent[];
 };
 

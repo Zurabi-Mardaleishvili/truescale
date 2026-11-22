@@ -159,3 +159,17 @@ def test_failed_writes_are_logged_and_still_counted_in_memory(caplog):
 
     assert not asyncio.run(main()).allowed
     assert "Could not save daily usage" in caplog.text
+
+
+def test_allows_checks_the_spend_without_counting_a_scan():
+    store = MemoryStore()
+    assert asyncio.run(budget(store).allows())
+    assert store.daily[DAY]["scans"] == 0
+    store.daily[DAY]["cost_usd"] = 1.0
+    assert not asyncio.run(budget(store).allows())
+
+
+def test_allows_is_false_when_the_database_is_down():
+    store = MemoryStore()
+    store.daily_error = OSError("no route")
+    assert not asyncio.run(budget(store).allows())

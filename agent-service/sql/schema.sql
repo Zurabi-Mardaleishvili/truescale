@@ -26,6 +26,20 @@ create table if not exists public.scans (
 create index if not exists scans_canonical_url_idx
     on public.scans (canonical_url, created_at desc);
 
+-- Automatic 3D model from the store's photos (app/model3d/), built after publish.
+-- model_status: null (feature off) | queued | generating | ready | failed | skipped
+-- model_error: the one-line reason shown when failed or skipped
+-- model_stretch: {"x", "y", "z"}: how far each axis bent to fit the confirmed size
+alter table public.scans
+    add column if not exists model_status text
+        check (model_status in ('queued', 'generating', 'ready', 'failed', 'skipped')),
+    add column if not exists model_error text,
+    add column if not exists model_source_image text,
+    add column if not exists model_stretch jsonb;
+
+create index if not exists scans_model_pending_idx
+    on public.scans (model_status) where model_status in ('queued', 'generating');
+
 -- Trace events: streamed to the UI and saved for reconnects and replay (plan 3.7).
 create table if not exists public.trace_events (
     id                bigint generated always as identity primary key,

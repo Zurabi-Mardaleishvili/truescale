@@ -1,4 +1,4 @@
-"""Uploads to Supabase Storage over its REST API.
+"""Uploads to (and public downloads from) Supabase Storage over its REST API.
 
 The secret key goes in `apikey`; the Supabase gateway turns it into a
 service-role token, so uploads work with public buckets and RLS alike.
@@ -14,7 +14,7 @@ UPLOAD_TIMEOUT_S = 30.0
 
 
 class StorageError(RuntimeError):
-    """An upload Supabase Storage rejected (`status` set) or that failed in transit (`status` None)."""
+    """A transfer Supabase Storage rejected (`status` set) or that failed in transit (`status` None)."""
 
     def __init__(self, message: str, status: int | None = None) -> None:
         super().__init__(message)
@@ -73,3 +73,14 @@ async def upload_bytes(
     if response.is_error:
         raise StorageError(_error_message(response), status=response.status_code)
     return public_url(supabase_url, bucket, path)
+
+
+async def download_public(client: httpx.AsyncClient, supabase_url: str, bucket: str, path: str) -> bytes:
+    """Read `bucket/path` from a public bucket (our own files, e.g. a 3D model to reuse)."""
+    try:
+        response = await client.get(public_url(supabase_url, bucket, path), timeout=UPLOAD_TIMEOUT_S)
+    except httpx.HTTPError as exc:
+        raise StorageError(f"Storage download failed: {type(exc).__name__}") from None
+    if response.is_error:
+        raise StorageError(f"Storage download failed with HTTP {response.status_code}", status=response.status_code)
+    return response.content

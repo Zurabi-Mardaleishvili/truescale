@@ -128,6 +128,12 @@ def _report(writer: StreamWriter, selection: Selection) -> tuple[Any, list[str]]
     return dims, missing
 
 
+def primary_image(structured: list[str], platform_images: list[str]) -> str | None:
+    """The product's main photo: the first JSON-LD image (the best Product node comes first),
+    else the platform's first. app/model3d/photos.py tries it first for the 3D model."""
+    return next(iter(structured), None) or next(iter(platform_images), None)
+
+
 @traced(NODE, "Reading the page's data")
 async def parse_structured(state: ScanState, runtime: Runtime[ScanContext]) -> dict[str, Any]:
     writer = runtime.stream_writer
@@ -147,8 +153,13 @@ async def parse_structured(state: ScanState, runtime: Runtime[ScanContext]) -> d
     usage = await _llm_step(selection, state, runtime, analysis.text)
     dims, missing = _report(writer, selection)
 
-    images = list(dict.fromkeys([*(platform.images if platform else []), *product.images]))
-    page.update(name=product.name or (platform.name if platform else None), images=images[:MAX_IMAGES])
+    platform_images = platform.images if platform else []
+    images = list(dict.fromkeys([*platform_images, *product.images]))
+    page.update(
+        name=product.name or (platform.name if platform else None),
+        images=images[:MAX_IMAGES],
+        primary_image=primary_image(product.images, platform_images),
+    )
     return ({"usage": usage} if usage is not None else {}) | {
         "page": page,
         "identity": page_identity(analysis, platform),

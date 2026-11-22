@@ -3,15 +3,14 @@
 import Link from "next/link";
 import { useState } from "react";
 import { EvidencePanel } from "@/components/EvidencePanel";
-import { BoxIcon, CheckIcon, CylinderIcon, Spinner } from "@/components/Icons";
+import { BoxIcon, CheckIcon, CylinderIcon, Spinner, WarningIcon } from "@/components/Icons";
 import { ModelViewer } from "@/components/ModelViewer";
 import { Notice } from "@/components/Notice";
 import { PageQrCode } from "@/components/QrCode";
+import { SCAN_POLL_MS, type Shown, modelStatusLine, pollIntervalMs, shownFor } from "@/lib/model-status";
 import { useScanPolling } from "@/lib/scans";
 import type { Dims, Evidence, ScanView } from "@/lib/types";
 import { FIELD_LABELS, SHAPE_FIELDS, mmToCmText } from "@/lib/units";
-
-type Shown = "fitbox" | "model";
 
 function DimensionList({ dims }: { dims: Dims | null }) {
   const shape = dims?.shape ?? "box";
@@ -73,6 +72,26 @@ function ShownToggle({ shown, onChange }: { shown: Shown; onChange: (shown: Show
   );
 }
 
+/** "Building the 3D model…" while it's on its way; why there's none if it failed. */
+function ModelStatusNote({ view }: { view: ScanView }) {
+  const line = modelStatusLine(view);
+  if (!line) return null;
+  return (
+    <p
+      role="status"
+      aria-live="polite"
+      className="flex items-center gap-2 rounded-xl bg-neutral-100 px-3 py-2.5 text-sm text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
+    >
+      {line.tone === "progress" ? (
+        <Spinner className="size-4 shrink-0" />
+      ) : (
+        <WarningIcon className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+      )}
+      {line.text}
+    </p>
+  );
+}
+
 function NotReady({ view, id }: { view: ScanView; id: string }) {
   if (view.status === "failed") {
     return <Notice title="This scan didn't finish" message="There's no Fit Box for it. Try the link again." homeLink />;
@@ -102,20 +121,21 @@ function NotReady({ view, id }: { view: ScanView; id: string }) {
 export function ResultView({ id }: { id: string }) {
   const [view, setView] = useState<ScanView | null>(null);
   const [error, setError] = useState<{ message: string; fatal: boolean } | null>(null);
-  const [shown, setShown] = useState<Shown>("fitbox");
+  const [choice, setChoice] = useState<Shown | null>(null); // null: follow the 3D model when it's ready
   const [arAvailable, setArAvailable] = useState<boolean | null>(null);
   const [retryKey, setRetryKey] = useState(0);
 
-  // Poll only while a confirmation is still building the Fit Box.
+  // Poll while the Fit Box is being built (every 2 s), then while the 3D model is (every 5 s).
+  const interval = pollIntervalMs(view);
   useScanPolling(
     id,
-    !error?.fatal && (view === null || view.status === "running"),
+    !error?.fatal && interval !== null,
     (v) => {
       setError(null);
       setView(v);
     },
     (message, fatal) => setError({ message, fatal }),
-    2000,
+    interval ?? SCAN_POLL_MS,
     retryKey,
   );
 
@@ -138,6 +158,7 @@ export function ResultView({ id }: { id: string }) {
   if (!view) return <ResultSkeleton />;
   if (view.status !== "done" || !view.fitbox_url) return <NotReady view={view} id={id} />;
 
+  const shown = shownFor(view, choice);
   const src = shown === "model" && view.model_url ? view.model_url : view.fitbox_url;
   const title = view.name ?? "Your product";
   const how = provenance(view.dims, view.evidence);
@@ -146,7 +167,8 @@ export function ResultView({ id }: { id: string }) {
     <div className="grid gap-6 md:grid-cols-2 md:items-start">
       <div className="space-y-3 md:sticky md:top-4">
         <ModelViewer src={src} alt={`${title}, shown at real size`} onArAvailable={setArAvailable} />
-        {view.model_url && <ShownToggle shown={shown} onChange={setShown} />}
+        {view.model_url && <ShownToggle shown={shown} onChange={setChoice} />}
+        <ModelStatusNote view={view} />
         {arAvailable === false && (
           <p className="rounded-xl bg-neutral-100 px-3 py-2.5 text-sm text-neutral-700 md:hidden dark:bg-neutral-800 dark:text-neutral-300">
             AR doesn&apos;t work in this browser. Open this page in Safari on an iPhone or Chrome on Android to see it in

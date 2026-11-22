@@ -55,7 +55,7 @@ class ScanState(TypedDict, total=False):
     scan_id: str
     url: str
     canonical_url: str
-    # final url, HTTP status, name, images; "html" only between fetch_page and
+    # final url, HTTP status, name, images, primary_image; "html" only between fetch_page and
     # parse_structured, which drops it so it never reaches a checkpoint.
     page: dict[str, Any]
     identity: dict[str, str]  # brand, model, mpn, gtin, sku

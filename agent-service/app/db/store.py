@@ -13,6 +13,7 @@ from app.budget.scan import ScanUsage
 from app.db import queries as q
 from app.db.pool import Pool
 from app.graph.context import PublishedScan
+from app.llm.claude import CallUsage
 from app.rag.confirmations import PastConfirmation, past_confirmation
 
 
@@ -31,6 +32,14 @@ class ScanStore(Protocol):
     async def add_daily_usage(self, day: date, delta: DailyDelta) -> float: ...
     async def confirmation_by_url(self, canonical_url: str) -> PastConfirmation | None: ...
     async def confirmation_by_identifier(self, identifiers: Sequence[str]) -> PastConfirmation | None: ...
+    # The auto 3D model (app/model3d/jobs.py)
+    async def update_model(self, scan_id: str, fields: q.ScanUpdate) -> None: ...
+    async def ready_model_for(
+        self, scan_id: str, canonical_url: str, identifiers: Sequence[str]
+    ) -> dict[str, Any] | None: ...
+    async def add_scan_usage(self, scan_id: str, usage: CallUsage) -> None: ...
+    async def last_trace_seq(self, scan_id: str) -> int: ...
+    async def fail_stale_models(self, reason: str, summary: str) -> list[str]: ...
 
 
 def usage_fields(usage: ScanUsage | None) -> q.ScanUpdate:
@@ -129,3 +138,28 @@ class PgScanStore:
             return await q.add_daily_usage(
                 conn, day, delta["scans"], delta["input_tokens"], delta["output_tokens"], delta["cost_usd"]
             )
+
+    # --- the auto 3D model (app/model3d/jobs.py) ------------------------------------------------
+
+    async def update_model(self, scan_id: str, fields: q.ScanUpdate) -> None:
+        async with self._pool.connection() as conn:
+            await q.update_scan(conn, scan_id, fields)
+
+    async def ready_model_for(
+        self, scan_id: str, canonical_url: str, identifiers: Sequence[str]
+    ) -> dict[str, Any] | None:
+        async with self._pool.connection() as conn:
+            row = await q.ready_model_for(conn, scan_id, canonical_url, identifiers)
+        return dict(row) if row else None
+
+    async def add_scan_usage(self, scan_id: str, usage: CallUsage) -> None:
+        async with self._pool.connection() as conn:
+            await q.add_scan_usage(conn, scan_id, usage.input_tokens, usage.output_tokens, usage.cost_usd)
+
+    async def last_trace_seq(self, scan_id: str) -> int:
+        async with self._pool.connection() as conn:
+            return await q.last_trace_seq(conn, scan_id)
+
+    async def fail_stale_models(self, reason: str, summary: str) -> list[str]:
+        async with self._pool.connection() as conn:
+            return await q.fail_stale_models(conn, reason, summary)

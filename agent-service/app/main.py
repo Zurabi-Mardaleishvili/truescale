@@ -19,6 +19,9 @@ from app.db.store import PgScanStore
 from app.graph.build import compile_graph, create_checkpointer
 from app.graph.context import live_context
 from app.llm.claude import Claude, make_client
+from app.model3d.jobs import ModelJobs, fail_stale_models
+from app.model3d.providers.hf_space import HFSpaceProvider
+from app.model3d.storage import SupabaseModelFiles
 from app.observability.langsmith import env_secrets, setup_tracing
 from app.observability.trace import TraceSink
 from app.rag.norms import catalog_from_rows
@@ -37,6 +40,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     http = httpx.AsyncClient()
     store = PgScanStore(pool)
     await fail_stale_scans(store)
+    await fail_stale_models(store)
     sink = TraceSink(store.save_trace_events)
     sink.start()
     budget = DailyBudget(settings.daily_budget_usd, store.add_daily_usage)
@@ -53,11 +57,25 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         sink=sink,
         budget=budget,
     )
+    if settings.enable_auto_3d:
+        scans.models = ModelJobs(
+            store=store,
+            files=SupabaseModelFiles(http, settings),
+            provider=HFSpaceProvider(settings.model3d_space, settings.hf_token, settings.model3d_timeout_s),
+            sink=sink,
+            load_job=scans.model_job,
+            claude=claude,
+            budget=budget,
+            max_scan_usd=settings.max_scan_usd,
+            max_jobs=settings.model3d_max_jobs,
+        )
     app.state.pool, app.state.http, app.state.scans = pool, http, scans
     try:
         yield
     finally:
         await scans.runs.shutdown()
+        if scans.models is not None:
+            await scans.models.shutdown()
         await sink.close()
         await budget.close()
         await anthropic.close()

@@ -201,3 +201,55 @@ def test_malformed_hosts_are_blocked_without_dns(url):
     net = fetch_blocked(url, {})
     assert net.dns_calls == []
     assert net.connected == []
+
+
+# --- binary fetch (product photos) --------------------------------------------
+
+
+def fetch_bytes(url: str, table: dict[str, list[str]], responses: list[bytes], max_bytes: int = 1024):
+    net = FakeNet(responses)
+
+    async def main():
+        client = sf.make_client(backend=GuardedNetworkBackend(dns(table), inner=net))
+        async with client:
+            return await sf.safe_fetch_bytes(url, client, max_bytes)
+
+    return asyncio.run(main())
+
+
+def test_fetch_bytes_keeps_the_body_as_bytes():
+    png = b"\x89PNG\r\n\x1a\n" + bytes(range(40))
+    result = fetch_bytes(
+        "https://cdn.test/a.png", {"cdn.test": [PUBLIC_IP]},
+        [http_response(200, {"Content-Type": "image/png; foo=bar"}, png)],
+    )
+    assert result.body == png
+    assert result.content_type == "image/png"
+    assert result.status == 200
+
+
+def test_fetch_bytes_refuses_http():
+    with pytest.raises(sf.FetchError, match="https"):
+        fetch_bytes("http://cdn.test/a.png", {"cdn.test": [PUBLIC_IP]}, [])
+
+
+def test_fetch_bytes_refuses_a_redirect_to_http():
+    with pytest.raises(sf.FetchError, match="https"):
+        fetch_bytes(
+            "https://cdn.test/a.png", {"cdn.test": [PUBLIC_IP]},
+            [http_response(302, {"Location": "http://cdn.test/b.png"})],
+        )
+
+
+def test_fetch_bytes_applies_its_own_cap():
+    with pytest.raises(sf.FetchError, match="larger than"):
+        fetch_bytes(
+            "https://cdn.test/a.png", {"cdn.test": [PUBLIC_IP]},
+            [http_response(200, {"Content-Type": "image/png"}, b"x" * 3 * 1024 * 1024)],
+            max_bytes=2 * 1024 * 1024,
+        )
+
+
+def test_fetch_bytes_blocks_private_addresses():
+    with pytest.raises(BlockedURL):
+        fetch_bytes("https://cdn.test/a.png", {"cdn.test": ["10.0.0.5"]}, [])

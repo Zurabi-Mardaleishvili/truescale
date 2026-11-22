@@ -7,7 +7,12 @@ from psycopg.types.json import Jsonb
 
 from app.db.queries import (
     _ADD_DAILY_USAGE,
+    _FAIL_STALE_MODELS,
     _INSERT_TRACE,
+    add_scan_usage,
+    fail_stale_models,
+    last_trace_seq,
+    ready_model_for,
     add_daily_usage,
     _adapt_scan_value,
     _scan_update_query,
@@ -97,3 +102,71 @@ def test_list_category_norms_reads_every_column_by_id():
     (query,) = conn.queries
     assert "id, name, description, shape, min_mm, max_mm, aspect_rules from category_norms" in query
     assert query.endswith("order by id")
+
+
+
+# --- the auto 3D model ---------------------------------------------------------------
+
+
+class RecordingConn:
+    def __init__(self, one=None, many=()):
+        self.calls: list[tuple[str, tuple]] = []
+        self._one, self._many = one, list(many)
+
+    async def execute(self, query, params=()):
+        self.calls.append((query, params))
+        conn = self
+
+        class Cursor:
+            rowcount = 1
+
+            async def fetchone(self):
+                return conn._one
+
+            async def fetchall(self):
+                return conn._many
+
+        return Cursor()
+
+
+def test_model_stretch_is_stored_as_jsonb():
+    assert isinstance(_adapt_scan_value("model_stretch", {"x": 0.1}), Jsonb)
+    assert _adapt_scan_value("model_status", "ready") == "ready"
+
+
+def test_model_columns_are_updatable():
+    conn = RecordingConn()
+    fields = {"model_status": "ready", "model_error": None, "model_source_image": "https://a/1.jpg", "model_url": "u"}
+    asyncio.run(update_scan(conn, "abc", fields))  # type: ignore[arg-type]
+    assert len(conn.calls) == 1
+
+
+def test_ready_model_lookup_matches_url_or_identifier_and_skips_this_scan():
+    conn = RecordingConn(one={"scan_id": "old", "model_source_image": None})
+    row = asyncio.run(ready_model_for(conn, "new", "https://shop.test/p", ["KIVIK-1"]))  # type: ignore[arg-type]
+    assert row["scan_id"] == "old"
+    ((query, params),) = conn.calls
+    assert "s.model_status = 'ready'" in query and "s.id <> %s" in query
+    assert "c.canonical_url = %s or upper(c.identifier) = any(%s)" in query
+    assert params == ("new", "https://shop.test/p", ["KIVIK-1"])
+
+
+def test_scan_usage_is_added_not_overwritten():
+    conn = RecordingConn()
+    asyncio.run(add_scan_usage(conn, "abc", 100, 20, 0.002))  # type: ignore[arg-type]
+    ((query, params),) = conn.calls
+    assert "input_tokens = coalesce(input_tokens, 0) + %s" in query
+    assert params == (100, 20, 0.002, "abc")
+
+
+def test_last_trace_seq_defaults_to_minus_one():
+    assert asyncio.run(last_trace_seq(RecordingConn(one={"last_seq": -1}), "abc")) == -1  # type: ignore[arg-type]
+    assert asyncio.run(last_trace_seq(RecordingConn(one={"last_seq": 7}), "abc")) == 7  # type: ignore[arg-type]
+
+
+def test_stale_models_are_failed_with_a_trace_event():
+    conn = RecordingConn(many=[{"scan_id": "a"}, {"scan_id": "b"}])
+    assert asyncio.run(fail_stale_models(conn, "restarted", "summary")) == ["a", "b"]  # type: ignore[arg-type]
+    assert conn.calls == [(_FAIL_STALE_MODELS, ("restarted", "summary"))]
+    assert "model_status in ('queued', 'generating')" in _FAIL_STALE_MODELS
+    assert "'model3d', 'error'" in _FAIL_STALE_MODELS

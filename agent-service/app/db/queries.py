@@ -18,6 +18,7 @@ from psycopg.types.json import Jsonb
 Conn = AsyncConnection[DictRow]
 
 ScanStatus = Literal["running", "awaiting_confirmation", "done", "failed"]
+ModelStatus = Literal["queued", "generating", "ready", "failed", "skipped"]  # the auto 3D model
 TraceKind = Literal[
     "node_start", "tool_call", "tool_result", "decision", "retry", "warning", "error", "node_end"
 ]
@@ -33,6 +34,10 @@ class ScanUpdate(TypedDict, total=False):
     confirmed: dict[str, Any]
     fitbox_url: str
     model_url: str
+    model_status: ModelStatus
+    model_error: str | None
+    model_source_image: str | None
+    model_stretch: dict[str, float] | None
     input_tokens: int
     output_tokens: int
     cost_usd_estimate: float
@@ -63,7 +68,7 @@ class NewConfirmation(TypedDict):
 
 
 _SCAN_UPDATABLE = frozenset(ScanUpdate.__annotations__)
-_SCAN_JSONB = frozenset({"identity", "dims", "confirmed"})
+_SCAN_JSONB = frozenset({"identity", "dims", "confirmed", "model_stretch"})
 
 
 def new_scan_id() -> str:
@@ -151,6 +156,62 @@ async def fail_stale_scans(conn: Conn, idle_s: float, summary: str) -> list[str]
     Returns their ids."""
     cur = await conn.execute(_FAIL_STALE_SCANS, (idle_s, summary))
     return [row["scan_id"] for row in await cur.fetchall()]
+
+
+_FAIL_STALE_MODELS = """
+with stale as (
+    update scans set model_status = 'failed', model_error = %s
+    where model_status in ('queued', 'generating')
+    returning id
+)
+insert into trace_events (scan_id, seq, node, kind, summary)
+select stale.id,
+       coalesce((select max(t.seq) from trace_events t where t.scan_id = stale.id), -1) + 1,
+       'model3d', 'error', %s
+from stale
+returning scan_id
+"""
+
+
+async def fail_stale_models(conn: Conn, reason: str, summary: str) -> list[str]:
+    """At startup: 3D model jobs left queued or generating died with the old process.
+    Mark them failed with `reason` and give each an error trace event, in one round trip."""
+    cur = await conn.execute(_FAIL_STALE_MODELS, (reason, summary))
+    return [row["scan_id"] for row in await cur.fetchall()]
+
+
+async def last_trace_seq(conn: Conn, scan_id: str) -> int:
+    """The scan's highest trace seq, or -1 if it has none."""
+    cur = await conn.execute(
+        "select coalesce(max(seq), -1) as last_seq from trace_events where scan_id = %s", (scan_id,)
+    )
+    row = await cur.fetchone()
+    return -1 if row is None else row["last_seq"]
+
+
+async def add_scan_usage(conn: Conn, scan_id: str, input_tokens: int, output_tokens: int, cost_usd: float) -> None:
+    """Add a call's usage to the scan's totals (usage after the graph ended, e.g. the photo pick)."""
+    await conn.execute(
+        "update scans set input_tokens = coalesce(input_tokens, 0) + %s,"
+        " output_tokens = coalesce(output_tokens, 0) + %s,"
+        " cost_usd_estimate = coalesce(cost_usd_estimate, 0) + %s where id = %s",
+        (input_tokens, output_tokens, cost_usd, scan_id),
+    )
+
+
+async def ready_model_for(
+    conn: Conn, scan_id: str, canonical_url: str, identifiers: Sequence[str]
+) -> DictRow | None:
+    """The newest other scan of the same product (canonical URL or identifier) with a ready 3D model."""
+    cur = await conn.execute(
+        "select s.id as scan_id, s.model_source_image from confirmations c"
+        " join scans s on s.id = c.scan_id"
+        " where s.model_status = 'ready' and s.id <> %s"
+        " and (c.canonical_url = %s or upper(c.identifier) = any(%s))"
+        " order by c.created_at desc limit 1",
+        (scan_id, canonical_url, list(identifiers)),
+    )
+    return await cur.fetchone()
 
 
 async def find_cached_scan(conn: Conn, canonical_url: str) -> DictRow | None:

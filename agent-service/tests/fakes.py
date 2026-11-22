@@ -185,6 +185,8 @@ class MemoryStore:
         self.daily_error: Exception | None = None
         self.confirmations: list[PastConfirmation] = []
         self.lookup_error: Exception | None = None
+        self.confirmed_scans: list[str] = []  # each confirmation's scan id, in the same order
+        self.model_updates: list[tuple[str, dict[str, Any]]] = []  # every update_model call, in order
 
     async def create(self, url: str, canonical_url: str, domain: str) -> str:
         self._counter += 1
@@ -193,6 +195,8 @@ class MemoryStore:
             "id": scan_id, "url": url, "canonical_url": canonical_url, "domain": domain,
             "status": "running", "identity": None, "dims": None, "confidence": None,
             "confirmed": None, "fitbox_url": None, "model_url": None, "created_at": datetime.now(UTC),
+            "model_status": None, "model_error": None, "model_source_image": None, "model_stretch": None,
+            "input_tokens": 0, "output_tokens": 0, "cost_usd_estimate": 0,
         }
         return scan_id
 
@@ -261,6 +265,7 @@ class MemoryStore:
             await self._web.save_result(result)
         dims = complete_dims(result["confirmed"])
         assert dims is not None
+        self.confirmed_scans.append(result["scan_id"])
         self.confirmations.append(PastConfirmation(
             id=len(self.confirmations) + 1, created_at=datetime.now(UTC), canonical_url=result["canonical_url"],
             identifier=result["identifier"], title=result["title"], category_id=result.get("category_id"),
@@ -269,3 +274,41 @@ class MemoryStore:
         self.scans[result["scan_id"]].update(
             status="done", confirmed=dict(result["confirmed"]), fitbox_url=result["fitbox_url"]
         )
+
+    # --- the auto 3D model ------------------------------------------------------------------
+
+    async def update_model(self, scan_id: str, fields: Mapping[str, Any]) -> None:
+        self.model_updates.append((scan_id, dict(fields)))
+        self.scans[scan_id].update(fields)
+
+    async def ready_model_for(
+        self, scan_id: str, canonical_url: str, identifiers: Sequence[str]
+    ) -> dict[str, Any] | None:
+        for past, other in reversed(list(zip(self.confirmations, self.confirmed_scans, strict=True))):
+            scan = self.scans.get(other) or {}
+            same = past.canonical_url == canonical_url or (past.identifier or "").upper() in identifiers
+            if other != scan_id and same and scan.get("model_status") == "ready":
+                return {"scan_id": other, "model_source_image": scan.get("model_source_image")}
+        return None
+
+    async def add_scan_usage(self, scan_id: str, usage: Any) -> None:
+        scan = self.scans[scan_id]
+        scan["input_tokens"] += usage.input_tokens
+        scan["output_tokens"] += usage.output_tokens
+        scan["cost_usd_estimate"] += usage.cost_usd
+
+    async def last_trace_seq(self, scan_id: str) -> int:
+        return max((seq for sid, seq in self.events if sid == scan_id), default=-1)
+
+    async def fail_stale_models(self, reason: str, summary: str) -> list[str]:
+        failed = []
+        for scan_id, scan in self.scans.items():
+            if scan.get("model_status") in ("queued", "generating"):
+                scan.update(model_status="failed", model_error=reason)
+                seq = await self.last_trace_seq(scan_id) + 1
+                self.events[(scan_id, seq)] = {
+                    "scan_id": scan_id, "seq": seq, "ts": datetime.now(UTC),
+                    "node": "model3d", "kind": "error", "summary": summary,
+                }
+                failed.append(scan_id)
+        return failed

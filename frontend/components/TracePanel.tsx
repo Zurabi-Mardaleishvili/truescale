@@ -37,6 +37,7 @@ const NODE_LABELS: Record<string, { label: string; hint?: string }> = {
   human_confirm: { label: "Your check" },
   build_fitbox: { label: "Build the Fit Box" },
   publish: { label: "Publish" },
+  model3d: { label: "Build the 3D model", hint: "TRELLIS.2 on Hugging Face" },
   backend: { label: "Server" },
 };
 

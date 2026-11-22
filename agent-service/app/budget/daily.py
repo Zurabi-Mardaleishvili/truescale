@@ -94,6 +94,17 @@ class DailyBudget:
         spent = saved + self._unsaved_cost.get(day, 0.0)
         return BudgetCheck("ok" if spent < self.limit_usd else "spent")
 
+    async def allows(self) -> bool:
+        """Whether today's spend leaves room for Claude, without counting a scan
+        (for work after a scan, like the 3D model's photo pick). False if unknown."""
+        day = self._today()
+        try:
+            saved = await self._add(day, zero_delta())
+        except Exception:
+            log.exception("Could not read today's AI spend; skipping the optional Claude call")
+            return False
+        return saved + self._unsaved_cost.get(day, 0.0) < self.limit_usd
+
     # --- recording every call -------------------------------------------------------------------
 
     def record(self, usage: CallUsage) -> None:

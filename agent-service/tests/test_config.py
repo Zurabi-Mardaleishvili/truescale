@@ -100,3 +100,46 @@ def test_max_scan_usd_is_read_and_checked():
         load_settings({**VALID_ENV, "MAX_SCAN_USD": "ten cents"})
     with pytest.raises(ConfigError, match="MAX_SCAN_USD must not be negative"):
         load_settings({**VALID_ENV, "MAX_SCAN_USD": "-1"})
+
+
+
+# --- the auto 3D model ---------------------------------------------------------------
+
+
+def test_auto_3d_defaults():
+    s = load_settings(VALID_ENV)
+    assert s.enable_auto_3d is False
+    assert s.hf_token == ""
+    assert s.model3d_space == "microsoft/TRELLIS.2"
+    assert s.model3d_timeout_s == 180
+    assert s.model3d_max_jobs == 1
+
+
+def test_auto_3d_settings_are_read():
+    s = load_settings({
+        **VALID_ENV, "ENABLE_AUTO_3D": "true", "HF_TOKEN": SECRET, "MODEL3D_SPACE": "someone/other-space",
+        "MODEL3D_TIMEOUT_S": "240", "MODEL3D_MAX_JOBS": "2",
+    })
+    assert (s.enable_auto_3d, s.hf_token, s.model3d_space) == (True, SECRET, "someone/other-space")
+    assert (s.model3d_timeout_s, s.model3d_max_jobs) == (240, 2)
+    assert SECRET not in repr(s)
+
+
+def test_auto_3d_needs_the_token():
+    with pytest.raises(ConfigError, match="HF_TOKEN") as err:
+        load_settings({**VALID_ENV, "ENABLE_AUTO_3D": "true"})
+    assert SECRET not in str(err.value)
+
+
+@pytest.mark.parametrize("name, value", [
+    ("MODEL3D_TIMEOUT_S", "soon"), ("MODEL3D_TIMEOUT_S", "0"), ("MODEL3D_MAX_JOBS", "-1"), ("MODEL3D_MAX_JOBS", "1.5"),
+])
+def test_bad_numbers_are_refused_by_name(name, value):
+    with pytest.raises(ConfigError, match=name) as err:
+        load_settings({**VALID_ENV, name: value})
+    assert value not in str(err.value)
+
+
+def test_blank_numbers_use_the_defaults():
+    s = load_settings({**VALID_ENV, "MODEL3D_TIMEOUT_S": " ", "MODEL3D_MAX_JOBS": ""})
+    assert (s.model3d_timeout_s, s.model3d_max_jobs) == (180, 1)

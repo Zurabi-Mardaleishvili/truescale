@@ -12,6 +12,9 @@ from dataclasses import dataclass, field
 
 DEFAULT_ALLOWED_ORIGINS = "http://localhost:3000"
 DEFAULT_MAX_SCAN_USD = 0.10  # MAX_SCAN_USD: estimated Claude spend allowed per scan (plan 3.8)
+DEFAULT_MODEL3D_SPACE = "microsoft/TRELLIS.2"  # checked with gradio_client view_api on 2026-11-22
+DEFAULT_MODEL3D_TIMEOUT_S = 180
+DEFAULT_MODEL3D_MAX_JOBS = 1
 
 REQUIRED = (
     "ANTHROPIC_API_KEY",
@@ -71,6 +74,27 @@ class Settings:
     dev_fixtures: bool = False
     langsmith_tracing: bool = False  # LANGSMITH_TRACING; app/observability/langsmith.py
     max_scan_usd: float = DEFAULT_MAX_SCAN_USD  # MAX_SCAN_USD; app/budget/scan.py
+    # Automatic 3D models from the store's photos (app/model3d/).
+    enable_auto_3d: bool = False  # ENABLE_AUTO_3D
+    hf_token: str = field(default="", repr=False)  # HF_TOKEN; never logged
+    model3d_space: str = DEFAULT_MODEL3D_SPACE  # MODEL3D_SPACE
+    model3d_timeout_s: int = DEFAULT_MODEL3D_TIMEOUT_S  # MODEL3D_TIMEOUT_S
+    model3d_max_jobs: int = DEFAULT_MODEL3D_MAX_JOBS  # MODEL3D_MAX_JOBS
+
+
+def parse_positive_int(raw: str, name: str) -> int:
+    try:
+        value = int(raw.strip())
+    except ValueError:
+        raise ConfigError(f"{name} must be a whole number.") from None
+    if value < 1:
+        raise ConfigError(f"{name} must be at least 1.")
+    return value
+
+
+def _int_setting(env: Mapping[str, str], name: str, default: int) -> int:
+    raw = env.get(name, "").strip()
+    return parse_positive_int(raw, name) if raw else default
 
 
 def parse_origins(raw: str) -> tuple[str, ...]:
@@ -116,6 +140,10 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     origins = parse_origins(env.get("ALLOWED_ORIGINS", DEFAULT_ALLOWED_ORIGINS))
     if not origins:
         raise ConfigError("ALLOWED_ORIGINS must list at least one origin.")
+    auto_3d = parse_bool("ENABLE_AUTO_3D", env.get("ENABLE_AUTO_3D", "false"))
+    hf_token = env.get("HF_TOKEN", "").strip()
+    if auto_3d and not hf_token:
+        raise ConfigError("ENABLE_AUTO_3D is on but HF_TOKEN is missing.")
     return Settings(
         anthropic_api_key=env["ANTHROPIC_API_KEY"].strip(),
         database_url=env["DATABASE_URL"].strip(),
@@ -131,4 +159,9 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         dev_fixtures=parse_bool("DEV_FIXTURES", env.get("DEV_FIXTURES", "false")),
         langsmith_tracing=tracing,
         max_scan_usd=parse_budget(env.get("MAX_SCAN_USD", "").strip() or str(DEFAULT_MAX_SCAN_USD), "MAX_SCAN_USD"),
+        enable_auto_3d=auto_3d,
+        hf_token=hf_token,
+        model3d_space=env.get("MODEL3D_SPACE", "").strip() or DEFAULT_MODEL3D_SPACE,
+        model3d_timeout_s=_int_setting(env, "MODEL3D_TIMEOUT_S", DEFAULT_MODEL3D_TIMEOUT_S),
+        model3d_max_jobs=_int_setting(env, "MODEL3D_MAX_JOBS", DEFAULT_MODEL3D_MAX_JOBS),
     )

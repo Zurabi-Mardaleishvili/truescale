@@ -156,6 +156,11 @@ class ScanTrace:
         self._next_seq = first_seq
         self._sink = sink
 
+    @property
+    def next_seq(self) -> int:
+        """The seq the next event gets (a follow-on run, like the 3D model, starts here)."""
+        return self._next_seq
+
     def record(self, trace: NodeTrace) -> TraceEvent:
         event: TraceEvent = {
             "scan_id": self.scan_id,

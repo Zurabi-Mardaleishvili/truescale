@@ -4,11 +4,13 @@ and the network and database faked (no lifespan connections)."""
 import asyncio
 import importlib
 import json
+import time
 from datetime import UTC, datetime, timedelta
 from collections.abc import Iterator
 from contextlib import ExitStack, asynccontextmanager
 from typing import Any
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from langgraph.checkpoint.memory import InMemorySaver
@@ -19,10 +21,14 @@ from app.budget.daily import BUDGET_SUMMARIES, DailyBudget
 from app.graph import retry
 from app.graph.build import compile_graph
 from app.graph.context import ScanContext
+from app.model3d.jobs import ModelJobs
+from app.model3d.providers.base import QUOTA, ProviderError
 from app.observability.trace import TraceSink
 from app.safety.ratelimit import client_address, limiter
 from app.storage.supabase import StorageError
 from tests.fakes import PRODUCT_URL, FakeWeb, MemoryStore, page, product_page
+from tests.model_fakes import FakeFiles, FakeProvider
+from tests.model_fakes import fetch as fetch_photo
 
 CODE = "test-code"
 HEADERS = {"x-access-code": CODE}
@@ -63,7 +69,7 @@ def make_api(monkeypatch) -> Iterator[Any]:
     limiter.reset()
     stack = ExitStack()
 
-    def make(web: FakeWeb | None = None, budget_usd: float | None = None) -> Api:
+    def make(web: FakeWeb | None = None, budget_usd: float | None = None, models: FakeProvider | None = None) -> Api:
         web = web or FakeWeb()
         store = MemoryStore(web)
         main = importlib.reload(importlib.import_module("app.main"))
@@ -77,11 +83,19 @@ def make_api(monkeypatch) -> Iterator[Any]:
                 extract_with_llm=web.extract_with_llm, find_confirmation=store.confirmation_by_identifier,
             )
             budget = None if budget_usd is None else DailyBudget(budget_usd, store.add_daily_usage)
-            app.state.scans = ScanService(
+            scans = ScanService(
                 graph=compile_graph(InMemorySaver()), context=context, store=store, sink=sink, budget=budget
             )
+            if models is not None:  # ENABLE_AUTO_3D on, with a fake provider and storage
+                scans.models = ModelJobs(
+                    store=store, files=FakeFiles(), provider=models, sink=sink, load_job=scans.model_job,
+                    fetch=fetch_photo, photo_client=httpx.AsyncClient,
+                )
+            app.state.scans = scans
             yield
-            await app.state.scans.runs.shutdown()
+            await scans.runs.shutdown()
+            if scans.models is not None:
+                await scans.models.shutdown()
             await sink.close()
 
         main.app.router.lifespan_context = fake_lifespan
@@ -259,7 +273,7 @@ def test_failed_publish_ends_with_an_error_line(make_api):
 
 VIEW_KEYS = {
     "scan_id", "status", "name", "domain", "dims", "confirmed", "missing", "confidence", "confidence_level", "size_options", "recalled",
-    "fitbox_url", "model_url", "evidence", "images", "trace",
+    "fitbox_url", "model_url", "model_status", "model_error", "evidence", "images", "trace",
 }
 
 
@@ -517,3 +531,49 @@ def test_a_failed_url_lookup_measures_as_usual(api):
     events = lines(api.scan())
     assert api.web.fetched == [PRODUCT_URL]
     assert events[-1]["type"] == "awaiting_confirmation" and events[-1]["recalled"] is None
+
+
+# --- the automatic 3D model (ENABLE_AUTO_3D) ------------------------------------------
+
+
+def wait_for_model(api, scan_id: str, timeout_s: float = 10.0) -> dict[str, Any]:
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        body = api.client.get(f"/scans/{scan_id}").json()
+        if body["model_status"] not in ("queued", "generating"):
+            return body
+        time.sleep(0.05)
+    raise AssertionError("the 3D model job didn't finish")
+
+
+def test_without_auto_3d_there_is_no_model_status(api):
+    api.scan()
+    api.confirm("scan1")
+    body = api.client.get("/scans/scan1").json()
+    assert body["model_status"] is None and body["model_error"] is None and body["model_url"] is None
+
+
+def test_confirm_queues_the_3d_model_before_done(make_api):
+    api = make_api(models=FakeProvider(extents=(0.6, 1.7, 0.425)))  # shaped like the wardrobe
+    api.scan()
+    events = lines(api.confirm("scan1"))
+    assert events[-1]["type"] == "done"
+    first_model_update = api.store.model_updates[0]
+    assert first_model_update == ("scan1", {"model_status": "queued", "model_error": None})
+    body = wait_for_model(api, "scan1")
+    assert body["model_status"] == "ready", (body["model_error"], [e["summary"] for e in body["trace"][-4:]])
+    assert body["model_url"] == "https://storage.test/models/scan1.glb"
+    assert body["fitbox_url"] == "https://storage.test/fitboxes/scan1.glb"
+    model_events = [e for e in body["trace"] if e["node"] == "model3d"]
+    assert model_events and model_events[-1]["kind"] == "node_end"
+    seqs = [e["seq"] for e in body["trace"]]
+    assert seqs == list(range(len(seqs))), "the model's events continue the scan's numbering"
+
+
+def test_a_failed_3d_model_keeps_the_fit_box(make_api):
+    api = make_api(models=FakeProvider(error=ProviderError(QUOTA)))
+    api.scan()
+    api.confirm("scan1")
+    body = wait_for_model(api, "scan1")
+    assert (body["model_status"], body["model_error"]) == ("failed", QUOTA)
+    assert body["status"] == "done" and body["fitbox_url"] and body["model_url"] is None
