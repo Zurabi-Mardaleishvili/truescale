@@ -11,13 +11,13 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 DEFAULT_ALLOWED_ORIGINS = "http://localhost:3000"
-DEFAULT_MAX_SCAN_USD = 0.10  # MAX_SCAN_USD: estimated Claude spend allowed per scan (plan 3.8)
+DEFAULT_MAX_SCAN_USD = 0.10  # MAX_SCAN_USD: estimated LLM spend allowed per scan (plan 3.8)
 DEFAULT_MODEL3D_SPACE = "microsoft/TRELLIS.2"  # checked with gradio_client view_api on 2026-11-22
 DEFAULT_MODEL3D_TIMEOUT_S = 180
 DEFAULT_MODEL3D_MAX_JOBS = 1
 
 REQUIRED = (
-    "ANTHROPIC_API_KEY",
+    "OPENAI_API_KEY",
     "DATABASE_URL",
     "SUPABASE_URL",
     "SUPABASE_SECRET_KEY",
@@ -33,7 +33,7 @@ class ConfigError(RuntimeError):
     """Raised at startup when environment variables are missing or invalid."""
 
 
-# --- Claude prices (plan section 3.8: the daily budget is estimated from these) -------------
+# --- LLM prices (plan section 3.8: the daily budget is estimated from these) -------------
 
 
 @dataclass(frozen=True)
@@ -42,26 +42,26 @@ class ModelPrice:
 
     input: float
     output: float
-    cache_write_5m: float  # usually 1.25 × input
-    cache_write_1h: float  # usually 2 × input
-    cache_read: float  # usually 0.1 × input
+    cache_write: float  # 30-minute retention (the default; 12-hour retention is never asked for)
+    cache_read: float  # "cached input"
 
 
-# Checked against https://platform.claude.com/docs/en/about-claude/pricing on 2026-11-21.
-# Haiku has a higher rate for prompts over 100K tokens; scans trim the page text far
+# Checked against OpenAI's model pages (developers.openai.com/api/docs/models/gpt-6-luna and
+# the GPT-6.1 Sol release note in the API changelog) on 2026-12-02. Prompts over 272K input
+# tokens cost 2x input and 1.5x output; scans trim the page text far
 # below that (app/llm/extract.py), so only the standard rate is listed.
 MODEL_PRICES: dict[str, ModelPrice] = {
-    "claude-haiku-5-5": ModelPrice(input=0.10, output=0.50, cache_write_5m=0.125, cache_write_1h=0.20, cache_read=0.01),
-    "claude-sonnet-5-5": ModelPrice(input=2.00, output=10.00, cache_write_5m=2.50, cache_write_1h=4.00, cache_read=0.10),
+    "gpt-6-luna": ModelPrice(input=0.10, output=0.50, cache_write=0.125, cache_read=0.01),
+    "gpt-6.1-sol": ModelPrice(input=2.00, output=10.00, cache_write=2.50, cache_read=0.10),
 }
-WEB_SEARCH_USD_PER_1K = 10.00  # per 1,000 web searches (web fetch costs only its tokens)
+WEB_SEARCH_USD_PER_1K = 10.00  # per 1,000 web search calls; search content tokens are billed at model rates
 PRICES_CONFIRMED = True  # set to False when prices change and need checking; startup then logs a warning
 
 
 @dataclass(frozen=True)
 class Settings:
     # repr=False keeps secrets out of logs and tracebacks.
-    anthropic_api_key: str = field(repr=False)
+    openai_api_key: str = field(repr=False)
     database_url: str = field(repr=False)
     supabase_url: str
     supabase_secret_key: str = field(repr=False)
@@ -80,10 +80,10 @@ class Settings:
     model3d_space: str = DEFAULT_MODEL3D_SPACE  # MODEL3D_SPACE
     model3d_timeout_s: int = DEFAULT_MODEL3D_TIMEOUT_S  # MODEL3D_TIMEOUT_S
     model3d_max_jobs: int = DEFAULT_MODEL3D_MAX_JOBS  # MODEL3D_MAX_JOBS
-    # The research agent's read_dimension_diagram tool (Sonnet vision on dimension drawings; stretch).
+    # The research agent's read_dimension_diagram tool (Sol vision on dimension drawings; stretch).
     enable_diagram_reader: bool = False  # ENABLE_DIAGRAM_READER
     # Offline fallback (plan section 10): serve only recorded demo scans, with no
-    # database, Claude or storage connections (app/demo/replay.py).
+    # database, LLM or storage connections (app/demo/replay.py).
     demo_replay_only: bool = False  # DEMO_REPLAY_ONLY
 
 
@@ -150,7 +150,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     if auto_3d and not hf_token:
         raise ConfigError("ENABLE_AUTO_3D is on but HF_TOKEN is missing.")
     return Settings(
-        anthropic_api_key=env["ANTHROPIC_API_KEY"].strip(),
+        openai_api_key=env["OPENAI_API_KEY"].strip(),
         database_url=env["DATABASE_URL"].strip(),
         supabase_url=env["SUPABASE_URL"].strip(),
         supabase_secret_key=env["SUPABASE_SECRET_KEY"].strip(),

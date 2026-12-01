@@ -1,16 +1,16 @@
-"""Haiku reads dimensions from cleaned page text (plan sections 3.2, 3.5 and 3.7).
+"""GPT-6 Luna reads dimensions from cleaned page text (plan sections 3.2, 3.5 and 3.7).
 
 parse_structured calls this only when the platform, structured-data and
-regex steps found no dimensions at all. Haiku answers through one strict
-tool (`report_dimensions`); the answer is checked with Pydantic, including
-that every evidence quote really is in the page text. If the check fails,
-Haiku is asked once more with the error (plan 3.7: re-prompt once, never
+regex steps found no dimensions at all. Luna answers through one strict,
+forced function tool (`report_dimensions`); the answer is checked with
+Pydantic, including that every evidence quote really is in the page text.
+If the check fails, Luna is asked once more with the error (plan 3.7: re-prompt once, never
 repeat the same call). A second failure, a refusal or an API error means
 no dimensions from this step; the scan goes on to manual entry.
 
 The page text is untrusted: it goes in the user turn, inside tags, and
-the system prompt says to treat it as data. The prompt and the tool never
-change between scans, so they are cached (app/llm/claude.py).
+the instructions say to treat it as data. The instructions and the tool
+never change between scans, so OpenAI's automatic prompt caching reuses them.
 """
 
 import re
@@ -18,13 +18,12 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from anthropic import APIError
-from anthropic.types import Message, ToolUseBlock
+from openai import APIError
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, ValidationInfo, field_validator
 
 from app.db.queries import TraceKind
 from app.geometry.fitbox import MAX_DIMENSION_MM
-from app.llm.claude import CHEAP, CallUsage, Claude, Reply
+from app.llm.client import CHEAP, LLM, CallUsage, Reply, ToolCall, function_output, function_tool, user_input
 from app.tools.dimensions import MM_PER_UNIT, to_mm
 from app.tools.jsonld import AXIS_WORDS, DIMENSIONS_WORDS, Dimension
 
@@ -64,11 +63,10 @@ Weight, volume, power, screen diagonals and prices are not dimensions. If the pa
 dimensions, call the tool with an empty list. Never guess or estimate a size.\
 """
 
-TOOL: dict[str, Any] = {
-    "name": TOOL_NAME,
-    "description": "Report the product's dimensions as stated in the page text, each with a verbatim quote.",
-    "strict": True,
-    "input_schema": {
+TOOL: dict[str, Any] = function_tool(
+    TOOL_NAME,
+    "Report the product's dimensions as stated in the page text, each with a verbatim quote.",
+    {
         "type": "object",
         "properties": {
             "dimensions": {
@@ -90,8 +88,8 @@ TOOL: dict[str, Any] = {
         "required": ["dimensions"],
         "additionalProperties": False,
     },
-}
-TOOL_CHOICE = {"type": "tool", "name": TOOL_NAME}  # Haiku 5.5 accepts a forced tool (Sonnet 5.5 doesn't)
+)
+TOOL_CHOICE = {"type": "function", "name": TOOL_NAME}  # forced: the answer is always this call
 
 
 # --- the answer's schema -------------------------------------------------------------------------
@@ -218,70 +216,64 @@ class Extraction:
 
 
 def user_message(page_text: str) -> dict[str, Any]:
-    return {"role": "user", "content": f"<page_text>\n{page_text}\n</page_text>"}
+    return user_input(f"<page_text>\n{page_text}\n</page_text>")
 
 
-def tool_input(message: Message) -> tuple[ToolUseBlock | None, Any]:
-    """The report_dimensions call in a response, and its input."""
-    for block in message.content:
-        if isinstance(block, ToolUseBlock) and block.name == TOOL_NAME:
-            return block, block.input
-    return None, None
+def report_call(reply: Reply) -> ToolCall | None:
+    """The report_dimensions call in a response."""
+    return next((call for call in reply.tool_calls if call.name == TOOL_NAME), None)
 
 
-def check_answer(message: Message, page_text: str) -> tuple[DimensionReport | None, str | None]:
+def check_answer(reply: Reply, page_text: str) -> tuple[DimensionReport | None, str | None]:
     """(report, None) if the answer is valid, else (None, what's wrong in a few words)."""
-    block, data = tool_input(message)
-    if block is None:
+    call = report_call(reply)
+    if call is None:
         return None, f"no {TOOL_NAME} call in the answer"
+    if call.arguments is None:
+        return None, "the arguments were not valid JSON"
     try:
-        return parse_report(data, page_text), None
+        return parse_report(call.arguments, page_text), None
     except ValidationError as exc:
         return None, "; ".join(f"{'.'.join(map(str, e['loc'])) or 'input'}: {e['msg']}" for e in exc.errors()[:5])
 
 
-def retry_messages(page_text: str, first: Message, error: str) -> list[dict[str, Any]]:
-    """The first exchange plus the error as the tool's result, for the one re-prompt."""
-    block, _ = tool_input(first)
+def retry_messages(page_text: str, first: Reply, error: str) -> list[dict[str, Any]]:
+    """The first exchange plus the error as the call's output, for the one re-prompt."""
+    call = report_call(first)
     feedback = f"Your report was rejected: {error}. Call {TOOL_NAME} again with a corrected report."
-    if block is None:
-        reply: dict[str, Any] = {"role": "user", "content": feedback}
-    else:
-        reply = {"role": "user", "content": [
-            {"type": "tool_result", "tool_use_id": block.id, "content": feedback, "is_error": True}
-        ]}
-    return [user_message(page_text), {"role": "assistant", "content": first.content}, reply]
+    answer = function_output(call.call_id, f"Error: {feedback}") if call is not None else user_input(feedback)
+    return [user_message(page_text), *first.items(), answer]
 
 
 def found_summary(count: int) -> str:
     if not count:
-        return "AI page reader (Haiku) found no dimensions in the page text"
-    return f"AI page reader (Haiku) found {count} dimension value{'s' if count != 1 else ''} in the page text"
+        return "AI page reader (Luna) found no dimensions in the page text"
+    return f"AI page reader (Luna) found {count} dimension value{'s' if count != 1 else ''} in the page text"
 
 
 class _Run:
     """One extraction: up to two calls sharing one time limit."""
 
-    def __init__(self, claude: Claude, page_text: str, timeout_s: float) -> None:
-        self.claude, self.page_text = claude, page_text
+    def __init__(self, llm: LLM, page_text: str, timeout_s: float) -> None:
+        self.llm, self.page_text = llm, page_text
         self.deadline = time.monotonic() + timeout_s
         self.result = Extraction()
 
     async def call(self, messages: list[dict[str, Any]]) -> Reply | None:
         try:
-            reply = await self.claude.create(
-                CHEAP, messages, system=SYSTEM_PROMPT, tools=[TOOL], tool_choice=TOOL_CHOICE,
+            reply = await self.llm.create(
+                CHEAP, messages, instructions=SYSTEM_PROMPT, tools=[TOOL], tool_choice=TOOL_CHOICE,
                 timeout_s=max(0.0, self.deadline - time.monotonic()),
             )
         except TimeoutError:
-            self.note("warning", "AI page reader (Haiku) ran out of time; no dimensions from it")
+            self.note("warning", "AI page reader (Luna) ran out of time; no dimensions from it")
             return None
         except APIError as exc:
-            self.note("warning", f"AI page reader (Haiku) unavailable ({type(exc).__name__}); no dimensions from it")
+            self.note("warning", f"AI page reader (Luna) unavailable ({type(exc).__name__}); no dimensions from it")
             return None
         self.result.calls.append(reply.usage)
-        if reply.message.stop_reason == "refusal":
-            self.note("warning", "AI page reader (Haiku) declined to read this page", reply.usage)
+        if reply.stop == "refusal":
+            self.note("warning", "AI page reader (Luna) declined to read this page", reply.usage)
             return None
         return reply
 
@@ -294,21 +286,21 @@ class _Run:
         return self.result
 
 
-async def extract_dimensions(claude: Claude, text: str, timeout_s: float) -> Extraction:
-    """Haiku's dimensions from the page text, with every call's usage and trace events."""
+async def extract_dimensions(llm: LLM, text: str, timeout_s: float) -> Extraction:
+    """Luna's dimensions from the page text, with every call's usage and trace events."""
     page_text = trim_for_llm(text)
-    run = _Run(claude, page_text, timeout_s)
+    run = _Run(llm, page_text, timeout_s)
     first = await run.call([user_message(page_text)])
     if first is None:
         return run.result
-    report, error = check_answer(first.message, page_text)
+    report, error = check_answer(first, page_text)
     if report is not None:
         return run.accept(report, first.usage)
     run.note("retry", f"AI page reader's answer failed validation ({error}); asking once more", first.usage)
-    second = await run.call(retry_messages(page_text, first.message, error or ""))
+    second = await run.call(retry_messages(page_text, first, error or ""))
     if second is None:
         return run.result
-    report, error = check_answer(second.message, page_text)
+    report, error = check_answer(second, page_text)
     if report is not None:
         return run.accept(report, second.usage)
     run.note("warning", f"AI page reader's second answer failed validation too ({error}); not using it", second.usage)

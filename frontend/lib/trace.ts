@@ -10,7 +10,7 @@ export type Step = {
   events: TraceEvent[]; // without node_start / node_end
   status: StepStatus;
   durationMs: number | null; // from node_end
-  costUsd: number; // Claude cost of this step (live stream only)
+  costUsd: number; // AI cost of this step (live stream only)
 };
 
 /**

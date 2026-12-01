@@ -20,7 +20,7 @@ from app.db.store import PgScanStore
 from app.demo.replay import ReplayLibrary
 from app.graph.build import compile_graph, create_checkpointer
 from app.graph.context import live_context
-from app.llm.claude import Claude, make_client
+from app.llm.client import LLM, make_client
 from app.model3d.jobs import ModelJobs, fail_stale_models
 from app.model3d.providers.hf_space import HFSpaceProvider
 from app.model3d.storage import SupabaseModelFiles
@@ -40,7 +40,7 @@ settings = load_settings()
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if settings.demo_replay_only:
-        # Offline fallback: no database, Claude or storage; app/api/scans.py answers
+        # Offline fallback: no database, LLM or storage; app/api/scans.py answers
         # demo URLs from demo/recordings/ and every other scan with a 503.
         log.warning("DEMO_REPLAY_ONLY is on: serving recorded demo scans only")
         app.state.scans = None
@@ -57,13 +57,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     budget = DailyBudget(settings.daily_budget_usd, store.add_daily_usage)
     budget.start()
     tracer = setup_tracing(settings.langsmith_tracing, env_secrets(os.environ))
-    anthropic = make_client(settings.anthropic_api_key, tracer)
-    claude = Claude(anthropic, on_usage=[budget.record])  # every Claude call counts against the daily budget
+    openai_client = make_client(settings.openai_api_key, tracer)
+    llm = LLM(openai_client, on_usage=[budget.record])  # every model call counts against the daily budget
     checkpointer = await create_checkpointer(pool)
     norms = catalog_from_rows(await store.category_norms())  # once; the classifier's prompt is built from it
     scans = ScanService(
         graph=compile_graph(checkpointer),
-        context=live_context(http, settings, store.save_published, claude, norms, store.confirmation_by_identifier),
+        context=live_context(http, settings, store.save_published, llm, norms, store.confirmation_by_identifier),
         store=store,
         sink=sink,
         budget=budget,
@@ -75,7 +75,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             provider=HFSpaceProvider(settings.model3d_space, settings.hf_token, settings.model3d_timeout_s),
             sink=sink,
             load_job=scans.model_job,
-            claude=claude,
+            llm=llm,
             budget=budget,
             max_scan_usd=settings.max_scan_usd,
             max_jobs=settings.model3d_max_jobs,
@@ -89,7 +89,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             await scans.models.shutdown()
         await sink.close()
         await budget.close()
-        await anthropic.close()
+        await openai_client.close()
         if tracer is not None:
             await asyncio.to_thread(tracer.flush, 5.0)  # upload the last traces before exit
         await http.aclose()

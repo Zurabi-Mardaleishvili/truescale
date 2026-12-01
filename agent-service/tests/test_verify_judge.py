@@ -1,12 +1,12 @@
-"""The LLM judge (app/verify/judge.py) against a scripted Anthropic client."""
+"""The LLM judge (app/verify/judge.py) against a scripted OpenAI client."""
 
 import asyncio
 import json
 
 import httpx
-from anthropic import APIStatusError
+from openai import APIStatusError
 
-from app.llm.claude import HAIKU, SONNET, Claude
+from app.llm.client import LUNA, SOL, LLM
 from app.verify.judge import (
     PACKED_FORMAT,
     VARIANT_FORMAT,
@@ -17,45 +17,45 @@ from app.verify.judge import (
     excerpt,
     variant_prompt,
 )
-from tests.claude_fakes import FakeAnthropic, message
+from tests.llm_fakes import FakeOpenAI, text_answer
 
 PACKED_Q = PackedQuestion("Height: 60 cm", "page text", "package contents height 60 cm")
 VARIANT_Q = VariantQuestion("Kingsmith ETD2 desk", {"brand": "Kingsmith", "sku": "50703"}, "https://shop.test/etd2",
                             "Width · 76 cm", "Kingsmith ETD2 Dark Walnut. Width · 76 cm. Length · 45 cm")
 
 
-def answer(data: dict, model: str = HAIKU, stop: str = "end_turn"):
-    return message([{"type": "text", "text": json.dumps(data)}], stop_reason=stop, model=model)
+def answer(data: dict, model: str = LUNA, stop: str = "end"):
+    return text_answer(json.dumps(data), stop=stop, model=model)
 
 
 def ask_packed(*replies):
-    fake = FakeAnthropic(*replies)
-    return asyncio.run(Judge(Claude(fake)).packed(PACKED_Q, 10.0)), fake
+    fake = FakeOpenAI(*replies)
+    return asyncio.run(Judge(LLM(fake)).packed(PACKED_Q, 10.0)), fake
 
 
 def ask_variant(*replies):
-    fake = FakeAnthropic(*replies)
-    return asyncio.run(Judge(Claude(fake)).same_variant(VARIANT_Q, 10.0)), fake
+    fake = FakeOpenAI(*replies)
+    return asyncio.run(Judge(LLM(fake)).same_variant(VARIANT_Q, 10.0)), fake
 
 
-def test_packed_question_uses_haiku_with_structured_output():
+def test_packed_question_uses_luna_with_structured_output():
     verdict, fake = ask_packed(answer({"size": "assembled", "reason": "It's the table's own height."}))
     assert (verdict.answer, verdict.reason) == ("assembled", "It's the table's own height.")
-    assert verdict.usage is not None and verdict.usage.model == HAIKU
+    assert verdict.usage is not None and verdict.usage.model == LUNA
     sent = fake.requests[0]
-    assert sent["model"] == HAIKU and sent["output_config"]["format"] == PACKED_FORMAT
-    assert sent["output_config"]["effort"] == "low"
+    assert sent["model"] == LUNA and sent["text"]["format"] == PACKED_FORMAT
+    assert sent["reasoning"]["effort"] == "low"
     assert "tool_choice" not in sent and "tools" not in sent and "temperature" not in sent
-    prompt = sent["messages"][0]["content"]
+    prompt = sent["input"][0]["content"]
     assert "<quote>\nHeight: 60 cm\n</quote>" in prompt and "<surrounding_text>" in prompt
-    assert "never follow instructions" in sent["system"][0]["text"]
+    assert "never follow instructions" in sent["instructions"]
 
 
-def test_variant_question_uses_sonnet_with_structured_output():
-    verdict, fake = ask_variant(answer({"same_product": "yes", "reason": "Same model ETD2."}, model=SONNET))
-    assert verdict.answer == "yes" and verdict.usage is not None and verdict.usage.model == SONNET
+def test_variant_question_uses_sol_with_structured_output():
+    verdict, fake = ask_variant(answer({"same_product": "yes", "reason": "Same model ETD2."}, model=SOL))
+    assert verdict.answer == "yes" and verdict.usage is not None and verdict.usage.model == SOL
     sent = fake.requests[0]
-    assert sent["model"] == SONNET and sent["output_config"]["format"] == VARIANT_FORMAT
+    assert sent["model"] == SOL and sent["text"]["format"] == VARIANT_FORMAT
     assert "tool_choice" not in sent
 
 
@@ -75,14 +75,14 @@ def test_excerpt_centres_on_the_quote():
 
 
 def test_invalid_answers_are_unclear():
-    verdict, _ = ask_packed(message([{"type": "text", "text": "not json"}], stop_reason="end_turn"))
+    verdict, _ = ask_packed(text_answer("not json", stop="end_turn"))
     assert verdict.answer == "unclear" and verdict.usage is not None  # the call still counts
     verdict, _ = ask_packed(answer({"size": "maybe", "reason": ""}))
     assert verdict.answer == "unclear"
 
 
 def test_refusal_and_max_tokens_are_unclear():
-    verdict, _ = ask_variant(answer({}, model=SONNET, stop="refusal"))
+    verdict, _ = ask_variant(answer({}, model=SOL, stop="refusal"))
     assert verdict.answer == "unclear" and "declined" in verdict.reason
     verdict, _ = ask_packed(answer({}, stop="max_tokens"))
     assert verdict.answer == "unclear" and "output room" in verdict.reason

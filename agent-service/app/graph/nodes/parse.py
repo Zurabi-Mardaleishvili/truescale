@@ -1,8 +1,8 @@
-"""parse_structured: platform API → JSON-LD → regex → Haiku (plan section 3.2).
+"""parse_structured: platform API → JSON-LD → regex → Luna (plan section 3.2).
 
 The rules live in app/graph/ingest.py (no I/O, shared with the eval scripts);
 this node adds the two steps that need I/O: the platform API request (only
-when the page doesn't embed the product data) and Haiku (only when the rules
+when the page doesn't embed the product data) and Luna (only when the rules
 found nothing). Identity is gathered from every source. The page HTML is
 dropped from the state here, so it never reaches a checkpoint.
 """
@@ -95,19 +95,19 @@ def llm_skip_reason(state: ScanState, caps: ScanCaps, usage: ScanUsage) -> str |
 async def _llm_step(
     selection: Selection, state: ScanState, runtime: Runtime[ScanContext], text: str
 ) -> ScanUsage | None:
-    """Haiku, only when the rules found nothing at all. Returns the scan's new usage if it called Claude."""
+    """Luna, only when the rules found nothing at all. Returns the scan's new usage if it called the model."""
     if selection.values or not text:
         return None
     usage, caps = current_usage(state), runtime.context.caps
     extract = runtime.context.extract_with_llm
-    if extract is None:  # no Claude in this context (tests, scripts)
+    if extract is None:  # no LLM in this context (tests, scripts)
         selection.notes.append(("decision", NOTHING_FOUND))
         return None
     if (skip := llm_skip_reason(state, caps, usage)) is not None:
         emit(runtime.stream_writer, NODE, "decision", skip)
         selection.notes.append(("decision", NOTHING_FOUND))
         return None
-    emit(runtime.stream_writer, NODE, "tool_call", "Asking the AI page reader (Haiku) to find the size in the page text")
+    emit(runtime.stream_writer, NODE, "tool_call", "Asking the AI page reader (Luna) to find the size in the page text")
     extraction = await extract(text, remaining_s(usage, caps))
     for event in extraction.events:
         emit(runtime.stream_writer, NODE, event.kind, event.summary, **call_metrics(event.usage))

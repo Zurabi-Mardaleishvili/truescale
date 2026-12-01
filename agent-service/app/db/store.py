@@ -13,7 +13,7 @@ from app.budget.scan import ScanUsage
 from app.db import queries as q
 from app.db.pool import Pool
 from app.graph.context import PublishedScan
-from app.llm.claude import CallUsage
+from app.llm.client import CallUsage
 from app.rag.confirmations import PastConfirmation, past_confirmation
 
 
@@ -43,7 +43,7 @@ class ScanStore(Protocol):
 
 
 def usage_fields(usage: ScanUsage | None) -> q.ScanUpdate:
-    """The scan's Claude totals as scans columns (nothing if it made no calls)."""
+    """The scan's LLM totals as scans columns (nothing if it made no calls)."""
     if not usage:
         return {}
     return {
@@ -64,7 +64,7 @@ class PgScanStore:
     async def mark_awaiting(
         self, scan_id: str, request: Mapping[str, Any], usage: ScanUsage | None = None
     ) -> None:
-        """Save what the graph found (and what its Claude calls used) when it pauses for confirmation."""
+        """Save what the graph found (and what its model calls used) when it pauses for confirmation."""
         fields: q.ScanUpdate = {
             "status": "awaiting_confirmation", "identity": request.get("identity") or {}, **usage_fields(usage)
         }

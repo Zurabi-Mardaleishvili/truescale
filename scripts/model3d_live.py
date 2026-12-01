@@ -1,11 +1,11 @@
 """Live test of the auto 3D model: one fixture, end to end, on the real Hugging Face Space.
 
 Usage (PowerShell, from agent-service/):
-    uv run --env-file .env python ..\\scripts\\model3d_live.py <fixture> [--haiku]
+    uv run --env-file .env python ..\\scripts\\model3d_live.py <fixture> [--luna]
 
 Reads the fixture's saved page (eval/fixtures/<fixture>.html.gz) for its photos,
 downloads up to 4 of them from the store's CDN (so don't use the isurve fixtures:
-isurve.ge blocks after one request), picks one (the heuristic; --haiku asks Haiku),
+isurve.ge blocks after one request), picks one (the heuristic; --luna asks Luna),
 generates the model on MODEL3D_SPACE with HF_TOKEN, and scales it to the size in
 eval/fixtures/expected.yaml. Writes eval/results/<fixture>.glb (scaled) and
 <fixture>.raw.glb (before scaling), and prints the time per step, the stretch per
@@ -62,12 +62,12 @@ def fixture_page(name: str) -> dict[str, Any]:
     return {"images": product.images[:8], "primary_image": primary_image(product.images, [])}
 
 
-def claude_or_none(use_haiku: bool) -> Any:
-    if not use_haiku:
+def llm_or_none(use_luna: bool) -> Any:
+    if not use_luna:
         return None
-    from app.llm.claude import Claude, make_client as make_anthropic
+    from app.llm.client import LLM, make_client as make_openai
 
-    return Claude(make_anthropic(os.environ["ANTHROPIC_API_KEY"], None))
+    return LLM(make_openai(os.environ["OPENAI_API_KEY"], None))
 
 
 class Clock:
@@ -82,7 +82,7 @@ class Clock:
         print(f"  {step:<22} done at {now - self.start:6.1f} s")
 
 
-async def run(name: str, use_haiku: bool) -> int:
+async def run(name: str, use_luna: bool) -> int:
     token = os.environ.get("HF_TOKEN", "").strip()
     if not token:
         print("HF_TOKEN is not set (run with --env-file .env)")
@@ -100,7 +100,7 @@ async def run(name: str, use_haiku: bool) -> int:
     if not photos:
         print("No usable photo (https, image, at least 512 px)")
         return 1
-    chosen = await pick_photo(photos, claude_or_none(use_haiku), budget_ok=use_haiku)
+    chosen = await pick_photo(photos, llm_or_none(use_luna), budget_ok=use_luna)
     clock.lap("pick photo")
     print(f"  photo: {chosen.url}\n         {chosen.method}: {chosen.reason}")
 
@@ -145,9 +145,9 @@ async def run(name: str, use_haiku: bool) -> int:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("fixture", help="a name in eval/fixtures, e.g. ikea_lack_side_table")
-    parser.add_argument("--haiku", action="store_true", help="let Haiku pick the photo (one cheap call)")
+    parser.add_argument("--luna", action="store_true", help="let Luna pick the photo (one cheap call)")
     args = parser.parse_args()
-    sys.exit(asyncio.run(run(args.fixture, args.haiku)))
+    sys.exit(asyncio.run(run(args.fixture, args.luna)))
 
 
 if __name__ == "__main__":

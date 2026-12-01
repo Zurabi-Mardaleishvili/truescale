@@ -1,4 +1,4 @@
-"""parse_structured inside the graph: platform fast paths, regex fallback, the Haiku hook, confidence."""
+"""parse_structured inside the graph: platform fast paths, regex fallback, the Luna hook, confidence."""
 
 import asyncio
 import json
@@ -164,17 +164,17 @@ def test_unlabelled_pair_is_reported_but_not_used():
     assert "Also saw “50 x 70 cm” without axis labels; not used" in first.summaries("decision")
 
 
-# --- the Haiku hook ---------------------------------------------------------------------------
+# --- the Luna hook ---------------------------------------------------------------------------
 
 
-def test_haiku_hook_runs_only_when_the_rules_find_nothing():
+def test_luna_hook_runs_only_when_the_rules_find_nothing():
     web = FakeWeb([page(html("<p>A lovely chair in oak.</p>"))])
     first, _, _ = scan(web)
     assert web.llm_calls == ["A lovely chair in oak."]
     assert "No dimensions in the store's data or the page text" in first.summaries("decision")
 
 
-def test_haiku_hook_results_are_used():
+def test_luna_hook_results_are_used():
     web = FakeWeb([page(html("<p>A lovely stool, its seat at 70 from the floor.</p>"))])
     web.llm_dims = [Dimension("height", 700.0, "llm", "page text", "its seat at 70 from the floor")]
     first, _, _ = scan(web)
@@ -182,7 +182,7 @@ def test_haiku_hook_results_are_used():
     assert first.interrupt["evidence"][0]["method"] == "llm"
 
 
-def test_haiku_hook_is_skipped_when_rules_found_something():
+def test_luna_hook_is_skipped_when_rules_found_something():
     web = FakeWeb([page(product_page(diameter=20))])
     scan(web)
     assert web.llm_calls == []
@@ -195,7 +195,7 @@ def first_run(web: FakeWeb, **start):
     return asyncio.run(main())
 
 
-def test_haiku_usage_goes_into_the_state_and_its_trace_event():
+def test_luna_usage_goes_into_the_state_and_its_trace_event():
     web = FakeWeb([page(html("<p>A lovely stool, seventy centimetres tall.</p>"))])
     web.llm_dims = [Dimension("height", 700.0, "llm", "page text", "seventy centimetres tall")]
     run = first_run(web)
@@ -204,7 +204,7 @@ def test_haiku_usage_goes_into_the_state_and_its_trace_event():
     assert (usage["llm_calls"], usage["input_tokens"], usage["output_tokens"]) == (1, 900, 120)
     assert usage["cost_usd"] == pytest.approx(0.00015)
     events = [e for e in run.events if e["node"] == "parse_structured"]
-    asking = next(e for e in events if e["kind"] == "tool_call" and "Haiku" in e["summary"])
+    asking = next(e for e in events if e["kind"] == "tool_call" and "Luna" in e["summary"])
     assert "input_tokens" not in asking  # the call is reported once, by its result
     (result,) = [e for e in events if e.get("input_tokens") is not None]
     assert result["kind"] == "tool_result"
@@ -212,7 +212,7 @@ def test_haiku_usage_goes_into_the_state_and_its_trace_event():
     assert result["cost_usd_estimate"] == pytest.approx(0.00015)
 
 
-def test_haiku_is_skipped_when_the_daily_budget_is_used_up():
+def test_luna_is_skipped_when_the_daily_budget_is_used_up():
     web = FakeWeb([page(html("<p>A lovely chair in oak.</p>"))])
     run = first_run(web, llm_allowed=False)
     assert web.llm_calls == []
@@ -221,7 +221,7 @@ def test_haiku_is_skipped_when_the_daily_budget_is_used_up():
     assert run.interrupt["dims"] is None
 
 
-def test_haiku_is_skipped_when_the_scan_has_used_its_time():
+def test_luna_is_skipped_when_the_scan_has_used_its_time():
     web = FakeWeb([page(html("<p>A lovely chair in oak.</p>"))])
     web.context = lambda: replace(FakeWeb.context(web), caps=ScanCaps(time_limit_s=0))  # type: ignore[method-assign]
     run = first_run(web)

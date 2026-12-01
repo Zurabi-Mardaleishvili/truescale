@@ -47,8 +47,8 @@ def test_verified_needs_the_flag_dims_and_shape():
 @pytest.mark.parametrize(("methods", "cost", "rounds", "path"), [
     (["json-ld"] * 3, {}, 0, "JSON-LD"),
     (["shopify", "regex"], {}, 0, "platform + regex"),
-    (["llm"], {"parse_structured": 0.0004}, 0, "Haiku (AI: Haiku)"),
-    (["research"] * 3, {"parse_structured": 0.0004, "research_agent": 0.05}, 1, "research (AI: Haiku, research)"),
+    (["llm"], {"parse_structured": 0.0004}, 0, "Luna (AI: Luna)"),
+    (["research"] * 3, {"parse_structured": 0.0004, "research_agent": 0.05}, 1, "research (AI: Luna, research)"),
     (["shopify", "research"], {"research_agent": 0.08, "verifier": 0.002}, 2, "platform + research (AI: research ×2, judge)"),
     ([], {"research_agent": 0.03}, 1, "nothing (AI: research)"),
     ([], {}, 0, "nothing"),

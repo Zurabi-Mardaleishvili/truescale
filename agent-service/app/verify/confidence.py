@@ -12,7 +12,7 @@ Base, from the weakest source behind the Fit Box:
     a size a user confirmed before for the same page
       or model number (plan 4; our addition)           0.95
     the store's own dimension drawing, read by
-      Sonnet vision (our addition)                     0.65
+      Sol vision (our addition)                        0.65
     a dimension drawing on another site whose page or
       drawing names the model (our addition)           0.60
     (a drawing judged the same product: 0.50 as above)

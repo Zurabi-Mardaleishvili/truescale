@@ -48,7 +48,7 @@ class ResearchLog(TypedDict):
     """What the research agent did in earlier rounds, so a later round doesn't repeat it."""
 
     searches: list[str]  # web_search queries
-    reads: list[str]  # URLs read with web_fetch
+    reads: list[str]  # URLs opened through web search
     rendered: bool  # render_page opened the store's page
     diagrams: NotRequired[list[str]]  # images read with read_dimension_diagram (missing in older scans)
 
@@ -92,4 +92,4 @@ class ScanState(TypedDict, total=False):
     # False when the daily AI budget is used up: deterministic steps only. ScanService
     # always sets it; a missing value (graph tests) means allowed.
     llm_allowed: bool
-    usage: ScanUsage  # Claude use so far: tokens, cost, time (app/budget/scan.py)
+    usage: ScanUsage  # model use so far: tokens, cost, time (app/budget/scan.py)

@@ -10,7 +10,7 @@ demo/recordings/<slug>.json:
 
 `at_ms` counts from the moment the request was sent. A replayed scan's id is
 "demo-<slug>": its confirm and GET are answered from the same file, so replay
-reads only these JSON files and needs neither Supabase nor Claude.
+reads only these JSON files and needs neither Supabase nor OpenAI.
 
 Replay is on for a request when the browser sends `x-demo-replay: 1` (the
 hidden ?replay=1 on the paste page), or for every request when the backend

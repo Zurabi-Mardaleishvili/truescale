@@ -32,7 +32,7 @@ from app.db.store import ScanStore
 from app.geometry.optimize_model import export_glb
 from app.geometry.scale_model import ModelRejected, load_model, scale_to_dims
 from app.graph.state import Dims
-from app.llm.claude import CallUsage, Claude
+from app.llm.client import CallUsage, LLM
 from app.model3d.photos import PICK_COST_USD, Chosen, FetchBytes, download_photos, pick_photo
 from app.model3d.providers.base import ModelProvider, ProviderError
 from app.model3d.storage import ModelFiles, model_path, raw_model_path
@@ -52,7 +52,7 @@ UNEXPECTED = "3D model failed"
 STALE_REASON = "the server restarted before the 3D model was ready"
 STALE_SUMMARY = "3D model stopped: the backend restarted while it was being built"
 
-_PICK_LABELS = {"primary": "the main photo", "largest": "the largest photo", "haiku": "Haiku's pick"}
+_PICK_LABELS = {"primary": "the main photo", "largest": "the largest photo", "luna": "Luna's pick"}
 
 
 class ModelFailure(Exception):
@@ -82,7 +82,7 @@ class ModelJobs:
     provider: ModelProvider
     sink: TraceSink
     load_job: Callable[[str], Awaitable[ModelJob | None]]
-    claude: Claude | None = None
+    llm: LLM | None = None
     budget: DailyBudget | None = None
     max_scan_usd: float = 0.10
     max_jobs: int = 1
@@ -193,7 +193,7 @@ class ModelJobs:
         if not photos:
             raise ModelFailure(NO_PHOTO, status="skipped")
         await self._set(job.scan_id, {"model_status": "generating"})
-        chosen = await pick_photo(photos, self.claude, await self._pick_allowed(job.scan_id))
+        chosen = await pick_photo(photos, self.llm, await self._pick_allowed(job.scan_id))
         await self._count_usage(job.scan_id, chosen.usage)
         self._record(trace, "decision", _pick_summary(chosen, len(photos)), **call_metrics(chosen.usage))
         self._record(trace, "tool_call", f"Generating the 3D model on Hugging Face ({self.provider.name})")
@@ -212,8 +212,8 @@ class ModelJobs:
     # --- helpers ---------------------------------------------------------------------------
 
     async def _pick_allowed(self, scan_id: str) -> bool:
-        """The photo pick may use Haiku if the daily budget and the scan's cap leave room."""
-        if self.claude is None:
+        """The photo pick may use Luna if the daily budget and the scan's cap leave room."""
+        if self.llm is None:
             return False
         row = await self.store.get(scan_id) or {}
         spent = float(row.get("cost_usd_estimate") or 0)

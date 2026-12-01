@@ -6,7 +6,7 @@ Usage (PowerShell, from agent-service/):
     uv run --env-file .env python ../eval/run_eval.py --force-research --max-usd 1.50
 
 Each scan runs the real graph (fetch_page → parse_structured → research_agent ⇄
-verifier) with real Haiku and Sonnet calls and the normal per-scan caps, on an
+verifier) with real Luna and Sol calls and the normal per-scan caps, on an
 in-memory checkpointer, and stops at the human_confirm interrupt: nothing is
 published or written to the database, so these scans don't count in
 daily_usage. A URL with a saved fixture is served only from eval/fixtures (no
@@ -16,7 +16,7 @@ the browser off. Runs aren't traced to LangSmith, so times are the pipeline's.
 
 Writes eval/results/<date>.md (and the same data as .json) with, per URL:
 expected vs found dims, the error per side in mm and %, the path taken
-(platform data, JSON-LD, regex, Haiku, research agent, judge), research
+(platform data, JSON-LD, regex, Luna, research agent, judge), research
 rounds, confidence, cost and time; then the totals: share within 2% and 5% of
 the verified size, average cost per scan, total cost, share of scans with no
 AI call. Two scans run at a time; no new scan starts once the run's estimated
@@ -63,7 +63,7 @@ WITHIN = (2.0, 5.0)  # percent
 PAGE_METHODS = {
     "shopify": "platform", "woocommerce": "platform",
     "json-ld": "JSON-LD", "microdata": "microdata", "opengraph": "Open Graph",
-    "regex": "regex", "llm": "Haiku",
+    "regex": "regex", "llm": "Luna",
 }
 
 
@@ -156,14 +156,14 @@ def error_rows(dims: Mapping[str, Any] | None, shape: str, expected: Mapping[str
 
 
 def path_taken(chosen_methods: Iterable[str], node_cost: Mapping[str, float], rounds: int) -> str:
-    """Where the size came from, then the AI steps that ran: 'JSON-LD', 'research (AI: Haiku, research ×2, judge)'."""
+    """Where the size came from, then the AI steps that ran: 'JSON-LD', 'research (AI: Luna, research ×2, judge)'."""
     methods = list(chosen_methods)
     sources = list(dict.fromkeys(PAGE_METHODS.get(m, m) for m in methods if m != "research"))
     if "research" in methods:
         sources.append("research")
     steps = []
     if node_cost.get("parse_structured", 0) > 0:
-        steps.append("Haiku")
+        steps.append("Luna")
     if node_cost.get("research_agent", 0) > 0:
         steps.append("research" + (f" ×{rounds}" if rounds > 1 else ""))
     if node_cost.get("verifier", 0) > 0:
@@ -381,7 +381,7 @@ class Runner:
         from app.graph.build import RUN_OPTIONS, compile_graph
         from app.graph.context import ScanContext
         from app.graph.nodes.parse import parse_without_dims
-        from app.llm.claude import Claude
+        from app.llm.client import LLM
         from app.llm.extract import extract_dimensions
         from app.llm.research import research_dimensions
         from app.observability.trace import trace_from_custom
@@ -389,7 +389,7 @@ class Runner:
         from app.tools.urls import canonical_url, domain_of
         from app.verify.judge import Judge
 
-        claude = Claude(self.client)
+        llm = LLM(self.client)
         has_fixture = self.library.find(item.url) is not None
         result.fixture = has_fixture
 
@@ -402,10 +402,10 @@ class Runner:
         context = ScanContext(
             fetch=self.library.fetch if has_fixture else safe_fetch,
             upload_glb=no_upload, save_result=no_save, caps=ScanCaps(),
-            extract_with_llm=lambda text, timeout_s: extract_dimensions(claude, text, timeout_s),
+            extract_with_llm=lambda text, timeout_s: extract_dimensions(llm, text, timeout_s),
             render=self._render(item.url) if has_fixture and not self.force else None,
-            research=lambda request, on_event: research_dimensions(claude, request, on_event),
-            judge=Judge(claude),
+            research=lambda request, on_event: research_dimensions(llm, request, on_event),
+            judge=Judge(llm),
         )
         scan_id = f"eval-{item.name}"
         start = {"scan_id": scan_id, "url": item.url, "canonical_url": canonical_url(item.url),
@@ -451,7 +451,7 @@ class Runner:
 
 
 async def main(max_usd: float, only: Sequence[str], force: bool = False) -> None:
-    from app.llm.claude import make_client
+    from app.llm.client import make_client
 
     sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
     urls = read_urls((EVAL / "urls.txt").read_text(encoding="utf-8"))
@@ -487,9 +487,9 @@ async def main(max_usd: float, only: Sequence[str], force: bool = False) -> None
 
 def api_key() -> str:
     """The key from the environment (uv's --env-file); never printed."""
-    key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+    key = os.environ.get("OPENAI_API_KEY", "").strip()
     if not key:
-        sys.exit("ANTHROPIC_API_KEY is not set: run with  uv run --env-file .env python ...")
+        sys.exit("OPENAI_API_KEY is not set: run with  uv run --env-file .env python ...")
     return key
 
 

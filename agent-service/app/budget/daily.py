@@ -6,9 +6,9 @@ backend, scripts) in one round trip. If that estimate (plus this process's
 costs not yet saved) has reached DAILY_BUDGET_USD, the scan takes only the
 deterministic path. DAILY_BUDGET_USD=0 turns the AI steps off.
 
-Each Claude call's usage is added in memory at once and written from one
+Each model call's usage is added in memory at once and written from one
 background task, coalesced per day, so a scan never waits on the database
-in Singapore. Days are UTC dates, like Anthropic's billing.
+in Singapore. Days are UTC dates.
 
 If the check can't reach the database, the scan goes without AI (fail closed).
 """
@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from typing import Literal, TypedDict
 
-from app.llm.claude import CallUsage
+from app.llm.client import CallUsage
 
 log = logging.getLogger(__name__)
 
@@ -82,7 +82,7 @@ class DailyBudget:
     # --- the check, once per scan ---------------------------------------------------------------
 
     async def open_scan(self) -> BudgetCheck:
-        """Count a new scan and say whether it may use Claude."""
+        """Count a new scan and say whether it may use the models."""
         day = self._today()
         delta = zero_delta()
         delta["scans"] = 1
@@ -95,20 +95,20 @@ class DailyBudget:
         return BudgetCheck("ok" if spent < self.limit_usd else "spent")
 
     async def allows(self) -> bool:
-        """Whether today's spend leaves room for Claude, without counting a scan
+        """Whether today's spend leaves room for LLM, without counting a scan
         (for work after a scan, like the 3D model's photo pick). False if unknown."""
         day = self._today()
         try:
             saved = await self._add(day, zero_delta())
         except Exception:
-            log.exception("Could not read today's AI spend; skipping the optional Claude call")
+            log.exception("Could not read today's AI spend; skipping the optional model call")
             return False
         return saved + self._unsaved_cost.get(day, 0.0) < self.limit_usd
 
     # --- recording every call -------------------------------------------------------------------
 
     def record(self, usage: CallUsage) -> None:
-        """A Claude call's usage: counted in memory now, written in the background. Never blocks."""
+        """A model call's usage: counted in memory now, written in the background. Never blocks."""
         day = self._today()
         delta = self._queued.setdefault(day, zero_delta())
         delta["input_tokens"] += usage.prompt_tokens

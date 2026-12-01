@@ -10,7 +10,7 @@ from langgraph.types import Command
 from app.budget.scan import empty_usage
 from app.graph.build import compile_graph
 from app.graph.routing import route_after_verify
-from app.llm.claude import HAIKU, SONNET, CallUsage
+from app.llm.client import LUNA, SOL, CallUsage
 from app.llm.research import Research, ResearchReport, ResearchRequest
 from app.verify.judge import Verdict
 from app.verify.rules import CategoryNorm
@@ -19,7 +19,7 @@ from tests.test_graph import CONFIG, START, Run, drive
 from tests.test_graph_research import SPEC_URL, found
 
 OTHER_URL = "https://other.test/desks/oak-desk"  # names no model
-JUDGE_USAGE = CallUsage(SONNET, input_tokens=1500, output_tokens=60, cost_usd=0.0036, duration_ms=1200)
+JUDGE_USAGE = CallUsage(SOL, input_tokens=1500, output_tokens=60, cost_usd=0.0036, duration_ms=1200)
 BOX = {"shape": "box", "length_mm": 1200.0, "width_mm": 600.0, "height_mm": 750.0}
 
 
@@ -141,10 +141,10 @@ def test_variant_judge_yes_uses_the_source_at_a_lower_base():
     assert first.interrupt is not None and first.interrupt["dims"] == BOX
     assert first.interrupt["confidence"] == pytest.approx(0.5) and first.interrupt["confidence_level"] == "low"
     assert len(web.judge_questions) == 1 and web.judge_questions[0].source_url == OTHER_URL  # type: ignore[union-attr]
-    assert "Asking the judge (Sonnet): is other.test about this exact product?" in first.summaries("tool_call")
+    assert "Asking the judge (Sol): is other.test about this exact product?" in first.summaries("tool_call")
     judged = next(e for e in first.events if e["summary"].startswith("Judge: yes"))
     assert judged["cost_usd_estimate"] == pytest.approx(0.0036)
-    assert state["usage"]["llm_calls"] == 3  # Haiku, research, the judge
+    assert state["usage"]["llm_calls"] == 3  # Luna, research, the judge
 
 
 def test_variant_judge_no_rejects_the_source():
@@ -169,11 +169,11 @@ def test_packed_judge_decides_words_near_the_quote():
     web = FakeWeb([page(product_page())])
     text = "W-100 desk. Shipping carton and assembly guide. Size: 1200 x 600 x 750 mm. Oak."
     web.research_result = research_answer(found(width=1200, depth=600, height=750), texts={SPEC_URL: text})
-    web.judge_answers = {"packed": [Verdict("assembled", "The desk's own size.", CallUsage(HAIKU, cost_usd=0.0002))]}
+    web.judge_answers = {"packed": [Verdict("assembled", "The desk's own size.", CallUsage(LUNA, cost_usd=0.0002))]}
     first, _ = run(web)
     assert first.interrupt is not None and first.interrupt["dims"] == BOX
     assert first.interrupt["confidence"] == pytest.approx(0.75)  # no warning left
-    assert any(s.startswith("Asking the judge (Haiku): assembled or packed size?") for s in first.summaries("tool_call"))
+    assert any(s.startswith("Asking the judge (Luna): assembled or packed size?") for s in first.summaries("tool_call"))
 
 
 def test_no_judge_calls_once_the_cost_cap_is_reached():
@@ -211,7 +211,7 @@ def test_the_title_is_classified_once_and_a_plausible_size_keeps_its_score():
     web.norms = FakeNorms(DESK, answer="desk")
     first, state = run(web)
     assert web.norms.titles == ["Oak desk 120"]
-    assert "Classifying the product (Haiku): “Oak desk 120”" in first.summaries("tool_call")
+    assert "Classifying the product (Luna): “Oak desk 120”" in first.summaries("tool_call")
     assert "Category: desk" in first.summaries("tool_result")
     assert "Size is plausible for a desk" in first.summaries("decision")
     assert first.interrupt is not None and first.interrupt["confidence"] == pytest.approx(0.9)

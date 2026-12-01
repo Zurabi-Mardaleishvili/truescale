@@ -5,7 +5,7 @@ from typing import Any
 
 from app.budget.scan import ScanCaps, empty_usage
 from app.graph.nodes.research import merge, to_candidates
-from app.llm.claude import SONNET, CallUsage, Claude
+from app.llm.client import SOL, CallUsage, LLM
 from app.llm.diagram import DiagramAnswer, DiagramReading, to_reading
 from app.llm.extract import LlmEvent
 from app.llm.research import DIAGRAM_PROMPT, SYSTEM_PROMPT, TOOL_NAME, ResearchCandidate, earlier_text, research_dimensions
@@ -14,13 +14,13 @@ from app.tools.urls import same_page_key
 from app.verify.assess import check_candidate, decide
 from app.verify.confidence import DIAGRAM_ID, DIAGRAM_STORE, source_base
 from app.verify.rules import corroborated, is_external, unit_assumed
-from tests.claude_fakes import FakeAnthropic
+from tests.llm_fakes import FakeOpenAI, call_item
 from tests.test_research import URL, report, request, search, turn
 
 IMAGE = "https://cdn.shop.test/files/etd2-dimensions.png"
 PHOTO = "https://cdn.shop.test/files/etd2.jpg"
 MAKER_PAGE = "https://maker.test/etd2"
-USAGE = CallUsage(SONNET, input_tokens=2500, output_tokens=300, cost_usd=0.008, duration_ms=4000)
+USAGE = CallUsage(SOL, input_tokens=2500, output_tokens=300, cost_usd=0.008, duration_ms=4000)
 EVIDENCE = "W 1200; D 600; H 1080"
 TEXT = "W 1200\nD 600\nH 1080\nAll dimensions in mm"
 
@@ -50,14 +50,18 @@ def diagram_candidate(url: str = IMAGE, evidence: str = EVIDENCE, method: str = 
             "match": "exact", "note": ""}
 
 
-def read_call(url: str = IMAGE, block_id: str = "toolu_d1") -> dict[str, Any]:
-    return {"type": "tool_use", "id": block_id, "name": READ_DIAGRAM_TOOL["name"], "input": {"image_url": url}}
+def read_call(url: str = IMAGE, call_id: str = "call_d1") -> dict[str, Any]:
+    return call_item({"image_url": url}, name=READ_DIAGRAM_TOOL["name"], call_id=call_id)
 
 
-def run(fake: FakeAnthropic, reader: Reader | None, **changes: Any):
+def last_output(sent: dict[str, Any]) -> str:
+    return next(i for i in reversed(sent["input"]) if i.get("type") == "function_call_output")["output"]
+
+
+def run(fake: FakeOpenAI, reader: Reader | None, **changes: Any):
     events: list[LlmEvent] = []
     changes.setdefault("images", (PHOTO, IMAGE))
-    result = asyncio.run(research_dimensions(Claude(fake), request(read_diagram=reader, **changes), events.append))
+    result = asyncio.run(research_dimensions(LLM(fake), request(read_diagram=reader, **changes), events.append))
     return result, events
 
 
@@ -65,22 +69,22 @@ def run(fake: FakeAnthropic, reader: Reader | None, **changes: Any):
 
 
 def test_the_tool_and_its_prompt_only_come_with_the_flag():
-    fake = FakeAnthropic(turn(report([])), turn(report([])))
+    fake = FakeOpenAI(turn(report([])), turn(report([])))
     run(fake, None)
     run(fake, Reader())
     without, with_reader = fake.requests
     assert READ_DIAGRAM_TOOL["name"] not in [t.get("name") for t in without["tools"]]
-    assert without["system"][0]["text"] == SYSTEM_PROMPT and PHOTO not in without["messages"][0]["content"]
+    assert without["instructions"] == SYSTEM_PROMPT and PHOTO not in without["input"][0]["content"]
     names = [t.get("name") for t in with_reader["tools"]]
     assert names[-2:] == [READ_DIAGRAM_TOOL["name"], TOOL_NAME]
-    assert with_reader["system"][0]["text"] == SYSTEM_PROMPT + DIAGRAM_PROMPT
-    assert f"- {PHOTO}\n- {IMAGE}" in with_reader["messages"][0]["content"]
-    assert "read_dimension_diagram: up to 3 images" in with_reader["messages"][0]["content"]
+    assert with_reader["instructions"] == SYSTEM_PROMPT + DIAGRAM_PROMPT
+    assert f"- {PHOTO}\n- {IMAGE}" in with_reader["input"][0]["content"]
+    assert "read_dimension_diagram: up to 3 images" in with_reader["input"][0]["content"]
 
 
 def test_a_read_drawing_becomes_a_diagram_candidate_and_its_call_is_counted():
     reader = Reader()
-    fake = FakeAnthropic(turn(read_call()), turn(report([diagram_candidate()])))
+    fake = FakeOpenAI(turn(read_call()), turn(report([diagram_candidate()])))
     result, events = run(fake, reader)
     assert result.outcome == "found" and reader.calls == [IMAGE]
     assert result.candidates[0].method == "diagram"
@@ -89,41 +93,41 @@ def test_a_read_drawing_becomes_a_diagram_candidate_and_its_call_is_counted():
     assert result.texts == {IMAGE: TEXT}  # the store page's own text was never read in this run
     assert result.diagram_pages == {IMAGE: URL}
     assert result.log["diagrams"] == [IMAGE]
-    tool_result = fake.requests[1]["messages"][-1]["content"][0]
-    assert not tool_result["is_error"] and EVIDENCE in tool_result["content"]
+    output = last_output(fake.requests[1])
+    assert not output.startswith("Error:") and EVIDENCE in output
     texts = [e.summary for e in events]
-    assert any(s.startswith("Reading a dimension drawing (Sonnet)") for s in texts)
+    assert any(s.startswith("Reading a dimension drawing (Sol)") for s in texts)
     assert "Drawing read: width 1200 mm, depth 600 mm, height 1080 mm" in texts
 
 
 def test_a_diagram_candidate_needs_an_image_read_in_this_run():
     reader = Reader()
-    seen = turn(*search(urls=(IMAGE,)), report([diagram_candidate()]), searches=1)  # seen in a search, never read
-    fake = FakeAnthropic(seen, turn(report([])))
+    seen = turn(search(urls=(IMAGE,)), report([diagram_candidate()]))  # seen in a search, never read
+    fake = FakeOpenAI(seen, turn(report([])))
     result, _ = run(fake, reader)
-    feedback = fake.requests[1]["messages"][-1]["content"][0]["content"]
+    feedback = last_output(fake.requests[1])
     assert "needs an image you read with read_dimension_diagram" in feedback and result.candidates == []
 
 
 def test_a_read_image_must_be_reported_as_a_diagram():
-    fake = FakeAnthropic(turn(read_call()), turn(report([diagram_candidate(method="retailer_page")])), turn(report([])))
+    fake = FakeOpenAI(turn(read_call()), turn(report([diagram_candidate(method="retailer_page")])), turn(report([])))
     run(fake, Reader())
-    assert "is an image you read: use method diagram" in fake.requests[2]["messages"][-1]["content"][0]["content"]
+    assert "is an image you read: use method diagram" in last_output(fake.requests[2])
 
 
 def test_a_misquoted_drawing_is_rejected_by_the_report_check():
-    fake = FakeAnthropic(turn(read_call()), turn(report([diagram_candidate(evidence="W 1200; D 600; H 1080 mm")])),
+    fake = FakeOpenAI(turn(read_call()), turn(report([diagram_candidate(evidence="W 1200; D 600; H 1080 mm")])),
                          turn(report([])))
     run(fake, Reader())
-    assert "is not in the text of" in fake.requests[2]["messages"][-1]["content"][0]["content"]
+    assert "is not in the text of" in last_output(fake.requests[2])
 
 
 def test_no_read_when_the_scan_cap_is_reached():
     reader = Reader()
-    fake = FakeAnthropic(turn(read_call()))  # this turn alone costs about $0.003
+    fake = FakeOpenAI(turn(read_call()))  # this turn alone costs about $0.003
     result, _ = run(fake, reader, caps=ScanCaps(max_cost_usd=0.002), usage=empty_usage())
     assert reader.calls == [] and result.outcome == "cap"
-    assert "No budget left to read images" in result.messages[-1]["content"][0]["content"]
+    assert "No budget left to read images" in result.messages[-1]["output"]
 
 
 def test_later_rounds_hear_which_images_were_read():
@@ -133,7 +137,7 @@ def test_later_rounds_hear_which_images_were_read():
 
 def test_no_tool_once_the_scan_read_its_images():
     earlier = {"searches": [], "reads": [], "rendered": False, "diagrams": ["a", "b", "c"]}
-    fake = FakeAnthropic(turn(report([])))
+    fake = FakeOpenAI(turn(report([])))
     run(fake, Reader(), earlier=earlier)
     assert READ_DIAGRAM_TOOL["name"] not in [t.get("name") for t in fake.requests[0]["tools"]]
 
@@ -236,13 +240,13 @@ class SlowReader(Reader):
 
 
 def test_a_vision_timeout_uses_up_the_scans_time():
-    fake = FakeAnthropic(turn(read_call()))
+    fake = FakeOpenAI(turn(read_call()))
     result, events = run(fake, SlowReader())
     assert result.outcome == "cap" and "time" in result.reason
     assert "The dimension drawing reader ran out of time" in [e.summary for e in events]
 
 
 def test_a_refused_image_is_not_announced_as_read():
-    fake = FakeAnthropic(turn(read_call("https://evil.test/x.png")), turn(report([])))
+    fake = FakeOpenAI(turn(read_call("https://evil.test/x.png")), turn(report([])))
     _, events = run(fake, Reader())
     assert not any(e.summary.startswith("Reading a dimension drawing") for e in events)

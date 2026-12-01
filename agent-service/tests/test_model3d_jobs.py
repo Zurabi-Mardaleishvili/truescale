@@ -9,12 +9,12 @@ import numpy as np
 import pytest
 
 from app.graph import retry
-from app.llm.claude import Claude
+from app.llm.client import LLM
 from app.model3d import jobs as mj
 from app.model3d.providers.base import QUOTA, ProviderError
 from app.observability.trace import TraceSink
 from app.storage.supabase import StorageError
-from tests.claude_fakes import FakeAnthropic, message
+from tests.llm_fakes import FakeOpenAI, text_answer
 from tests.fakes import MemoryStore
 from tests.model_fakes import FakeFiles, FakeProvider, fetch, load
 
@@ -31,13 +31,13 @@ def no_backoff(monkeypatch):
 class World:
     """A MemoryStore with published scans, and ModelJobs wired to fakes."""
 
-    def __init__(self, provider: FakeProvider | None = None, claude: Claude | None = None, **options: Any) -> None:
+    def __init__(self, provider: FakeProvider | None = None, llm: LLM | None = None, **options: Any) -> None:
         self.store = MemoryStore()
         self.files = FakeFiles()
         self.provider = provider or FakeProvider()
         self.jobs_by_scan: dict[str, mj.ModelJob] = {}
         self.sink = TraceSink(self.store.save_trace_events)
-        self.claude = claude
+        self.llm = llm
         self.options = options
 
     def start(self) -> mj.ModelJobs:
@@ -48,7 +48,7 @@ class World:
 
         return mj.ModelJobs(
             store=self.store, files=self.files, provider=self.provider, sink=self.sink, load_job=load_job,
-            claude=self.claude, fetch=fetch, photo_client=httpx.AsyncClient, **self.options,
+            llm=self.llm, fetch=fetch, photo_client=httpx.AsyncClient, **self.options,
         )
 
     async def scan(
@@ -346,13 +346,12 @@ def test_stale_cleanup_never_raises():
 
 
 def pick(number: int):
-    return message([{"type": "text", "text": json.dumps({"photo": number, "reason": "white background"})}],
-                   stop_reason="end_turn")
+    return text_answer(json.dumps({"photo": number, "reason": "white background"}), stop="end_turn")
 
 
-def test_haiku_pick_is_added_to_the_scan_totals():
-    fake = FakeAnthropic(pick(2))
-    world = World(claude=Claude(fake), max_scan_usd=0.10)
+def test_luna_pick_is_added_to_the_scan_totals():
+    fake = FakeOpenAI(pick(2))
+    world = World(llm=LLM(fake), max_scan_usd=0.10)
     ids: list[str] = []
 
     async def body(jobs):
@@ -363,12 +362,12 @@ def test_haiku_pick_is_added_to_the_scan_totals():
     row = world.row(ids[0])
     assert row["model_source_image"] == OTHER
     assert row["cost_usd_estimate"] > 0 and row["input_tokens"] > 0
-    assert any("Haiku's pick" in summary for _, summary in world.events(ids[0]))
+    assert any("Luna's pick" in summary for _, summary in world.events(ids[0]))
 
 
-def test_no_haiku_when_the_scan_is_near_its_cap():
-    fake = FakeAnthropic()
-    world = World(claude=Claude(fake), max_scan_usd=0.10)
+def test_no_luna_when_the_scan_is_near_its_cap():
+    fake = FakeOpenAI()
+    world = World(llm=LLM(fake), max_scan_usd=0.10)
     ids: list[str] = []
 
     async def body(jobs):

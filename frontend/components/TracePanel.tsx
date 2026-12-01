@@ -32,8 +32,8 @@ const NODE_LABELS: Record<string, { label: string; hint?: string }> = {
   recall: { label: "Saved results", hint: "confirmed sizes from earlier scans" },
   fetch_page: { label: "Fetch the page" },
   parse_structured: { label: "Read the product data", hint: "store data, page text" },
-  research_agent: { label: "Research the web", hint: "Claude Sonnet" },
-  verifier: { label: "Verify the numbers", hint: "rules + Claude judge" },
+  research_agent: { label: "Research the web", hint: "GPT-6.1 Sol" },
+  verifier: { label: "Verify the numbers", hint: "rules + AI judge" },
   human_confirm: { label: "Your check" },
   build_fitbox: { label: "Build the Fit Box" },
   publish: { label: "Publish" },
@@ -213,7 +213,7 @@ export function TracePanel({ events, working }: Props) {
             </span>
           )}
           {cost > 0 && (
-            <span className="flex items-center gap-1" title="Estimated Claude cost of this scan so far">
+            <span className="flex items-center gap-1" title="Estimated AI cost of this scan so far">
               <CoinIcon className="size-4" />
               {formatCost(cost)}
             </span>

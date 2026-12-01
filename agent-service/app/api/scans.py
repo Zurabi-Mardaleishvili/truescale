@@ -91,7 +91,7 @@ DemoReplayHeader = Annotated[str, Header(alias="x-demo-replay")]
 
 
 def live(scans: ScanService | None) -> ScanService:
-    """The scan service, or 503 in replay-only mode (no database, no Claude)."""
+    """The scan service, or 503 in replay-only mode (no database, no LLM)."""
     if scans is None:
         raise HTTPException(status_code=503, detail=OFFLINE_DETAIL)
     return scans

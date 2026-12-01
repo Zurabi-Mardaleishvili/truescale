@@ -28,7 +28,8 @@ def tool(render_results=None) -> tuple[RenderPageTool, list[str]]:
 
 def test_schema():
     assert RENDER_PAGE_TOOL["name"] == "render_page"
-    assert RENDER_PAGE_TOOL["input_schema"]["required"] == ["url"]
+    assert RENDER_PAGE_TOOL["parameters"]["required"] == ["url"]
+    assert RENDER_PAGE_TOOL["type"] == "function" and RENDER_PAGE_TOOL["strict"] is True
 
 
 def test_only_the_scans_own_page():

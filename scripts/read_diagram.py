@@ -1,4 +1,4 @@
-"""Live check: read the sizes printed on product images with read_dimension_diagram (Sonnet vision).
+"""Live check: read the sizes printed on product images with read_dimension_diagram (Sol vision).
 
 Usage (PowerShell, from agent-service/):
     uv run --env-file .env python ../scripts/read_diagram.py https://cdn.example.com/desk-dimensions.png
@@ -7,13 +7,13 @@ Usage (PowerShell, from agent-service/):
 
 Each argument is an image URL (downloaded through safe_fetch_bytes: SSRF guard,
 https only) or a local file (read from disk). The image is downscaled to 1500 px
-on its long edge and Sonnet is called once per image, for real. Prints what is
+on its long edge and Sol is called once per image, for real. Prints what is
 printed on the image, the candidates (method "diagram"), what the verifier would
 say about the unit, the evidence quote, and the call's usage and estimated cost.
 
 --expect compares the overall sizes with known values in mm (each side's error
 in mm and %). Writes nothing to the database: the calls are not counted in
-daily_usage. Needs only ANTHROPIC_API_KEY.
+daily_usage. Needs only OPENAI_API_KEY.
 """
 
 import argparse
@@ -25,7 +25,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "agent-service"))
 
-from app.llm.claude import Claude, UsageTracker, make_client, usage_line  # noqa: E402
+from app.llm.client import LLM, UsageTracker, make_client, usage_line  # noqa: E402
 from app.llm.diagram import DiagramError, DiagramReading, read_dimension_diagram, read_image  # noqa: E402
 from app.verify.rules import quote_in_source, unit_assumed  # noqa: E402
 
@@ -62,11 +62,11 @@ def show(reading: DiagramReading, expected: dict[str, float]) -> None:
             print(f"  expected {axis} {want:g} mm: read {got:g} mm, error {got - want:+g} mm ({(got - want) / want:+.1%})")
 
 
-async def read_one(claude: Claude, source: str, product: str | None) -> DiagramReading:
+async def read_one(llm: LLM, source: str, product: str | None) -> DiagramReading:
     path = Path(source)
     if not source.lower().startswith(("http://", "https://")) and path.is_file():
-        return await read_image(claude, path.resolve().as_uri(), path.read_bytes(), product, timeout_s=60)
-    return await read_dimension_diagram(claude, source, product, timeout_s=60)
+        return await read_image(llm, path.resolve().as_uri(), path.read_bytes(), product, timeout_s=60)
+    return await read_dimension_diagram(llm, source, product, timeout_s=60)
 
 
 async def main() -> None:
@@ -75,19 +75,19 @@ async def main() -> None:
     parser.add_argument("--product", help="the product's name and model, to pick its sizes from a size table")
     parser.add_argument("--expect", help="known sizes in mm, e.g. width=1200,depth=600,height=750 (same for every image)")
     args = parser.parse_args()
-    if not os.environ.get("ANTHROPIC_API_KEY"):
-        sys.exit("ANTHROPIC_API_KEY is not set: run with uv run --env-file .env")
+    if not os.environ.get("OPENAI_API_KEY"):
+        sys.exit("OPENAI_API_KEY is not set: run with uv run --env-file .env")
 
     tracker = UsageTracker()
-    client = make_client(os.environ["ANTHROPIC_API_KEY"])
-    claude = Claude(client, on_usage=[tracker.record])
+    client = make_client(os.environ["OPENAI_API_KEY"])
+    llm = LLM(client, on_usage=[tracker.record])
     expected = parse_expected(args.expect)
     try:
         for source in args.images:
             print(f"\n{source}")
             calls_before = len(tracker.calls)
             try:
-                show(await read_one(claude, source, args.product), expected)
+                show(await read_one(llm, source, args.product), expected)
             except (DiagramError, TimeoutError) as exc:
                 print(f"  couldn't read it: {exc or type(exc).__name__}")
             if len(tracker.calls) > calls_before:

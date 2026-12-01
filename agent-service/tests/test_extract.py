@@ -1,14 +1,14 @@
-"""Haiku extraction from page text, with the Anthropic client faked."""
+"""Luna extraction from page text, with the OpenAI client faked."""
 
 import asyncio
 
-import anthropic
 import httpx
+import openai
 import pytest
 from pydantic import ValidationError
 
 from app.config import ModelPrice
-from app.llm.claude import HAIKU, Claude
+from app.llm.client import LUNA, LLM
 from app.llm.extract import (
     MAX_LLM_CHARS,
     SYSTEM_PROMPT,
@@ -21,9 +21,9 @@ from app.llm.extract import (
     trim_for_llm,
     extract_dimensions,
 )
-from tests.claude_fakes import FakeAnthropic, message, tool_call
+from tests.llm_fakes import FakeOpenAI, refusal_item, response, text_item, tool_call
 
-PRICES = {HAIKU: ModelPrice(input=0.1, output=0.5, cache_write_5m=0.125, cache_write_1h=0.2, cache_read=0.01)}
+PRICES = {LUNA: ModelPrice(input=0.1, output=0.5, cache_write=0.125, cache_read=0.01)}
 PAGE = "Wardrobe IS0012\nსიმაღლე: 170 სმ\nსიგანე: 60 სმ\nსიღრმე: 42.5 სმ\nWeight: 40 kg"
 
 
@@ -38,19 +38,19 @@ GOOD = {"dimensions": [
 ]}
 
 
-def run(fake: FakeAnthropic, text: str = PAGE, timeout_s: float = 60.0):
-    return asyncio.run(extract_dimensions(Claude(fake, prices=PRICES), text, timeout_s))
+def run(fake: FakeOpenAI, text: str = PAGE, timeout_s: float = 60.0):
+    return asyncio.run(extract_dimensions(LLM(fake, prices=PRICES), text, timeout_s))
 
 
 # --- the schema --------------------------------------------------------------------------------
 
 
 def test_tool_schema_matches_the_pydantic_model():
-    item = TOOL["input_schema"]["properties"]["dimensions"]["items"]
+    item = TOOL["parameters"]["properties"]["dimensions"]["items"]
     assert set(item["required"]) == set(item["properties"]) == set(FoundDimension.model_fields)
-    assert set(TOOL["input_schema"]["required"]) == set(DimensionReport.model_fields)
-    assert TOOL["strict"] is True
-    assert item["additionalProperties"] is False and TOOL["input_schema"]["additionalProperties"] is False
+    assert set(TOOL["parameters"]["required"]) == set(DimensionReport.model_fields)
+    assert TOOL["strict"] is True and TOOL["type"] == "function"
+    assert item["additionalProperties"] is False and TOOL["parameters"]["additionalProperties"] is False
 
 
 def test_report_converts_to_millimetres():
@@ -116,52 +116,50 @@ def test_long_text_without_sizes_keeps_its_start():
 
 
 def test_valid_answer_in_one_call():
-    fake = FakeAnthropic(tool_call(GOOD, input_tokens=800, output_tokens=90, cache_read_input_tokens=600))
+    fake = FakeOpenAI(tool_call(GOOD, input_tokens=1400, output_tokens=90, cached_tokens=600))
     result = run(fake)
     assert [(d.axis, d.value_mm, d.field) for d in result.dimensions] == [
         ("height", 1700.0, "page text"), ("width", 600.0, "page text"), ("depth", 425.0, "page text"),
     ]
     (request,) = fake.requests
-    assert request["model"] == HAIKU
-    assert request["tools"] == [TOOL] and request["tool_choice"] == TOOL_CHOICE
-    assert request["system"][0]["text"] == SYSTEM_PROMPT and request["system"][0]["cache_control"]
-    assert request["messages"] == [{"role": "user", "content": f"<page_text>\n{PAGE}\n</page_text>"}]
+    assert request["model"] == LUNA
+    assert request["tools"] == [TOOL] and request["tool_choice"] == TOOL_CHOICE == {"type": "function", "name": TOOL_NAME}
+    assert request["instructions"] == SYSTEM_PROMPT
+    assert request["input"] == [{"role": "user", "content": f"<page_text>\n{PAGE}\n</page_text>"}]
     (call,) = result.calls
     assert (call.input_tokens, call.cache_read_tokens, call.output_tokens) == (800, 600, 90)
     (event,) = result.events
     assert (event.kind, event.usage) == ("tool_result", call)
-    assert event.summary == "AI page reader (Haiku) found 3 dimension values in the page text"
+    assert event.summary == "AI page reader (Luna) found 3 dimension values in the page text"
 
 
 def test_empty_answer_is_valid():
-    result = run(FakeAnthropic(tool_call({"dimensions": []})))
+    result = run(FakeOpenAI(tool_call({"dimensions": []})))
     assert result.dimensions == []
     assert len(result.calls) == 1
-    assert result.events[0].summary == "AI page reader (Haiku) found no dimensions in the page text"
+    assert result.events[0].summary == "AI page reader (Luna) found no dimensions in the page text"
 
 
 def test_invalid_answer_is_reprompted_once_with_the_error():
     invented = {"dimensions": [dim("height", 180, "cm", "height: 180 cm")]}
-    fake = FakeAnthropic(tool_call(invented, block_id="toolu_A"), tool_call(GOOD, block_id="toolu_B"))
+    fake = FakeOpenAI(tool_call(invented, call_id="call_A"), tool_call(GOOD, call_id="call_B"))
     result = run(fake)
     assert len(result.dimensions) == 3
     assert len(result.calls) == 2
     first, second = fake.requests
-    assert first["system"] == second["system"] and first["tools"] == second["tools"]  # same cached prefix
-    user, assistant, feedback = second["messages"]
-    assert user == first["messages"][0]
-    assert assistant["role"] == "assistant" and assistant["content"][0].id == "toolu_A"  # echoed unchanged
-    (result_block,) = feedback["content"]
-    assert result_block["type"] == "tool_result" and result_block["tool_use_id"] == "toolu_A"
-    assert result_block["is_error"] is True
-    assert "not in the page text" in result_block["content"]
+    assert first["instructions"] == second["instructions"] and first["tools"] == second["tools"]  # same cached prefix
+    user, call, feedback = second["input"]
+    assert user == first["input"][0]
+    assert call["type"] == "function_call" and call["call_id"] == "call_A"  # the first answer, sent back
+    assert feedback["type"] == "function_call_output" and feedback["call_id"] == "call_A"
+    assert feedback["output"].startswith("Error: ") and "not in the page text" in feedback["output"]
     assert [e.kind for e in result.events] == ["retry", "tool_result"]
     assert [e.usage for e in result.events] == result.calls  # each call reported once
 
 
 def test_second_invalid_answer_gives_up():
     invented = {"dimensions": [dim("height", 180, "cm", "height: 180 cm")]}
-    fake = FakeAnthropic(tool_call(invented), tool_call(invented))
+    fake = FakeOpenAI(tool_call(invented), tool_call(invented))
     result = run(fake)
     assert result.dimensions == []
     assert len(fake.requests) == 2  # never a third call
@@ -170,25 +168,25 @@ def test_second_invalid_answer_gives_up():
 
 
 def test_answer_without_the_tool_is_reprompted_as_text():
-    fake = FakeAnthropic(message([{"type": "text", "text": "No sizes."}], stop_reason="end_turn"), tool_call(GOOD))
+    fake = FakeOpenAI(response([text_item("No sizes.")]), tool_call(GOOD))
     result = run(fake)
     assert len(result.dimensions) == 3
-    feedback = fake.requests[1]["messages"][2]
+    feedback = fake.requests[1]["input"][2]
     assert feedback["role"] == "user" and f"no {TOOL_NAME} call" in feedback["content"]
 
 
 def test_refusal_is_not_retried():
-    fake = FakeAnthropic(message([], stop_reason="refusal"))
+    fake = FakeOpenAI(response([refusal_item()]))
     result = run(fake)
     assert result.dimensions == [] and len(result.calls) == 1
-    assert result.events[0].summary == "AI page reader (Haiku) declined to read this page"
+    assert result.events[0].summary == "AI page reader (Luna) declined to read this page"
     assert result.events[0].usage == result.calls[0]
 
 
 def test_api_error_means_no_dimensions():
-    request = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
-    error = anthropic.APIConnectionError(request=request)
-    result = run(FakeAnthropic(error))
+    request = httpx.Request("POST", "https://api.openai.com/v1/responses")
+    error = openai.APIConnectionError(request=request)
+    result = run(FakeOpenAI(error))
     assert result.dimensions == [] and result.calls == []
     assert result.events[0].kind == "warning"
     assert "unavailable (APIConnectionError)" in result.events[0].summary
@@ -206,9 +204,9 @@ def test_time_limit_covers_both_calls():
             return tool_call({"dimensions": [dim("height", 1, "cm", "not on the page")]})
 
     class Client:
-        messages = SlowSecond()
+        responses = SlowSecond()
 
-    result = asyncio.run(extract_dimensions(Claude(Client(), prices=PRICES), PAGE, timeout_s=0.2))
+    result = asyncio.run(extract_dimensions(LLM(Client(), prices=PRICES), PAGE, timeout_s=0.2))
     assert result.dimensions == [] and len(result.calls) == 1
     assert [e.kind for e in result.events] == ["retry", "warning"]
     assert "ran out of time" in result.events[1].summary

@@ -3,7 +3,7 @@
 - parse_norm: one row of category_norms (or one entry of scripts/norms_draft.yaml),
   checked and turned into a CategoryNorm (app/verify/rules.py).
 - NormsCatalog: every category, loaded once at startup (catalog_from_rows).
-- NormsClassifier.classify: one Haiku call puts a product title (Georgian,
+- NormsClassifier.classify: one Luna call puts a product title (Georgian,
   Russian, English or a mix) into one category. The category list is the
   system prompt, the same for every scan, so it is cached. The answer is a
   structured output whose enum is the category ids plus "unknown"; anything
@@ -21,9 +21,9 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from anthropic import APIError
+from openai import APIError
 
-from app.llm.claude import HAIKU, CallUsage, Claude, ModelProfile
+from app.llm.client import LLM, LUNA, CallUsage, ModelProfile, json_format
 from app.verify.rules import CategoryNorm
 
 log = logging.getLogger(__name__)
@@ -33,7 +33,7 @@ SHAPES = ("box", "cylinder")
 SIDES = ("length", "width", "height", "diameter")
 SHAPE_SIDES = {"box": ("length", "width", "height"), "cylinder": ("diameter", "height")}
 MAX_TITLE = 300
-CLASSIFY_PROFILE = ModelProfile(HAIKU, max_tokens=512, effort="low")
+CLASSIFY_PROFILE = ModelProfile(LUNA, max_tokens=512, effort="low")
 
 _ID = re.compile(r"^[a-z][a-z0-9_]{1,40}$")
 
@@ -191,15 +191,12 @@ def classify_system(norms: Iterable[CategoryNorm]) -> str:
 
 
 def classify_format(ids: Sequence[str]) -> dict[str, Any]:
-    return {
-        "type": "json_schema",
-        "schema": {
-            "type": "object",
-            "properties": {"category": {"type": "string", "enum": [*ids, UNKNOWN]}},
-            "required": ["category"],
-            "additionalProperties": False,
-        },
-    }
+    return json_format("product_category", {
+        "type": "object",
+        "properties": {"category": {"type": "string", "enum": [*ids, UNKNOWN]}},
+        "required": ["category"],
+        "additionalProperties": False,
+    })
 
 
 def clean_title(title: str | None) -> str:
@@ -212,9 +209,8 @@ def classify_prompt(title: str) -> str:
     return f"<product_title>{title}</product_title>"
 
 
-def parse_classification(message: Any, catalog: NormsCatalog) -> str | None:
-    """The category in Haiku's answer: a catalog id or UNKNOWN; None when the answer is neither."""
-    text = next((b.text for b in getattr(message, "content", []) if getattr(b, "type", None) == "text"), "")
+def parse_classification(text: str, catalog: NormsCatalog) -> str | None:
+    """The category in Luna's answer: a catalog id or UNKNOWN; None when the answer is neither."""
     try:
         answer = json.loads(text)
     except ValueError:
@@ -231,10 +227,10 @@ class Classification:
 
 
 class NormsClassifier:
-    """The catalog plus one Haiku call per product title."""
+    """The catalog plus one Luna call per product title."""
 
-    def __init__(self, claude: Claude, catalog: NormsCatalog) -> None:
-        self.claude = claude
+    def __init__(self, llm: LLM, catalog: NormsCatalog) -> None:
+        self.llm = llm
         self.catalog = catalog
 
     def get(self, category_id: str | None) -> CategoryNorm | None:
@@ -245,18 +241,18 @@ class NormsClassifier:
         if not cleaned:
             return Classification(UNKNOWN, "no product title")
         try:
-            reply = await self.claude.create(
+            reply = await self.llm.create(
                 CLASSIFY_PROFILE, [{"role": "user", "content": classify_prompt(cleaned)}],
-                system=self.catalog.system_prompt, output_format=self.catalog.output_format, timeout_s=timeout_s,
+                instructions=self.catalog.system_prompt, output_format=self.catalog.output_format, timeout_s=timeout_s,
             )
         except TimeoutError:
             return Classification(UNKNOWN, "the classifier ran out of time")
         except APIError as exc:
             log.warning("Category classifier call failed: %r", exc)
             return Classification(UNKNOWN, f"the classifier was unavailable ({type(exc).__name__})")
-        if reply.message.stop_reason in ("refusal", "max_tokens"):
-            return Classification(UNKNOWN, f"the classifier gave no answer ({reply.message.stop_reason})", reply.usage)
-        category = parse_classification(reply.message, self.catalog)
+        if reply.stop in ("refusal", "max_tokens"):
+            return Classification(UNKNOWN, f"the classifier gave no answer ({reply.stop})", reply.usage)
+        category = parse_classification(reply.text, self.catalog)
         if category is None:
             return Classification(UNKNOWN, "the classifier's answer wasn't valid", reply.usage)
         return Classification(category, "", reply.usage)

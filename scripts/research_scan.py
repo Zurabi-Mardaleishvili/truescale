@@ -7,11 +7,11 @@ Usage (PowerShell, from agent-service/):
 
 The store page comes from eval/fixtures/<name>.html.gz (the store is never
 fetched by us); render_page returns that fixture's text instead of opening a
-browser. Haiku and Sonnet are called for real (extraction, research agent,
+browser. Luna and Sol are called for real (extraction, research agent,
 verifier judge), with the scan's normal caps; web search and web fetch run on
-Anthropic's side. Prints every trace event as it arrives (what the browser's
+OpenAI's side. Prints every trace event as it arrives (what the browser's
 live trace shows), then the found size, the evidence, the confidence, the
-research rounds and each Claude call's usage and estimated cost.
+research rounds and each model call's usage and estimated cost.
 
 --force-research runs the full graph with the page's dimensions ignored:
 parse_structured still reads the product name, identity and page text, then
@@ -19,11 +19,11 @@ drops every size it found, so research_agent and the verifier do the work.
 The fixture needs a verified size in eval/fixtures/expected.yaml; the run
 ends with each side's error against it, in mm and %. render_page is off (the
 saved page holds the answer); the agent may still read the store's own site
-with web_fetch, and such evidence is marked "(store's own site)".
+with web_search, and such evidence is marked "(store's own site)".
 
 Writes nothing to the database: the run is not counted in daily_usage.
 --dump <dir> saves the research agent's transcripts as JSON for debugging.
-Needs only ANTHROPIC_API_KEY; LANGSMITH_TRACING=true traces the calls too.
+Needs only OPENAI_API_KEY; LANGSMITH_TRACING=true traces the calls too.
 """
 
 import argparse
@@ -49,7 +49,7 @@ from app.graph.context import ScanContext  # noqa: E402
 from app.graph.dims import compare_dims  # noqa: E402
 from app.graph.ingest import analyse_page  # noqa: E402
 from app.graph.nodes.parse import parse_without_dims  # noqa: E402
-from app.llm.claude import Claude, UsageTracker, make_client, usage_line  # noqa: E402
+from app.llm.client import LLM, UsageTracker, make_client, usage_line  # noqa: E402
 from app.llm.extract import extract_dimensions  # noqa: E402
 from app.llm.research import Research, ResearchRequest, research_dimensions  # noqa: E402
 from app.observability.langsmith import env_secrets, setup_tracing  # noqa: E402
@@ -137,7 +137,7 @@ def report(pause: dict[str, Any] | None, state: dict[str, Any], tracker: UsageTr
         print("Evidence (chosen marked *):")
         for c in pause["evidence"]:
             print(evidence_line(c, store))
-    print("\nClaude calls:")
+    print("\nModel calls:")
     for i, call in enumerate(tracker.calls, 1):
         print(f"  {i}. {usage_line(call)}")
     print(f"\nScan usage: {json.dumps(state.get('usage') or {})}")
@@ -155,11 +155,11 @@ async def main(name: str, dump: Path | None, force: bool) -> None:
     tracer = setup_tracing(parse_bool("LANGSMITH_TRACING", os.environ.get("LANGSMITH_TRACING", "false")),
                            env_secrets(os.environ))
     client = make_client(api_key(), tracer)
-    claude = Claude(client, on_usage=[tracker.record])
+    llm = LLM(client, on_usage=[tracker.record])
     runs: list[Research] = []
 
     async def research(request: ResearchRequest, on_event: Any) -> Research:
-        result = await research_dimensions(claude, request, on_event)
+        result = await research_dimensions(llm, request, on_event)
         runs.append(result)
         return result
 
@@ -171,8 +171,8 @@ async def main(name: str, dump: Path | None, force: bool) -> None:
 
     context = ScanContext(
         fetch=FixtureLibrary().fetch, upload_glb=no_upload, save_result=no_save, caps=ScanCaps(),
-        extract_with_llm=lambda text, timeout_s: extract_dimensions(claude, text, timeout_s),
-        render=None if force else fixture_render(name, meta), research=research, judge=Judge(claude),
+        extract_with_llm=lambda text, timeout_s: extract_dimensions(llm, text, timeout_s),
+        render=None if force else fixture_render(name, meta), research=research, judge=Judge(llm),
     )
     url = meta["url"]
     start = {"scan_id": f"script-{name}", "url": url, "canonical_url": canonical_url(url), "research_rounds": 0, "llm_allowed": True}
@@ -225,9 +225,9 @@ def transcript(result: Research) -> dict[str, Any]:
 
 def api_key() -> str:
     """The key from the environment (uv's --env-file); never printed."""
-    key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+    key = os.environ.get("OPENAI_API_KEY", "").strip()
     if not key:
-        sys.exit("ANTHROPIC_API_KEY is not set: run with  uv run --env-file .env python ...")
+        sys.exit("OPENAI_API_KEY is not set: run with  uv run --env-file .env python ...")
     return key
 
 

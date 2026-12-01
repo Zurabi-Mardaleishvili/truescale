@@ -9,7 +9,7 @@ from app.budget.daily import DailyDelta
 from app.budget.scan import ScanUsage
 from app.db.queries import TraceEvent
 from app.graph.context import PublishedScan, ScanContext
-from app.llm.claude import CallUsage
+from app.llm.client import CallUsage
 from app.llm.extract import Extraction, LlmEvent
 from app.llm.research import Research, ResearchRequest
 from app.rag.confirmations import PastConfirmation, complete_dims
@@ -21,7 +21,7 @@ from app.tools.jsonld import Dimension
 from app.tools.safe_fetch import FetchResult
 
 PRODUCT_URL = "https://shop.test/products/wardrobe?utm_source=x"
-CLASSIFY_USAGE = CallUsage("claude-haiku-5-5", input_tokens=40, output_tokens=12, cache_read_tokens=2500,
+CLASSIFY_USAGE = CallUsage("gpt-6-luna", input_tokens=40, output_tokens=12, cache_read_tokens=2500,
                            cost_usd=0.0004, duration_ms=500)
 
 
@@ -87,13 +87,13 @@ class FakeWeb:
         self.uploads: list[tuple[str, bytes]] = []
         self.published: list[PublishedScan] = []
         self.save_error: Exception | None = None
-        self.llm_dims: list[Dimension] = []  # what the Haiku stand-in returns
+        self.llm_dims: list[Dimension] = []  # what the Luna stand-in returns
         self.llm_calls: list[str] = []
         self.llm_timeouts: list[float] = []
-        self.llm_usage = CallUsage("claude-haiku-5-5", input_tokens=900, output_tokens=120, cost_usd=0.00015, duration_ms=800)
+        self.llm_usage = CallUsage("gpt-6-luna", input_tokens=900, output_tokens=120, cost_usd=0.00015, duration_ms=800)
         self._renders = list(renders) if renders is not None else None
         self.rendered: list[str] = []
-        # The research agent stand-in: None means switched off (no Claude); else called with the request.
+        # The research agent stand-in: None means switched off (no LLM); else called with the request.
         self.research_result: Callable[[ResearchRequest], Research] | None = None
         self.research_requests: list[ResearchRequest] = []
         self.research_events: list[LlmEvent] = []  # what the stand-in reports while it "runs"
@@ -132,10 +132,10 @@ class FakeWeb:
         return result
 
     async def extract_with_llm(self, text: str, timeout_s: float) -> Extraction:
-        """One Haiku call's worth of usage and a tool_result event, like the real extractor."""
+        """One Luna call's worth of usage and a tool_result event, like the real extractor."""
         self.llm_calls.append(text)
         self.llm_timeouts.append(timeout_s)
-        summary = f"AI page reader (Haiku) found {len(self.llm_dims)} dimension values in the page text"
+        summary = f"AI page reader (Luna) found {len(self.llm_dims)} dimension values in the page text"
         return Extraction(list(self.llm_dims), [self.llm_usage], [LlmEvent("tool_result", summary, self.llm_usage)])
 
     async def research(self, request: ResearchRequest, on_event: Callable[[LlmEvent], None]) -> Research:

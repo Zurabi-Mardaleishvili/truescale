@@ -1,7 +1,7 @@
-"""research_agent: Sonnet looks for the size on the web when the page didn't give a complete Fit Box (plan 3.1).
+"""research_agent: Sol looks for the size on the web when the page didn't give a complete Fit Box (plan 3.1).
 
 Skipped (with a trace event) when today's AI budget is used up, when the
-scan already reached a cap, or when no Claude is configured; the scan then
+scan already reached a cap, or when no LLM is configured; the scan then
 goes on with what the page gave, and the user enters the rest.
 
 The agent's candidates become evidence-panel candidates (method "research";

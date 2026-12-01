@@ -33,7 +33,7 @@ from tests.model_fakes import fetch as fetch_photo
 CODE = "test-code"
 HEADERS = {"x-access-code": CODE}
 FAKE_ENV = {
-    "ANTHROPIC_API_KEY": "x",
+    "OPENAI_API_KEY": "x",
     "DATABASE_URL": "postgresql://u:p@127.0.0.1:1/db",
     "SUPABASE_URL": "https://abc.supabase.co",
     "SUPABASE_SECRET_KEY": "sb_secret_x",
@@ -420,7 +420,7 @@ def test_cleanup_errors_never_stop_startup():
     assert asyncio.run(fail_stale_scans(Broken())) == []
 
 
-# --- Claude usage and the daily budget ----------------------------------------------------
+# --- LLM usage and the daily budget ----------------------------------------------------
 
 
 NO_DIMS_PAGE = "<html><body><p>A lovely chair in oak.</p></body></html>"

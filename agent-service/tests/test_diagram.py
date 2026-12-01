@@ -8,10 +8,10 @@ from typing import Any
 
 import httpx
 import pytest
-from anthropic import APIStatusError
+from openai import APIStatusError
 from PIL import Image
 
-from app.llm.claude import SONNET, CallUsage, Claude
+from app.llm.client import LLM, SOL, CallUsage, json_format
 from app.llm.diagram import (
     ANSWER_SCHEMA,
     LONG_EDGE_PX,
@@ -29,7 +29,7 @@ from app.safety.ssrf import BlockedURL
 from app.tools.diagram_tool import MAX_READS, READ_DIAGRAM_TOOL, DiagramTool, format_reading
 from app.tools.safe_fetch import BytesResult, FetchError
 from app.verify.rules import quote_in_source
-from tests.claude_fakes import FakeAnthropic, message
+from tests.llm_fakes import FakeOpenAI, text_answer
 
 IMAGE = "https://cdn.shop.test/files/desk-dimensions.png"
 STORE = "https://shop.test/products/desk"
@@ -57,9 +57,9 @@ def answer(**changes: Any) -> dict[str, Any]:
     return base
 
 
-def reply(data: dict[str, Any] | str, stop_reason: str = "end_turn") -> Any:
+def reply(data: dict[str, Any] | str, stop: str = "end") -> Any:
     text = data if isinstance(data, str) else json.dumps(data)
-    return message([{"type": "text", "text": text}], stop_reason=stop_reason, model=SONNET, input_tokens=2500, output_tokens=300)
+    return text_answer(text, stop=stop, model=SOL, input_tokens=2500, output_tokens=300)
 
 
 def fake_fetch(body: bytes = b"", status: int = 200, content_type: str = "image/png", error: Exception | None = None):
@@ -75,10 +75,10 @@ def fake_fetch(body: bytes = b"", status: int = 200, content_type: str = "image/
     return fetch
 
 
-def read(fake: FakeAnthropic, fetch=None, **kwargs: Any) -> DiagramReading:
+def read(fake: FakeOpenAI, fetch=None, **kwargs: Any) -> DiagramReading:
     async def main() -> DiagramReading:
         async with httpx.AsyncClient() as client:
-            return await read_dimension_diagram(Claude(fake), IMAGE, PRODUCT, 30.0, client=client,
+            return await read_dimension_diagram(LLM(fake), IMAGE, PRODUCT, 30.0, client=client,
                                                 fetch=fetch or fake_fetch(png(2400, 1600)), **kwargs)
 
     return asyncio.run(main())
@@ -178,40 +178,40 @@ def test_an_ordinary_photo_gives_no_candidates():
 # --- one read ----------------------------------------------------------------------------------------
 
 
-def test_the_request_sends_a_downscaled_jpeg_to_sonnet_with_the_schema():
-    fake = FakeAnthropic(reply(answer()))
+def test_the_request_sends_a_downscaled_jpeg_to_sol_with_the_schema():
+    fake = FakeOpenAI(reply(answer()))
     fetch = fake_fetch(png(3000, 1500))
     reading = read(fake, fetch)
     sent = fake.requests[0]
-    assert sent["model"] == SONNET and "temperature" not in sent and "tool_choice" not in sent
-    assert sent["output_config"]["format"] == {"type": "json_schema", "schema": ANSWER_SCHEMA}
-    assert sent["system"][0]["text"] == SYSTEM_PROMPT
-    image, text = sent["messages"][0]["content"]
-    assert image["source"]["media_type"] == "image/jpeg"
-    with Image.open(io.BytesIO(base64.b64decode(image["source"]["data"]))) as sent_image:
+    assert sent["model"] == SOL and "temperature" not in sent and "tool_choice" not in sent
+    assert sent["text"]["format"] == json_format("diagram_reading", ANSWER_SCHEMA)
+    assert sent["instructions"] == SYSTEM_PROMPT
+    image, text = sent["input"][0]["content"]
+    assert image["type"] == "input_image" and image["image_url"].startswith("data:image/jpeg;base64,")
+    with Image.open(io.BytesIO(base64.b64decode(image["image_url"].split(",", 1)[1]))) as sent_image:
         assert sent_image.size == (LONG_EDGE_PX, 750)
     assert "Acme W-100 desk" in text["text"]
     assert fetch.seen[0][0] == IMAGE  # type: ignore[attr-defined]
     assert [c["value_mm"] for c in reading.candidates] == [1200.0, 600.0, 750.0]
-    assert reading.usage is not None and reading.usage.model == SONNET and reading.usage.cost_usd > 0
+    assert reading.usage is not None and reading.usage.model == SOL and reading.usage.cost_usd > 0
 
 
-@pytest.mark.parametrize("bad", [reply("not json"), reply(answer(), stop_reason="refusal"),
-                                 reply({"is_drawing": True}), reply(answer(), stop_reason="max_tokens")])
+@pytest.mark.parametrize("bad", [reply("not json"), reply(answer(), stop="refusal"),
+                                 reply({"is_drawing": True}), reply(answer(), stop="max_tokens")])
 def test_a_billed_call_without_a_valid_answer_carries_its_usage(bad):
     with pytest.raises(DiagramUsageError) as caught:
-        read(FakeAnthropic(bad))
-    assert caught.value.usage.model == SONNET
+        read(FakeOpenAI(bad))
+    assert caught.value.usage.model == SOL
 
 
 def test_an_api_error_is_a_diagram_error():
     error = APIStatusError("overloaded", response=httpx.Response(529, request=httpx.Request("POST", "https://x")), body=None)
     with pytest.raises(DiagramError, match="unavailable"):
-        read(FakeAnthropic(error))
+        read(FakeOpenAI(error))
 
 
-def test_a_failed_download_makes_no_claude_call():
-    fake = FakeAnthropic()
+def test_a_failed_download_makes_no_model_call():
+    fake = FakeOpenAI()
     with pytest.raises(DiagramError):
         read(fake, fake_fetch(error=BlockedURL("private")))
     assert fake.requests == []
@@ -220,7 +220,7 @@ def test_a_failed_download_makes_no_claude_call():
 # --- the agent's tool ---------------------------------------------------------------------------------
 
 
-USAGE = CallUsage(SONNET, input_tokens=2500, output_tokens=300, cost_usd=0.008, duration_ms=4000)
+USAGE = CallUsage(SOL, input_tokens=2500, output_tokens=300, cost_usd=0.008, duration_ms=4000)
 
 
 def reading_for(url: str, **changes: Any) -> DiagramReading:
@@ -244,8 +244,8 @@ def call(tool: DiagramTool, url: str, texts: dict[str, str] | None = None):
 
 
 def test_tool_is_strict_and_takes_only_an_image_url():
-    schema = READ_DIAGRAM_TOOL["input_schema"]
-    assert READ_DIAGRAM_TOOL["strict"] is True and schema["additionalProperties"] is False
+    schema = READ_DIAGRAM_TOOL["parameters"]
+    assert READ_DIAGRAM_TOOL["strict"] is True and READ_DIAGRAM_TOOL["type"] == "function" and schema["additionalProperties"] is False
     assert schema["required"] == ["image_url"]
 
 

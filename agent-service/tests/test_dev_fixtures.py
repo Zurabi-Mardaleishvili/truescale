@@ -68,7 +68,7 @@ def test_skips_metadata_without_a_page(tmp_path):
 # --- settings and wiring -------------------------------------------------------
 
 ENV = {
-    "ANTHROPIC_API_KEY": "x", "DATABASE_URL": "postgresql://u:p@h/db", "SUPABASE_URL": "https://abc.supabase.co",
+    "OPENAI_API_KEY": "x", "DATABASE_URL": "postgresql://u:p@h/db", "SUPABASE_URL": "https://abc.supabase.co",
     "SUPABASE_SECRET_KEY": "s", "DEMO_ACCESS_CODE": "c", "DAILY_BUDGET_USD": "1",
 }
 
@@ -136,14 +136,14 @@ def test_platform_api_answer_is_served_from_its_api_json(tmp_path):
     assert (api.url, json.loads(api.html)) == (api_url, {"product": {"title": "Desk"}})
 
 
-def test_live_context_reads_with_haiku_only_when_given_claude():
-    from app.llm.claude import Claude
-    from tests.claude_fakes import FakeAnthropic, tool_call
+def test_live_context_reads_with_luna_only_when_given_claude():
+    from app.llm.client import LLM
+    from tests.llm_fakes import FakeOpenAI, tool_call
 
     settings = load_settings(ENV)
     assert live_context(httpx.AsyncClient(), settings, _noop).extract_with_llm is None
-    fake = FakeAnthropic(tool_call({"dimensions": []}))
-    extract = live_context(httpx.AsyncClient(), settings, _noop, Claude(fake)).extract_with_llm
+    fake = FakeOpenAI(tool_call({"dimensions": []}))
+    extract = live_context(httpx.AsyncClient(), settings, _noop, LLM(fake)).extract_with_llm
     assert extract is not None
     result = asyncio.run(extract("A chair.", 10.0))
     assert result.dimensions == [] and len(fake.requests) == 1

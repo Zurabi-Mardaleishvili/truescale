@@ -7,7 +7,6 @@ import pytest
 
 from app.budget.daily import BUDGET_SUMMARIES, BudgetCheck, DailyBudget
 from app.budget.scan import (
-    WEB_FETCH_TOOL,
     WEB_SEARCH_TOOL,
     ScanCaps,
     add_calls,
@@ -16,27 +15,28 @@ from app.budget.scan import (
     current_usage,
     empty_usage,
     remaining_s,
+    web_calls_left,
     web_tools,
 )
-from app.llm.claude import CallUsage
+from app.llm.client import CallUsage
 from tests.fakes import MemoryStore
 
 DAY = date(2026, 11, 28)
-CAPS = ScanCaps(max_tool_calls=4, web_search_max_uses=3, web_fetch_max_uses=2, time_limit_s=60, max_tokens=10_000)
+CAPS = ScanCaps(max_tool_calls=4, web_max_calls=5, time_limit_s=60, max_tokens=10_000)
 
 
 def call(prompt: int = 1000, output: int = 100, cost: float = 0.01, ms: int = 2000, **kw) -> CallUsage:
-    return CallUsage("claude-sonnet-5-5", input_tokens=prompt, output_tokens=output, cost_usd=cost, duration_ms=ms, **kw)
+    return CallUsage("gpt-6.1-sol", input_tokens=prompt, output_tokens=output, cost_usd=cost, duration_ms=ms, **kw)
 
 
 # --- per-scan caps -------------------------------------------------------------------------------
 
 
 def test_add_calls_sums_tokens_cost_time_and_tools():
-    usage = add_calls(empty_usage(), [call(cache_read_tokens=500, web_search_requests=2), call(web_fetch_requests=1)], tool_calls=3)
+    usage = add_calls(empty_usage(), [call(cache_read_tokens=500, web_search_requests=2, web_calls=3), call(web_calls=1)], tool_calls=3)
     assert usage == {
         "llm_calls": 2, "input_tokens": 2500, "cache_read_tokens": 500, "output_tokens": 200, "cost_usd": 0.02,
-        "llm_ms": 4000, "tool_calls": 3, "web_searches": 2, "web_fetches": 1,
+        "llm_ms": 4000, "tool_calls": 3, "web_searches": 2, "web_calls": 4,
     }
 
 
@@ -55,10 +55,10 @@ def test_caps():
     assert cap_reached(empty_usage(), CAPS) is None
     assert cap_reached(add_calls(empty_usage(), [call(prompt=9000, output=1000)]), CAPS) == "token"
     # cache reads don't count toward the token cap (they do toward the cost cap)
-    cached = add_calls(empty_usage(), [call(prompt=100, output=100, cache_read_tokens=60_000, cache_write_5m_tokens=500)])
+    cached = add_calls(empty_usage(), [call(prompt=100, output=100, cache_read_tokens=60_000, cache_write_tokens=500)])
     assert cached["input_tokens"] == 60_600 and capped_tokens(cached) == 700
     assert cap_reached(cached, CAPS) is None
-    written = add_calls(empty_usage(), [call(prompt=100, output=100, cache_write_5m_tokens=9_800)])
+    written = add_calls(empty_usage(), [call(prompt=100, output=100, cache_write_tokens=9_800)])
     assert capped_tokens(written) == 10_000 and cap_reached(written, CAPS) == "token"  # cache writes count
     assert cap_reached(add_calls(empty_usage(), [call(ms=60_000)]), CAPS) == "time"
     assert cap_reached(add_calls(empty_usage(), [], tool_calls=4), CAPS) == "tool call"
@@ -70,13 +70,23 @@ def test_remaining_time():
     assert remaining_s(add_calls(empty_usage(), [call(ms=90_000)]), CAPS) == 0
 
 
-def test_web_tools_offer_only_the_uses_left():
-    assert web_tools(empty_usage(), CAPS) == [
-        {"type": WEB_SEARCH_TOOL, "name": "web_search", "max_uses": 3, "strict": True, "allowed_callers": ["direct"]},
-        {"type": WEB_FETCH_TOOL, "name": "web_fetch", "max_uses": 2, "strict": True},
-    ]
-    used = add_calls(empty_usage(), [call(web_search_requests=2, web_fetch_requests=2)])
-    assert web_tools(used, CAPS) == [{"type": WEB_SEARCH_TOOL, "name": "web_search", "max_uses": 1, "strict": True, "allowed_callers": ["direct"]}]
+def test_web_search_is_offered_with_the_calls_left_as_max_tool_calls():
+    assert web_tools(empty_usage(), CAPS) == ([WEB_SEARCH_TOOL], 5)
+    used = add_calls(empty_usage(), [call(web_search_requests=2, web_calls=4)])
+    assert web_calls_left(used, CAPS) == 1
+    assert web_tools(used, CAPS) == ([WEB_SEARCH_TOOL], 1)
+
+
+def test_web_search_is_not_offered_once_the_calls_are_used_up():
+    used = add_calls(empty_usage(), [call(web_search_requests=3, web_calls=6)])  # one response may overshoot
+    assert web_calls_left(used, CAPS) == 0
+    assert web_tools(used, CAPS) == ([], None)
+
+
+def test_web_tools_return_a_copy():
+    tools, _ = web_tools(empty_usage(), CAPS)
+    tools[0]["changed"] = True
+    assert WEB_SEARCH_TOOL == {"type": "web_search"}
 
 
 # --- the daily budget ----------------------------------------------------------------------------

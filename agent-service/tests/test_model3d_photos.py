@@ -1,21 +1,21 @@
-"""Photo selection for the 3D model: downloads mocked, Haiku faked."""
+"""Photo selection for the 3D model: downloads mocked, Luna faked."""
 
 import asyncio
 import base64
 import io
 import json
 
-import anthropic
+import openai
 import httpx
 import pytest
 from PIL import Image
 
 from app.graph.nodes.parse import primary_image
-from app.llm.claude import Claude
+from app.llm.client import LLM
 from app.model3d import photos as ph
 from app.safety.ssrf import BlockedURL
 from app.tools.safe_fetch import BytesResult, FetchError
-from tests.claude_fakes import FakeAnthropic, message
+from tests.llm_fakes import FakeOpenAI, text_answer
 
 
 def png(width: int, height: int) -> bytes:
@@ -55,8 +55,8 @@ def photo(url: str, width: int = 800, height: int = 800, primary: bool = False) 
     return ph.Photo(url=url, data=png(width, height), width=width, height=height, primary=primary)
 
 
-def pick_reply(number: int, reason: str = "whole sofa on white", stop_reason: str = "end_turn"):
-    return message([{"type": "text", "text": json.dumps({"photo": number, "reason": reason})}], stop_reason=stop_reason)
+def pick_reply(number: int, reason: str = "whole sofa on white", stop: str = "end"):
+    return text_answer(json.dumps({"photo": number, "reason": reason}), stop=stop)
 
 
 # --- candidates and downloads ----------------------------------------------------
@@ -121,52 +121,52 @@ def test_heuristic_prefers_the_main_photo_then_the_largest():
     assert ph.heuristic_pick([photo("https://a/s", 600, 600), big]).url == "https://a/big"
 
 
-def test_one_photo_needs_no_haiku():
-    fake = FakeAnthropic()
-    chosen = asyncio.run(ph.pick_photo([photo("https://a/1")], Claude(fake), budget_ok=True))
+def test_one_photo_needs_no_luna():
+    fake = FakeOpenAI()
+    chosen = asyncio.run(ph.pick_photo([photo("https://a/1")], LLM(fake), budget_ok=True))
     assert chosen.url == "https://a/1"
     assert fake.requests == []
 
 
-def test_haiku_picks_with_a_reason_from_thumbnails():
-    fake = FakeAnthropic(pick_reply(2, "whole product\non a white background"))
+def test_luna_picks_with_a_reason_from_thumbnails():
+    fake = FakeOpenAI(pick_reply(2, "whole product\non a white background"))
     photos = [photo("https://a/1", primary=True), photo("https://a/2", 2000, 1500)]
-    chosen = asyncio.run(ph.pick_photo(photos, Claude(fake), budget_ok=True))
-    assert (chosen.url, chosen.method) == ("https://a/2", "haiku")
+    chosen = asyncio.run(ph.pick_photo(photos, LLM(fake), budget_ok=True))
+    assert (chosen.url, chosen.method) == ("https://a/2", "luna")
     assert chosen.reason == "whole product on a white background"
     assert chosen.usage is not None and chosen.usage.cost_usd > 0
     (request,) = fake.requests
-    assert request["model"] == "claude-haiku-5-5"
+    assert request["model"] == "gpt-6-luna"
     assert "temperature" not in request
-    images = [b for b in request["messages"][0]["content"] if b["type"] == "image"]
+    images = [b for b in request["input"][0]["content"] if b["type"] == "input_image"]
     assert len(images) == 2
     for block in images:
-        thumb = Image.open(io.BytesIO(base64.b64decode(block["source"]["data"])))
+        thumb = Image.open(io.BytesIO(base64.b64decode(block["image_url"].split(",", 1)[1])))
         assert max(thumb.size) <= ph.THUMB_PX
 
 
-def test_no_budget_means_no_haiku():
-    fake = FakeAnthropic()
+def test_no_budget_means_no_luna():
+    fake = FakeOpenAI()
     photos = [photo("https://a/1"), photo("https://a/2", 2000, 2000)]
-    chosen = asyncio.run(ph.pick_photo(photos, Claude(fake), budget_ok=False))
+    chosen = asyncio.run(ph.pick_photo(photos, LLM(fake), budget_ok=False))
     assert (chosen.url, chosen.method) == ("https://a/2", "largest")
     assert fake.requests == []
 
 
 @pytest.mark.parametrize("reply", [
     pick_reply(7),  # not one of the photos
-    message([{"type": "text", "text": "the second one"}], stop_reason="end_turn"),
-    pick_reply(1, stop_reason="refusal"),
+    text_answer("the second one", stop="end"),
+    pick_reply(1, stop="refusal"),
 ])
 def test_a_bad_answer_falls_back_to_the_heuristic(reply):
     photos = [photo("https://a/1"), photo("https://a/2", 2000, 2000)]
-    chosen = asyncio.run(ph.pick_photo(photos, Claude(FakeAnthropic(reply)), budget_ok=True))
+    chosen = asyncio.run(ph.pick_photo(photos, LLM(FakeOpenAI(reply)), budget_ok=True))
     assert (chosen.url, chosen.method) == ("https://a/2", "largest")
     assert chosen.usage is not None  # the call still cost something
 
 
 def test_an_api_error_falls_back_to_the_heuristic():
-    error = anthropic.APIConnectionError(request=httpx.Request("POST", "https://api.anthropic.com"))
+    error = openai.APIConnectionError(request=httpx.Request("POST", "https://api.openai.com/v1/responses"))
     photos = [photo("https://a/1", primary=True), photo("https://a/2")]
-    chosen = asyncio.run(ph.pick_photo(photos, Claude(FakeAnthropic(error)), budget_ok=True))
+    chosen = asyncio.run(ph.pick_photo(photos, LLM(FakeOpenAI(error)), budget_ok=True))
     assert chosen.method == "primary"

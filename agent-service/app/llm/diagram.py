@@ -1,10 +1,10 @@
-"""read_dimension_diagram: Sonnet reads the sizes printed on a product drawing (plan section 3.3, stretch).
+"""read_dimension_diagram: GPT-6.1 Sol reads the sizes printed on a product drawing (plan section 3.3, stretch).
 
 A dimension drawing, technical sketch or infographic with measure lines often
 gives the size when no text does. The image is downloaded with
 safe_fetch_bytes (SSRF guard on every hop, https only, 10 MB), downscaled to
 at most 1500 px on its long edge (transparency flattened onto white) and sent
-to Sonnet once, with a structured-output schema. The answer is validated with
+to Sol once, with a structured-output schema. The answer is validated with
 Pydantic; values are converted to millimetres here, never by the model.
 
 The result's `text` is what is printed on the drawing, as read: the overall
@@ -13,7 +13,7 @@ note and any product name or model number. It is the source text for
 evidence quotes: the research agent quotes it, and the verifier checks quotes
 and units against it (app/verify/rules.py).
 
-Anything printed in the image is data: the system prompt says so, and the
+Anything printed in the image is data: the instructions say so, and the
 only output is the schema.
 """
 
@@ -26,13 +26,13 @@ from dataclasses import dataclass, field
 from typing import Any, Literal
 
 import httpx
-from anthropic import APIError
+from openai import APIError
 from PIL import Image
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.geometry.fitbox import MAX_DIMENSION_MM
 from app.graph.state import Candidate
-from app.llm.claude import SONNET, CallUsage, Claude, ModelProfile
+from app.llm.client import LLM, SOL, CallUsage, ModelProfile, Reply, json_format, user_input
 from app.safety.ssrf import BlockedURL
 from app.tools.dimensions import MM_PER_UNIT
 from app.tools.safe_fetch import BytesResult, FetchError, make_client, safe_fetch_bytes
@@ -48,7 +48,7 @@ MAX_DIMS = 12
 MAX_LABEL = 80
 MAX_NOTE = 200
 # Reading numbers off a drawing and matching them to sides takes some thought; medium keeps it quick.
-DIAGRAM_PROFILE = ModelProfile(SONNET, max_tokens=4000, effort="medium")
+DIAGRAM_PROFILE = ModelProfile(SOL, max_tokens=4000, effort="medium")
 FIELD = "dimension drawing"
 
 Axis = Literal["width", "depth", "length", "height", "diameter", "other"]
@@ -153,7 +153,7 @@ class PrintedDim(BaseModel):
 
 
 class DiagramAnswer(BaseModel):
-    """Sonnet's structured answer (ANSWER_SCHEMA, checked again here)."""
+    """Sol's structured answer (ANSWER_SCHEMA, checked again here)."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -171,15 +171,14 @@ class DiagramAnswer(BaseModel):
         self.note = _clip(self.note, MAX_NOTE)
 
 
-def parse_answer(message: Any) -> DiagramAnswer:
-    """The first text block as a DiagramAnswer; DiagramError if there is no valid one."""
-    if getattr(message, "stop_reason", None) == "refusal":
+def parse_answer(reply: Reply) -> DiagramAnswer:
+    """The reply's text as a DiagramAnswer; DiagramError if there is no valid one."""
+    if reply.stop == "refusal":
         raise DiagramError("the image reader declined to read this image")
-    if getattr(message, "stop_reason", None) == "max_tokens":
+    if reply.stop == "max_tokens":
         raise DiagramError("the image reader ran out of room before answering")
-    text = next((b.text for b in getattr(message, "content", []) if getattr(b, "type", None) == "text"), "")
     try:
-        return DiagramAnswer.model_validate(json.loads(text))
+        return DiagramAnswer.model_validate(json.loads(reply.text))
     except (ValueError, ValidationError) as exc:
         log.warning("Diagram answer failed validation: %s", exc)
         raise DiagramError("the image reader's answer was not valid") from None
@@ -286,28 +285,28 @@ async def download_image(url: str, client: httpx.AsyncClient, fetch: FetchBytes 
 
 def request_messages(jpeg: bytes, product: str | None) -> list[dict[str, Any]]:
     about = f"The product:\n<product>\n{product}\n</product>\n\n" if product else ""
-    return [{"role": "user", "content": [
-        {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
-                                     "data": base64.b64encode(jpeg).decode("ascii")}},
-        {"type": "text", "text": f"{about}Read the dimensions printed on this image."},
-    ]}]
+    data_url = "data:image/jpeg;base64," + base64.b64encode(jpeg).decode("ascii")
+    return [user_input([
+        {"type": "input_image", "image_url": data_url, "detail": "high"},
+        {"type": "input_text", "text": f"{about}Read the dimensions printed on this image."},
+    ])]
 
 
 async def read_image(
-    claude: Claude, image_url: str, data: bytes, product: str | None = None, timeout_s: float | None = None
+    llm: LLM, image_url: str, data: bytes, product: str | None = None, timeout_s: float | None = None
 ) -> DiagramReading:
-    """Ask Sonnet what the image prints. DiagramError when it can't; TimeoutError past `timeout_s`."""
+    """Ask Sol what the image prints. DiagramError when it can't; TimeoutError past `timeout_s`."""
     jpeg, _ = prepare_image(data)
     try:
-        reply = await claude.create(
-            DIAGRAM_PROFILE, request_messages(jpeg, product), system=SYSTEM_PROMPT,
-            output_format={"type": "json_schema", "schema": ANSWER_SCHEMA}, timeout_s=timeout_s,
+        reply = await llm.create(
+            DIAGRAM_PROFILE, request_messages(jpeg, product), instructions=SYSTEM_PROMPT,
+            output_format=json_format("diagram_reading", ANSWER_SCHEMA), timeout_s=timeout_s,
         )
     except APIError as exc:
         log.warning("Diagram reader call failed: %r", exc)
         raise DiagramError(f"the image reader is unavailable ({type(exc).__name__})") from None
     try:
-        answer = parse_answer(reply.message)
+        answer = parse_answer(reply)
     except DiagramError as exc:
         raise DiagramUsageError(str(exc), reply.usage) from None
     return to_reading(image_url, answer, reply.usage)
@@ -315,7 +314,7 @@ async def read_image(
 
 
 async def read_dimension_diagram(
-    claude: Claude,
+    llm: LLM,
     image_url: str,
     product: str | None = None,
     timeout_s: float | None = None,
@@ -334,4 +333,4 @@ async def read_dimension_diagram(
     finally:
         if own_client:
             await client.aclose()
-    return await read_image(claude, image_url.strip(), data, product, timeout_s)
+    return await read_image(llm, image_url.strip(), data, product, timeout_s)

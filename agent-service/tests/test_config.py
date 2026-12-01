@@ -5,7 +5,7 @@ from app.config import ConfigError, load_settings, parse_bool, parse_budget, par
 SECRET = "s3cret-value-that-must-not-leak"
 
 VALID_ENV = {
-    "ANTHROPIC_API_KEY": SECRET,
+    "OPENAI_API_KEY": SECRET,
     "DATABASE_URL": "postgresql://user:" + SECRET + "@host:5432/postgres",
     "SUPABASE_URL": "https://example.supabase.co",
     "SUPABASE_SECRET_KEY": SECRET,
@@ -32,8 +32,8 @@ def test_missing_variables_are_all_named():
 
 
 def test_blank_value_counts_as_missing():
-    with pytest.raises(ConfigError, match="ANTHROPIC_API_KEY"):
-        load_settings({**VALID_ENV, "ANTHROPIC_API_KEY": "   "})
+    with pytest.raises(ConfigError, match="OPENAI_API_KEY"):
+        load_settings({**VALID_ENV, "OPENAI_API_KEY": "   "})
 
 
 def test_invalid_values_never_appear_in_errors():
@@ -159,17 +159,17 @@ def test_the_research_agent_gets_the_reader_only_with_the_flag_and_claude():
     import httpx
 
     from app.graph.context import live_context
-    from app.llm.claude import Claude
-    from tests.claude_fakes import FakeAnthropic
+    from app.llm.client import LLM
+    from tests.llm_fakes import FakeOpenAI
 
     async def save(_: object) -> None:
         return None
 
     on = load_settings({**VALID_ENV, "ENABLE_DIAGRAM_READER": "true"})
-    claude = Claude(FakeAnthropic())
-    assert live_context(httpx.AsyncClient(), on, save, claude).read_diagram is not None
+    llm = LLM(FakeOpenAI())
+    assert live_context(httpx.AsyncClient(), on, save, llm).read_diagram is not None
     assert live_context(httpx.AsyncClient(), on, save).read_diagram is None
-    assert live_context(httpx.AsyncClient(), load_settings(VALID_ENV), save, claude).read_diagram is None
+    assert live_context(httpx.AsyncClient(), load_settings(VALID_ENV), save, llm).read_diagram is None
 
 
 # --- the offline fallback -----------------------------------------------------------------------

@@ -236,11 +236,11 @@ class ScanService:
             return None
 
     async def _check_budget(self) -> BudgetCheck:
-        """Count the scan against today's AI budget; without a budget every scan may use Claude."""
+        """Count the scan against today's AI budget; without a budget every scan may use the models."""
         return BudgetCheck("ok") if self.budget is None else await self.budget.open_scan()
 
     async def _failed(self, scan_id: str, usage: ScanUsage | None = None) -> Line:
-        """Log the error, mark the scan failed (best effort, with its Claude usage) and build the error line."""
+        """Log the error, mark the scan failed (best effort, with its LLM usage) and build the error line."""
         log.exception("Scan %s failed", scan_id)
         try:
             await self.store.mark_failed(scan_id, usage)

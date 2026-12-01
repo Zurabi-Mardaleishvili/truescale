@@ -19,7 +19,7 @@ events and result are upserted into the demo_recordings table.
 The Fit Box (and 3D model) GLBs are downloaded into frontend/public/demo/
 as <slug>.glb (and <slug>.model.glb) for the offline frontend.
 
-Each URL is a real scan: it costs Claude credits and counts against the daily
+Each URL is a real scan: it costs LLM credits and counts against the daily
 budget. Entries default to rescan: true, so a saved result isn't reused and
 the demo shows the real path. For isurve.ge (blocks after one request), run
 the backend with DEV_FIXTURES=true so the page comes from eval/fixtures/.

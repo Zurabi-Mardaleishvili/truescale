@@ -1,7 +1,7 @@
 """LangSmith tracing, only when LANGSMITH_TRACING=true (off by default).
 
 When on, one LangSmith client becomes the default for every trace: the
-Anthropic client wrapper (app/llm/claude.py) and LangGraph's own node traces.
+OpenAI client wrapper (app/llm/client.py) and LangGraph's own node traces.
 Its anonymizer scrubs inputs, outputs, metadata and error tracebacks on this
 machine, before upload, with LangSmith's built-in secret patterns plus the
 exact values of the secret .env variables (and the database password on its
@@ -33,7 +33,7 @@ from langsmith.utils import LangSmithAuthError
 log = logging.getLogger(__name__)
 
 SECRET_ENV_NAMES = (
-    "ANTHROPIC_API_KEY",
+    "OPENAI_API_KEY",
     "DATABASE_URL",
     "SUPABASE_SECRET_KEY",
     "DEMO_ACCESS_CODE",

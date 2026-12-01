@@ -1,19 +1,20 @@
 """render_page: the research agent's browser tool (plan section 3.3), for the scan's own page only.
 
-The agent reads other sites with Claude's web_fetch server tool, which runs on
-Anthropic's side. This tool runs Chromium on our machine, so it is limited to
+The agent reads other sites through OpenAI's web search tool, which runs on
+OpenAI's side. This tool runs Chromium on our machine, so it is limited to
 the page the user pasted (or where it redirected): the agent can't point our
 browser anywhere else. Calls are capped per scan, and the text is trimmed
 (plan section 3.8).
 
-The schema is in Anthropic's tool format, so it works with the SDK and with
-`bind_tools`; the research agent node calls `RenderPageTool` for each tool_use.
+The schema is an OpenAI strict function tool; the research agent calls
+`RenderPageTool` for each render_page function call.
 """
 
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
+from app.llm.client import function_tool
 from app.tools.browser import RenderResult
 from app.tools.safe_fetch import FetchError
 from app.tools.urls import same_page_key
@@ -21,21 +22,19 @@ from app.tools.urls import same_page_key
 MAX_TEXT_CHARS = 20_000
 MAX_CALLS = 2  # per scan
 
-RENDER_PAGE_TOOL: dict[str, Any] = {
-    "name": "render_page",
-    "description": (
-        "Open the product page the user pasted in a headless browser, with specification tabs and "
-        "accordions expanded, and return its visible text. Use it when the page's specifications "
-        "load with JavaScript or sit in tabs. It only accepts that page's URL; read other pages "
-        "with web_fetch."
-    ),
-    "input_schema": {
+RENDER_PAGE_TOOL: dict[str, Any] = function_tool(
+    "render_page",
+    "Open the product page the user pasted in a headless browser, with specification tabs and "
+    "accordions expanded, and return its visible text. Use it when the page's specifications "
+    "load with JavaScript or sit in tabs. It only accepts that page's URL; read other pages "
+    "with web_search.",
+    {
         "type": "object",
         "properties": {"url": {"type": "string", "description": "The URL of the product page being scanned."}},
         "required": ["url"],
         "additionalProperties": False,
     },
-}
+)
 
 
 @dataclass(frozen=True)
@@ -64,7 +63,7 @@ class RenderPageTool:
         if self.render is None:
             return ToolOutput("The browser is switched off on this server.", is_error=True)
         if not self.allows(url):
-            return ToolOutput("render_page only opens the product page being scanned; use web_fetch for other pages.", is_error=True)
+            return ToolOutput("render_page only opens the product page being scanned; use web_search for other pages.", is_error=True)
         if len(self.calls) >= self.max_calls:
             return ToolOutput(f"render_page was already used {self.max_calls} times for this scan.", is_error=True)
         self.calls.append(url)

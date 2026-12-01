@@ -3,7 +3,7 @@
 Plan sections 3.4 to 3.6. The rules and the decision are pure functions in
 app/verify; this node adds what needs I/O: the judge (only within the
 scan's caps and the daily AI budget; without it an undecided question stays
-undecided), category norms (one Haiku call per scan picks the category from
+undecided), category norms (one Luna call per scan picks the category from
 the product title, within the same limits; a size outside its norms costs
 −0.40 and shows a warning, but never sends the scan back to research), and
 the trace.
@@ -26,7 +26,7 @@ from app.budget.scan import ScanUsage, add_calls, cap_reached, current_usage, re
 from app.graph.context import ScanContext
 from app.graph.dims import describe_dims
 from app.graph.state import ScanState
-from app.llm.claude import CallUsage
+from app.llm.client import CallUsage
 from app.observability.trace import StreamWriter, call_metrics, emit, traced
 from app.rag.norms import UNKNOWN
 from app.tools.urls import domain_of, same_page_key
@@ -49,7 +49,7 @@ MAX_RESEARCH_ROUNDS = 2  # plan 3.6
 
 
 class _Budget:
-    """The scan's Claude usage while the verifier runs; says whether another Claude call may start."""
+    """The scan's LLM usage while the verifier runs; says whether another model call may start."""
 
     def __init__(self, state: ScanState, context: ScanContext) -> None:
         self.usage: ScanUsage = current_usage(state)
@@ -77,7 +77,7 @@ def can_research(state: ScanState, context: ScanContext, usage: ScanUsage) -> bo
 
 async def _judge_packed(checks: list[CandidateCheck], budget: _Budget, context: ScanContext, writer: StreamWriter,
                         texts: dict[str, str]) -> None:
-    """One Haiku question per quote that the rules couldn't place (several sides often share one quote)."""
+    """One Luna question per quote that the rules couldn't place (several sides often share one quote)."""
     groups: dict[tuple[str, str], list[CandidateCheck]] = {}
     for check in checks:
         if check.needs_packed_judge:
@@ -85,7 +85,7 @@ async def _judge_packed(checks: list[CandidateCheck], budget: _Budget, context: 
     for (url, quote), group in groups.items():
         verdict: Verdict | None = None
         if context.judge is not None and budget.may_call():
-            emit(writer, NODE, "tool_call", f"Asking the judge (Haiku): assembled or packed size? “{quote[:60]}”")
+            emit(writer, NODE, "tool_call", f"Asking the judge (Luna): assembled or packed size? “{quote[:60]}”")
             question = PackedQuestion(quote, group[0].candidate.get("field", ""), _context(group[0], texts))
             verdict = await context.judge.packed(question, remaining_s(budget.usage, budget.caps))  # type: ignore[union-attr]
             budget.record(verdict.usage)
@@ -101,7 +101,7 @@ def _context(check: CandidateCheck, texts: dict[str, str]) -> str | None:
 
 async def _judge_variants(checks: list[CandidateCheck], budget: _Budget, context: ScanContext, writer: StreamWriter,
                           state: ScanState, texts: dict[str, str]) -> None:
-    """One Sonnet question per external source that names no identifier we could compare."""
+    """One Sol question per external source that names no identifier we could compare."""
     groups: dict[str, list[CandidateCheck]] = {}
     for check in checks:
         if check.needs_variant_judge:
@@ -110,7 +110,7 @@ async def _judge_variants(checks: list[CandidateCheck], budget: _Budget, context
     for url, group in groups.items():
         verdict: Verdict | None = None
         if context.judge is not None and budget.may_call():
-            emit(writer, NODE, "tool_call", f"Asking the judge (Sonnet): is {domain_of(url)} about this exact product?")
+            emit(writer, NODE, "tool_call", f"Asking the judge (Sol): is {domain_of(url)} about this exact product?")
             question = VariantQuestion(page.get("name"), dict(state.get("identity") or {}), url,
                                        group[0].candidate["evidence"], identity_text(group[0].candidate, texts))
             verdict = await context.judge.same_variant(question, remaining_s(budget.usage, budget.caps))  # type: ignore[union-attr]
@@ -123,7 +123,7 @@ async def _judge_variants(checks: list[CandidateCheck], budget: _Budget, context
 
 
 async def _category(state: ScanState, context: ScanContext, budget: _Budget, writer: StreamWriter) -> str | None:
-    """The product's category: from an earlier round, or one Haiku call; None when it can't be asked."""
+    """The product's category: from an earlier round, or one Luna call; None when it can't be asked."""
     if (known := state.get("category_id")) is not None:
         return known
     assert context.norms is not None
@@ -134,7 +134,7 @@ async def _category(state: ScanState, context: ScanContext, budget: _Budget, wri
     if not budget.may_call():
         emit(writer, NODE, "decision", "No AI budget to classify the product: size plausibility not checked")
         return None
-    emit(writer, NODE, "tool_call", f"Classifying the product (Haiku): “{title[:60]}”")
+    emit(writer, NODE, "tool_call", f"Classifying the product (Luna): “{title[:60]}”")
     found = await context.norms.classify(title, remaining_s(budget.usage, budget.caps))
     budget.record(found.usage)
     norm = context.norms.get(found.category_id)

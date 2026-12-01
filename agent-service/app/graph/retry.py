@@ -7,7 +7,7 @@ store fetches (see CLAUDE.md).
 
 Everything else (Supabase Storage uploads): timeouts, 429 and 5xx, at most 3
 attempts, as plan section 3.7 says. 403 and 404 are never retried.
-The Anthropic SDK keeps its own built-in retries.
+The OpenAI SDK keeps its own built-in retries.
 
 Browser renders of the store page count as store fetches (RenderTimeout is a
 FetchTimeout). Only timeouts, 429 and 5xx are ever retried; 403 and 404 never.

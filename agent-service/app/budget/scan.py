@@ -1,34 +1,32 @@
-"""Per-scan caps on Claude use (plan section 3.8).
+"""Per-scan caps on model use (plan section 3.8).
 
 A scan's running totals live in the graph state (ScanState.usage), so they
 survive the confirmation interrupt and every node sees what earlier ones
-spent. Caps are checked before each Claude call: a call that starts under
+spent. Caps are checked before each model call: a call that starts under
 the caps may end a little over them, and the next one doesn't start. When a
 cap is hit, the AI step is skipped and the scan goes on to manual entry.
 
-The cost cap counts every call at its estimated price (app/llm/claude.py):
+The cost cap counts every call at its estimated price (app/llm/client.py):
 uncached input, output, cache writes and cache reads, plus web searches. The
 token cap is a second limit on uncached tokens only (uncached input, cache
-writes and output): cache reads don't count, since an agent turn with server
-tools re-reads its cached context many times at a tenth of the price.
+writes and output): cache reads don't count, since each research-agent turn
+re-sends its growing history, which is mostly read from the cache.
 """
 
 from dataclasses import dataclass
 from typing import Any, TypedDict
 
 from app.config import DEFAULT_MAX_SCAN_USD
-from app.llm.claude import CallUsage
+from app.llm.client import CallUsage
 
-WEB_SEARCH_TOOL = "web_search_20260209"
-WEB_FETCH_TOOL = "web_fetch_20260209"
+WEB_SEARCH_TOOL: dict[str, Any] = {"type": "web_search"}
 
 
 @dataclass(frozen=True)
 class ScanCaps:
     max_tool_calls: int = 6  # the research agent's own tools (render_page, report_candidates, ...)
-    web_search_max_uses: int = 3
-    web_fetch_max_uses: int = 3
-    time_limit_s: float = 60.0  # wall time spent in Claude calls
+    web_max_calls: int = 6  # web_search calls of the scan: searches, page opens and in-page finds
+    time_limit_s: float = 60.0  # wall time spent in model calls
     max_tokens: int = 60_000  # uncached input + cache writes + output, all calls of the scan
     max_cost_usd: float = DEFAULT_MAX_SCAN_USD  # estimated spend, all calls of the scan (MAX_SCAN_USD)
 
@@ -41,14 +39,14 @@ class ScanUsage(TypedDict):
     cost_usd: float
     llm_ms: int
     tool_calls: int
-    web_searches: int
-    web_fetches: int
+    web_searches: int  # billed searches
+    web_calls: int  # every web_search call: searches, page opens and in-page finds
 
 
 def empty_usage() -> ScanUsage:
     return {
         "llm_calls": 0, "input_tokens": 0, "cache_read_tokens": 0, "output_tokens": 0, "cost_usd": 0.0,
-        "llm_ms": 0, "tool_calls": 0, "web_searches": 0, "web_fetches": 0,
+        "llm_ms": 0, "tool_calls": 0, "web_searches": 0, "web_calls": 0,
     }
 
 
@@ -68,7 +66,7 @@ def add_calls(usage: ScanUsage, calls: list[CallUsage], tool_calls: int = 0) -> 
         total["cost_usd"] = round(total["cost_usd"] + call.cost_usd, 6)
         total["llm_ms"] += call.duration_ms
         total["web_searches"] += call.web_search_requests
-        total["web_fetches"] += call.web_fetch_requests
+        total["web_calls"] += call.web_calls
     total["tool_calls"] += tool_calls
     return total  # type: ignore[return-value]
 
@@ -86,7 +84,7 @@ def capped_tokens(usage: ScanUsage) -> int:
 
 
 def cap_reached(usage: ScanUsage, caps: ScanCaps) -> str | None:
-    """The first cap the scan has used up, in words for the trace; None if Claude may be called."""
+    """The first cap the scan has used up, in words for the trace; None if the model may be called."""
     if usage["cost_usd"] >= caps.max_cost_usd:
         return "cost"
     if capped_tokens(usage) >= caps.max_tokens:
@@ -98,25 +96,18 @@ def cap_reached(usage: ScanUsage, caps: ScanCaps) -> str | None:
     return None
 
 
-def web_tools(usage: ScanUsage, caps: ScanCaps) -> list[dict[str, Any]]:
-    """Claude's web search and web fetch server tools, limited to the uses the scan has left.
+def web_calls_left(usage: ScanUsage, caps: ScanCaps) -> int:
+    return max(0, caps.web_max_calls - usage["web_calls"])
 
-    A tool with no uses left is not offered at all. `strict` makes the server hold
-    Sonnet's direct calls to the tool's input schema (unstrict, it sometimes sent
-    {"params": {"query": ...}}, which the server rejects as invalid_tool_input).
 
-    Web search is direct-only (`allowed_callers: ["direct"]`, no dynamic filtering):
-    web_fetch may open only URLs already in the conversation, and the URLs of a
-    search run inside code execution didn't count, so the agent couldn't read the
-    manufacturer pages and PDFs it found (url_not_in_prior_context). Web fetch keeps
-    its default callers.
+def web_tools(usage: ScanUsage, caps: ScanCaps) -> tuple[list[dict[str, Any]], int | None]:
+    """OpenAI's web search tool and the request's max_tool_calls, for the uses the scan has left.
+
+    max_tool_calls bounds the built-in tool calls of one response, so a single
+    request can't go past the scan's web_max_calls. With no calls left the tool
+    is not offered at all (and no max_tool_calls is sent).
     """
-    tools = []
-    searches = caps.web_search_max_uses - usage["web_searches"]
-    fetches = caps.web_fetch_max_uses - usage["web_fetches"]
-    if searches > 0:
-        tools.append({"type": WEB_SEARCH_TOOL, "name": "web_search", "max_uses": searches, "strict": True,
-                      "allowed_callers": ["direct"]})
-    if fetches > 0:
-        tools.append({"type": WEB_FETCH_TOOL, "name": "web_fetch", "max_uses": fetches, "strict": True})
-    return tools
+    left = web_calls_left(usage, caps)
+    if left <= 0:
+        return [], None
+    return [dict(WEB_SEARCH_TOOL)], left

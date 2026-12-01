@@ -1,4 +1,4 @@
-"""Category norms (app/rag/norms.py): checking rows, the catalog, and the Haiku classifier (model mocked)."""
+"""Category norms (app/rag/norms.py): checking rows, the catalog, and the Luna classifier (model mocked)."""
 
 import asyncio
 import json
@@ -7,9 +7,9 @@ from pathlib import Path
 import httpx
 import pytest
 import yaml
-from anthropic import APIStatusError
+from openai import APIStatusError
 
-from app.llm.claude import HAIKU, Claude
+from app.llm.client import LUNA, LLM
 from app.rag.norms import (
     MAX_TITLE,
     UNKNOWN,
@@ -24,7 +24,7 @@ from app.rag.norms import (
     parse_norm,
 )
 from app.verify.rules import norms_check
-from tests.claude_fakes import FakeAnthropic, message
+from tests.llm_fakes import FakeOpenAI, text_answer
 
 DRAFT = Path(__file__).resolve().parents[2] / "scripts" / "norms_draft.yaml"
 
@@ -155,8 +155,8 @@ def test_catalog_prompt_and_answer_format():
 # --- parsing the answer ----------------------------------------------------------------------------
 
 
-def text_reply(text: str, stop: str = "end_turn"):
-    return message([{"type": "text", "text": text}], stop_reason=stop, model=HAIKU)
+def text_reply(text: str, stop: str = "end"):
+    return text_answer(text, stop=stop, model=LUNA)
 
 
 @pytest.mark.parametrize("text, expected", [
@@ -170,12 +170,7 @@ def text_reply(text: str, stop: str = "end_turn"):
     ("", None),
 ])
 def test_parse_classification(text, expected):
-    assert parse_classification(text_reply(text), CATALOG) == expected
-
-
-def test_parse_classification_without_a_text_block():
-    reply = message([{"type": "tool_use", "id": "t1", "name": "x", "input": {}}])
-    assert parse_classification(reply, CATALOG) is None
+    assert parse_classification(text, CATALOG) == expected
 
 
 def test_clean_title():
@@ -189,19 +184,19 @@ def test_clean_title():
 
 
 def classify(title: str, *replies):
-    fake = FakeAnthropic(*replies)
-    return asyncio.run(NormsClassifier(Claude(fake), CATALOG).classify(title, 10.0)), fake
+    fake = FakeOpenAI(*replies)
+    return asyncio.run(NormsClassifier(LLM(fake), CATALOG).classify(title, 10.0)), fake
 
 
-def test_one_haiku_call_with_the_catalog_in_a_cached_system_prompt():
+def test_one_luna_call_with_the_catalog_in_the_instructions():
     result, fake = classify("გასაბერი აუზი Intex 305x76", text_reply(json.dumps({"category": "inflatable_pool"})))
     assert result.category_id == "inflatable_pool" and result.reason == ""
-    assert result.usage is not None and result.usage.model == HAIKU
+    assert result.usage is not None and result.usage.model == LUNA
     (sent,) = fake.requests
-    assert sent["model"] == HAIKU and sent["output_config"]["effort"] == "low"
-    assert sent["output_config"]["format"] == CATALOG.output_format
-    assert sent["system"] == [{"type": "text", "text": CATALOG.system_prompt, "cache_control": {"type": "ephemeral"}}]
-    assert sent["messages"] == [{"role": "user", "content": "<product_title>გასაბერი აუზი Intex 305x76</product_title>"}]
+    assert sent["model"] == LUNA and sent["reasoning"]["effort"] == "low"
+    assert sent["text"]["format"] == CATALOG.output_format
+    assert sent["instructions"] == CATALOG.system_prompt
+    assert sent["input"] == [{"role": "user", "content": "<product_title>გასაბერი აუზი Intex 305x76</product_title>"}]
     assert "temperature" not in sent and "tools" not in sent and "tool_choice" not in sent
 
 

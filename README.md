@@ -5,7 +5,7 @@ Paste a product link from an online store and see the product in AR at its real 
 
 ## Offline fallback
 
-Recorded demo scans (plan section 10). Replay reads `demo/recordings/*.json` and the result page loads the GLBs from `frontend/public/demo/`, so the demo needs no internet, Supabase or Claude.
+Recorded demo scans (plan section 10). Replay reads `demo/recordings/*.json` and the result page loads the GLBs from `frontend/public/demo/`, so the demo needs no internet, Supabase or OpenAI.
 
 **1. Record the demo URLs (online, the day before).** List them in `demo/urls.yaml`. With the backend running normally, in a second terminal:
 
@@ -14,7 +14,7 @@ cd C:\Users\User\Desktop\Projects\truescale\agent-service
 uv run --env-file .env python ..\scripts\record_demo.py
 ```
 
-This runs each URL through the real graph (Claude costs included). It writes `demo/recordings/<slug>.json`, upserts `demo_recordings`, and downloads `frontend/public/demo/<slug>.glb` (plus `<slug>.model.glb` when there is a 3D model).
+This runs each URL through the real graph (OpenAI costs included). It writes `demo/recordings/<slug>.json`, upserts `demo_recordings`, and downloads `frontend/public/demo/<slug>.glb` (plus `<slug>.model.glb` when there is a 3D model).
 
 **2. Build the frontend in offline mode (online: `next/font` downloads the fonts at build time).**
 

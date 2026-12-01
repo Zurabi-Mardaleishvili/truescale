@@ -1,17 +1,17 @@
 """The LLM judge: only the two questions the rules can't decide (plan section 3.4).
 
-- packed(): is this the assembled or the packed size? Haiku. Asked when
+- packed(): is this the assembled or the packed size? GPT-6 Luna. Asked when
   packed-size words sit near the numbers but not in their own label or quote,
   or when packed and assembled words both appear.
 - same_variant(): does this external source describe the same product variant?
-  Sonnet. Asked when the source names no identifier we can compare (no
+  GPT-6.1 Sol. Asked when the source names no identifier we can compare (no
   model number or GTIN on the store page, or no source text to search).
 
-Both answer with structured outputs (a JSON schema in output_config.format),
+Both answer with structured outputs (a strict JSON schema in text.format),
 validated again with Pydantic. Any failure (timeout, API error, refusal,
 invalid JSON) is an "unclear" verdict: the verifier treats it like an
 undecided rule, never as a pass. Web text is untrusted: it goes in the user
-turn inside tags, and the system prompts say it is data.
+turn inside tags, and the instructions say it is data.
 """
 
 import json
@@ -19,15 +19,15 @@ import logging
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from anthropic import APIError
+from openai import APIError
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from app.llm.claude import HAIKU, SONNET, CallUsage, Claude, ModelProfile
+from app.llm.client import LLM, LUNA, SOL, CallUsage, ModelProfile, json_format
 
 log = logging.getLogger(__name__)
 
-PACKED_PROFILE = ModelProfile(HAIKU, max_tokens=1024, effort="low")
-VARIANT_PROFILE = ModelProfile(SONNET, max_tokens=4000, effort="low")
+PACKED_PROFILE = ModelProfile(LUNA, max_tokens=1024, effort="low")
+VARIANT_PROFILE = ModelProfile(SOL, max_tokens=4000, effort="low")
 MAX_SOURCE_EXCERPT = 4_000
 MAX_REASON = 300
 
@@ -36,18 +36,15 @@ SameAnswer = Literal["yes", "no", "unclear"]
 
 
 def _schema(field: str, values: list[str]) -> dict[str, Any]:
-    return {
-        "type": "json_schema",
-        "schema": {
-            "type": "object",
-            "properties": {
-                field: {"type": "string", "enum": values},
-                "reason": {"type": "string"},
-            },
-            "required": [field, "reason"],
-            "additionalProperties": False,
+    return json_format(f"{field}_verdict", {
+        "type": "object",
+        "properties": {
+            field: {"type": "string", "enum": values},
+            "reason": {"type": "string"},
         },
-    }
+        "required": [field, "reason"],
+        "additionalProperties": False,
+    })
 
 
 PACKED_FORMAT = _schema("size", ["assembled", "packed", "unclear"])
@@ -147,24 +144,23 @@ def variant_prompt(q: VariantQuestion) -> str:
     )
 
 
-def _reply_json(message: Any) -> Any:
-    text = next((b.text for b in message.content if getattr(b, "type", None) == "text"), "")
+def _reply_json(text: str) -> Any:
     return json.loads(text)
 
 
 class Judge:
-    """The two judge questions over one Claude client; each call's usage comes back in its Verdict."""
+    """The two judge questions over one model client; each call's usage comes back in its Verdict."""
 
-    def __init__(self, claude: Claude) -> None:
-        self.claude = claude
+    def __init__(self, llm: LLM) -> None:
+        self.llm = llm
 
     async def packed(self, question: PackedQuestion, timeout_s: float) -> Verdict:
         verdict = await self._ask(PACKED_PROFILE, PACKED_SYSTEM, packed_prompt(question), PACKED_FORMAT, timeout_s)
         if isinstance(verdict, Verdict):
             return verdict
-        message, usage = verdict
+        text, usage = verdict
         try:
-            reply = _SizeReply.model_validate(_reply_json(message))
+            reply = _SizeReply.model_validate(_reply_json(text))
         except (ValueError, ValidationError):
             return Verdict("unclear", "the judge's answer wasn't valid", usage)
         return Verdict(reply.size, reply.reason[:MAX_REASON], usage)
@@ -173,9 +169,9 @@ class Judge:
         verdict = await self._ask(VARIANT_PROFILE, VARIANT_SYSTEM, variant_prompt(question), VARIANT_FORMAT, timeout_s)
         if isinstance(verdict, Verdict):
             return verdict
-        message, usage = verdict
+        text, usage = verdict
         try:
-            reply = _SameReply.model_validate(_reply_json(message))
+            reply = _SameReply.model_validate(_reply_json(text))
         except (ValueError, ValidationError):
             return Verdict("unclear", "the judge's answer wasn't valid", usage)
         return Verdict(reply.same_product, reply.reason[:MAX_REASON], usage)
@@ -184,8 +180,8 @@ class Judge:
         self, profile: ModelProfile, system: str, prompt: str, output_format: dict[str, Any], timeout_s: float
     ) -> Verdict | tuple[Any, CallUsage]:
         try:
-            reply = await self.claude.create(
-                profile, [{"role": "user", "content": prompt}], system=system,
+            reply = await self.llm.create(
+                profile, [{"role": "user", "content": prompt}], instructions=system,
                 output_format=output_format, timeout_s=timeout_s,
             )
         except TimeoutError:
@@ -193,8 +189,8 @@ class Judge:
         except APIError as exc:
             log.warning("Judge call failed: %r", exc)
             return Verdict("unclear", f"the judge was unavailable ({type(exc).__name__})")
-        if reply.message.stop_reason == "refusal":
+        if reply.stop == "refusal":
             return Verdict("unclear", "the judge declined to answer", reply.usage)
-        if reply.message.stop_reason == "max_tokens":
+        if reply.stop == "max_tokens":
             return Verdict("unclear", "the judge ran out of output room", reply.usage)
-        return reply.message, reply.usage
+        return reply.text, reply.usage

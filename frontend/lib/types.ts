@@ -58,7 +58,7 @@ export type TraceEvent = {
   kind: TraceKind;
   summary: string;
   duration_ms?: number;
-  // Claude use of this step: only in the live stream (POST responses), never in GET /scans/{id}.
+  // AI use of this step: only in the live stream (POST responses), never in GET /scans/{id}.
   input_tokens?: number;
   output_tokens?: number;
   cost_usd_estimate?: number;

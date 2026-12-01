@@ -1,4 +1,4 @@
-"""A page's visible text, one block per line (for the regex parser, identity and, later, Haiku).
+"""A page's visible text, one block per line (for the regex parser, identity and, later, Luna).
 
 Scripts, styles and other non-visible elements are dropped. Two-cell table
 rows and <dt>/<dd> pairs become "label: value" lines, so spec tables read

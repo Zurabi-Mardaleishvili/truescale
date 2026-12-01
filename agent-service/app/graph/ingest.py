@@ -1,12 +1,12 @@
 """parse_structured's rules (plan section 3.2): no network, no LLM, so eval scripts run them too.
 
 Sources are tried in order: platform API → JSON-LD/microdata → regex on text
-→ Haiku. A later source only fills axes the earlier ones left empty, and the
+→ Luna. A later source only fills axes the earlier ones left empty, and the
 search stops as soon as the Fit Box is complete. Within the regex step one
 match is used whole (one match = one size on the page); matches are never
 mixed, and a packed size is used only when nothing else fits.
 
-The node adds the two steps that need I/O: the platform API request and Haiku.
+The node adds the two steps that need I/O: the platform API request and Luna.
 """
 
 import re

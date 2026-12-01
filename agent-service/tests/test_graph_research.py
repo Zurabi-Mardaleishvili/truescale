@@ -9,14 +9,14 @@ from langgraph.checkpoint.memory import InMemorySaver
 from app.budget.scan import empty_usage
 from app.graph.build import compile_graph
 from app.graph.nodes.research import best_first, merge
-from app.llm.claude import SONNET, CallUsage
+from app.llm.client import SOL, CallUsage
 from app.llm.extract import LlmEvent
 from app.llm.research import Research, ResearchCandidate, ResearchReport, ResearchRequest
 from tests.fakes import FakeWeb, page, product_page
 from tests.test_graph import START, Run, drive, scan
 
 SPEC_URL = "https://maker.test/w-100/specs.pdf"  # names the page's model (product_page: mpn W-100)
-TURN = CallUsage(SONNET, input_tokens=12_000, output_tokens=800, web_search_requests=1, cost_usd=0.042, duration_ms=9_000)
+TURN = CallUsage(SOL, input_tokens=12_000, output_tokens=800, web_search_requests=1, cost_usd=0.042, duration_ms=9_000)
 
 
 def found(shape: str = "box", packed: bool = False, method: str = "manufacturer_document", match: str = "exact",
@@ -107,7 +107,7 @@ def test_no_candidates_go_to_manual_entry():
     assert first.interrupt is not None and first.interrupt["dims"] is None
     assert "No size from the web; asking you to enter the dimensions" in first.summaries("decision")
     assert "Research agent: No source names this model." in first.summaries("decision")
-    # Haiku on the page, then one research round: "nothing found" isn't sent back to research
+    # Luna on the page, then one research round: "nothing found" isn't sent back to research
     assert state.values["usage"]["llm_calls"] == 2
     assert [r.round for r in web.research_requests] == [1] and web.research_requests[0].feedback is None
     assert any(s.startswith("Not passed: No dimensions found yet") for s in first.summaries("decision"))
@@ -214,4 +214,4 @@ def test_cost_cap_skips_research_with_its_message():
     web.research_result = answer(found(width=1, depth=1, height=1))
     run = first_run(web, usage={**empty_usage(), "cost_usd": 0.12})
     assert web.research_requests == [] and web.llm_calls == []
-    assert run.summaries("decision").count("Stopped: this scan's cost limit was reached") == 2  # Haiku step, then research
+    assert run.summaries("decision").count("Stopped: this scan's cost limit was reached") == 2  # Luna step, then research

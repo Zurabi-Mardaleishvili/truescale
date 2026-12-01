@@ -1,21 +1,22 @@
 """read_dimension_diagram: the research agent's vision tool (plan section 3.3, stretch), behind ENABLE_DIAGRAM_READER.
 
-The reader itself (download, downscale, one Sonnet vision call) is in
+The reader itself (download, downscale, one GPT-6.1 Sol vision call) is in
 app/llm/diagram.py. This module is the agent's side: the tool schema, which
-images it may read and how often, and the tool_result the agent sees.
+images it may read and how often, and the function output the agent sees.
 
 Our server downloads the image, so the agent can't point it anywhere: it may
 read only the store page's own photos (given in its user message) or an image
-URL printed in the text of a page it read in this run (like web_fetch, which
-only opens URLs already in the conversation). Each image is read once per run;
+URL printed in the text of a page it rendered in this run (web search pages'
+text stays on OpenAI's side). Each image is read once per run;
 reads are capped per scan (MAX_READS, across research rounds) and each also
-counts as a tool call and a Claude call in the scan's caps (plan 3.8).
+counts as a tool call and a model call in the scan's caps (plan 3.8).
 """
 
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from app.llm.client import function_tool
 from app.llm.diagram import DiagramError, DiagramReading
 from app.tools.render_tool import ToolOutput
 from app.tools.urls import same_page_key
@@ -23,23 +24,20 @@ from app.tools.urls import same_page_key
 TOOL_NAME = "read_dimension_diagram"
 MAX_READS = 3  # per scan
 
-READ_DIAGRAM_TOOL: dict[str, Any] = {
-    "name": TOOL_NAME,
-    "description": (
-        "Read the sizes printed on one product image: a dimension drawing, a technical sketch, or an "
-        "infographic with measure lines. Returns the values read (converted to mm), the printed text, "
-        "and the evidence quote to report. It accepts only the store's product photos listed in the "
-        "user message and image URLs that appear in a page you read. Each read is a vision call: use "
-        "it when text sources haven't given the size, on the images most likely to be drawings."
-    ),
-    "strict": True,
-    "input_schema": {
+READ_DIAGRAM_TOOL: dict[str, Any] = function_tool(
+    TOOL_NAME,
+    "Read the sizes printed on one product image: a dimension drawing, a technical sketch, or an "
+    "infographic with measure lines. Returns the values read (converted to mm), the printed text, "
+    "and the evidence quote to report. It accepts only the store's product photos listed in the "
+    "user message and image URLs that appear in a page you rendered. Each read is a vision call: use "
+    "it when text sources haven't given the size, on the images most likely to be drawings.",
+    {
         "type": "object",
         "properties": {"image_url": {"type": "string", "description": "The image's full https URL."}},
         "required": ["image_url"],
         "additionalProperties": False,
     },
-}
+)
 
 # (image URL, product description, time limit in s) → the reading; raises DiagramError or TimeoutError.
 DiagramReader = Callable[[str, str | None, float], Awaitable[DiagramReading]]
