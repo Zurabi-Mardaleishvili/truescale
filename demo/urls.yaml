@@ -1,0 +1,25 @@
+# Demo URLs (plan section 10), recorded for replay mode by scripts/record_demo.py:
+#   uv run --env-file .env python ../scripts/record_demo.py        (from agent-service/)
+#
+# Each entry:
+#   slug:    lower-case letters, digits and dashes (at most 27). The recording is
+#            demo/recordings/<slug>.json, the replayed scan id is demo-<slug>, and the
+#            offline GLBs are frontend/public/demo/<slug>.glb (and <slug>.model.glb).
+#   url:     the product link, exactly as it will be pasted on stage.
+#   rescan:  optional, default true: measure again instead of reusing a saved result.
+#   confirm: optional size to confirm; without it the proposed size is confirmed
+#            (the recording fails if a side is missing). Millimetres:
+#              confirm: {shape: box, dims: {length_mm: 1200, width_mm: 800, height_mm: 750}}
+#              confirm: {shape: cylinder, dims: {diameter_mm: 3050, height_mm: 760}}
+#
+# One per demo path. isurve.ge blocks after one request: record it with the backend
+# started with DEV_FIXTURES=true, so the page comes from eval/fixtures/.
+#
+# - slug: structured-data      # 1. dimensions in structured data: fast, no AI cost
+#   url: https://...
+# - slug: research-agent       # 2. dimensions only in a manufacturer PDF or another site
+#   url: https://...
+# - slug: packed-vs-assembled  # 3. the verifier catches a packed size and sends the agent back
+#   url: https://...
+# - slug: round-pool           # 4. a round product: cylinder Fit Box
+#   url: https://...

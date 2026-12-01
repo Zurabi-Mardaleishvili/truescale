@@ -17,6 +17,7 @@ from app.config import Settings
 from app.graph.state import Dims
 from app.llm.claude import Claude
 from app.llm.extract import Extraction, LlmEvent, extract_dimensions
+from app.llm.diagram import read_dimension_diagram
 from app.llm.research import Research, ResearchRequest, research_dimensions
 from app.rag.confirmations import PastConfirmation
 from app.rag.norms import Classification, NormsCatalog, NormsClassifier
@@ -24,6 +25,7 @@ from app.verify.judge import Judge, PackedQuestion, VariantQuestion, Verdict
 from app.verify.rules import CategoryNorm
 from app.storage.supabase import upload_bytes
 from app.tools.browser import RenderResult, render_page
+from app.tools.diagram_tool import DiagramReader
 from app.tools.fixtures import FixtureLibrary
 from app.tools.safe_fetch import FetchResult, safe_fetch
 
@@ -70,6 +72,9 @@ class ScanContext:
     # Sonnet's web research (app/llm/research.py): (request, trace-event hook) → Research.
     # None: no Claude (tests, scripts), the step is skipped.
     research: Callable[[ResearchRequest, Callable[[LlmEvent], None]], Awaitable[Research]] | None = None
+    # read_dimension_diagram (app/llm/diagram.py): Sonnet vision on a product drawing, a tool of the
+    # research agent. None (ENABLE_DIAGRAM_READER off, or no Claude): the agent doesn't get the tool.
+    read_diagram: DiagramReader | None = None
     # The verifier's LLM judge (app/verify/judge.py). None: undecided questions stay undecided.
     judge: JudgeLike | None = None
     # Category norms (plan 4): the verifier classifies the product title once per scan and checks
@@ -101,9 +106,13 @@ def live_context(
     render = render_page if settings.enable_browser and not settings.dev_fixtures else None
     extract = partial(extract_dimensions, claude) if claude is not None else None
     research = partial(research_dimensions, claude) if claude is not None else None
+    read_diagram: DiagramReader | None = None
+    if claude is not None and settings.enable_diagram_reader:
+        read_diagram = partial(read_dimension_diagram, claude)  # (image URL, product, time limit)
     return ScanContext(
         fetch=fetch, upload_glb=upload_glb, save_result=save_result, render=render,
         extract_with_llm=extract, research=research, caps=ScanCaps(max_cost_usd=settings.max_scan_usd),
+        read_diagram=read_diagram,
         judge=Judge(claude) if claude is not None else None,
         norms=NormsClassifier(claude, norms) if claude is not None and norms else None,
         find_confirmation=find_confirmation,

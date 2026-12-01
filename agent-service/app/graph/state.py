@@ -25,10 +25,11 @@ class Candidate(TypedDict):
 
     axis: str  # width | height | depth | length | diameter
     value_mm: float  # for a range, the upper end
-    method: str  # shopify | woocommerce | json-ld | microdata | regex | llm | research
+    method: str  # shopify | woocommerce | json-ld | microdata | regex | llm | research | diagram
     field: str  # e.g. "description: სიმაღლე", "page text"; for research the kind of source ("manufacturer document")
     evidence: str  # the value as it appears in the source
-    source_url: str
+    source_url: str  # for a diagram: the image
+    page_url: NotRequired[str]  # diagram: the page the image is on (the store page for its own photos)
     chosen: NotRequired[bool]  # this value is in the found dims
     packed: NotRequired[bool]  # packed-size words sit next to it (plan 3.4)
     min_mm: NotRequired[float]  # the lower end of a range ("120-150 cm")
@@ -49,6 +50,7 @@ class ResearchLog(TypedDict):
     searches: list[str]  # web_search queries
     reads: list[str]  # URLs read with web_fetch
     rendered: bool  # render_page opened the store's page
+    diagrams: NotRequired[list[str]]  # images read with read_dimension_diagram (missing in older scans)
 
 
 class ScanState(TypedDict, total=False):

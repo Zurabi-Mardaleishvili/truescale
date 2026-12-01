@@ -80,6 +80,11 @@ class Settings:
     model3d_space: str = DEFAULT_MODEL3D_SPACE  # MODEL3D_SPACE
     model3d_timeout_s: int = DEFAULT_MODEL3D_TIMEOUT_S  # MODEL3D_TIMEOUT_S
     model3d_max_jobs: int = DEFAULT_MODEL3D_MAX_JOBS  # MODEL3D_MAX_JOBS
+    # The research agent's read_dimension_diagram tool (Sonnet vision on dimension drawings; stretch).
+    enable_diagram_reader: bool = False  # ENABLE_DIAGRAM_READER
+    # Offline fallback (plan section 10): serve only recorded demo scans, with no
+    # database, Claude or storage connections (app/demo/replay.py).
+    demo_replay_only: bool = False  # DEMO_REPLAY_ONLY
 
 
 def parse_positive_int(raw: str, name: str) -> int:
@@ -164,4 +169,6 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         model3d_space=env.get("MODEL3D_SPACE", "").strip() or DEFAULT_MODEL3D_SPACE,
         model3d_timeout_s=_int_setting(env, "MODEL3D_TIMEOUT_S", DEFAULT_MODEL3D_TIMEOUT_S),
         model3d_max_jobs=_int_setting(env, "MODEL3D_MAX_JOBS", DEFAULT_MODEL3D_MAX_JOBS),
+        enable_diagram_reader=parse_bool("ENABLE_DIAGRAM_READER", env.get("ENABLE_DIAGRAM_READER", "false")),
+        demo_replay_only=parse_bool("DEMO_REPLAY_ONLY", env.get("DEMO_REPLAY_ONLY", "false")),
     )

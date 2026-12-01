@@ -11,6 +11,11 @@ Base, from the weakest source behind the Fit Box:
       same product by the LLM judge (our addition)     0.50
     a size a user confirmed before for the same page
       or model number (plan 4; our addition)           0.95
+    the store's own dimension drawing, read by
+      Sonnet vision (our addition)                     0.65
+    a dimension drawing on another site whose page or
+      drawing names the model (our addition)           0.60
+    (a drawing judged the same product: 0.50 as above)
 Adjustments:
     two independent sources agree within 2%           +0.10
     a verifier warning (e.g. possible packed size)    −0.30  (once)
@@ -37,6 +42,8 @@ RETAILER_ID = 0.60
 JUDGED_SAME = 0.50
 UNKNOWN_SOURCE = 0.50
 CONFIRMED = 0.95
+DIAGRAM_STORE = 0.65
+DIAGRAM_ID = 0.60
 AGREEMENT = 0.10
 WARNING = -0.30
 OUTSIDE_NORMS = -0.40
@@ -59,6 +66,8 @@ def source_base(method: str, external: bool = False, source_kind: str | None = N
         return Base(STRUCTURED, "the store's structured data")
     if method == "regex":
         return Base(REGEX, "the page text (regex)")
+    if method == "diagram":
+        return _diagram_base(external, identifier)
     if method == "llm" or (method == "research" and not external):
         return Base(PAGE_LLM, "the page text read by AI")
     if method == "research" and identifier == "match":
@@ -68,6 +77,16 @@ def source_base(method: str, external: bool = False, source_kind: str | None = N
     if method == "research" and identifier == "judged_same":
         return Base(JUDGED_SAME, "an external source judged the same product")
     return Base(UNKNOWN_SOURCE, "an unconfirmed source")
+
+
+def _diagram_base(external: bool, identifier: IdentifierCheck | Literal["judged_same"] | None) -> Base:
+    if not external:
+        return Base(DIAGRAM_STORE, "the store's dimension drawing read by AI")
+    if identifier == "match":
+        return Base(DIAGRAM_ID, "a dimension drawing on a page naming the model")
+    if identifier == "judged_same":
+        return Base(JUDGED_SAME, "a dimension drawing judged the same product")
+    return Base(UNKNOWN_SOURCE, "an unconfirmed drawing")
 
 
 @dataclass(frozen=True)

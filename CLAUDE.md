@@ -66,6 +66,7 @@ Use `curl.exe`, not `curl` (a PowerShell alias). Restart the backend after any `
 - **Per-scan caps (plan §3.8):** `MAX_SCAN_USD` (default 0.10) counts every call at its price, cache reads and writes included. The 60k token cap counts only uncached tokens (uncached input, cache writes, output), not cache reads.
   - A fetched PDF can exceed the per-scan cap in one request: the caps are checked between requests, and web fetch's `max_content_tokens` doesn't apply to PDFs (a 64-page product fiche cost $0.50 in one call). The research prompt says to prefer HTML spec pages and not to fetch PDF files.
 - **Confidence (addition to plan §3.5):** an external source that names no identifier, but that the Sonnet judge confirms is the same product, gets base 0.50 (`JUDGED_SAME` in `app/verify/confidence.py`).
+  - Dimension drawings (method `diagram`, behind `ENABLE_DIAGRAM_READER`): the store's own drawing 0.65, a drawing on another site whose page names the model 0.60; a drawing that prints no unit gets a verifier warning (−0.30).
 - **Next.js 16.4 has breaking changes:** follow `frontend/AGENTS.md` and the bundled docs in `frontend/node_modules/next/dist/docs/`.
   - Components that fetch uncached data go inside `<Suspense>`.
 - **Every backend call from the frontend goes through `frontend/lib/api.ts`** (it adds the ngrok header and the `x-access-code` header).

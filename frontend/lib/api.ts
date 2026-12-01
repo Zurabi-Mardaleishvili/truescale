@@ -1,5 +1,8 @@
-// Every backend call goes through apiFetch: it adds the ngrok header and the
-// access code the user typed (kept in sessionStorage, never in the build).
+// Every backend call goes through apiFetch: it adds the ngrok header, the
+// access code the user typed (kept in sessionStorage, never in the build) and,
+// in replay mode, x-demo-replay (lib/demo.ts).
+
+import { isReplayOn } from "@/lib/demo";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8765";
 const ACCESS_CODE_KEY = "truescale.accessCode";
@@ -39,6 +42,7 @@ export function apiFetch(path: string, init: RequestInit = {}): Promise<Response
   headers.set("ngrok-skip-browser-warning", "true");
   const code = getAccessCode();
   if (code) headers.set("x-access-code", code);
+  if (isReplayOn()) headers.set("x-demo-replay", "1");
   return fetch(`${API_URL}${path}`, { ...init, headers });
 }
 

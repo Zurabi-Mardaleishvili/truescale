@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -16,6 +17,7 @@ from app.budget.daily import DailyBudget
 from app.config import load_settings
 from app.db.pool import Pool, create_pool, get_pool, open_pool
 from app.db.store import PgScanStore
+from app.demo.replay import ReplayLibrary
 from app.graph.build import compile_graph, create_checkpointer
 from app.graph.context import live_context
 from app.llm.claude import Claude, make_client
@@ -29,12 +31,21 @@ from app.safety.access_code import require_access_code
 from app.safety.ratelimit import limiter
 from app.tools.browser import shutdown_browser
 
+log = logging.getLogger(__name__)
+
 # Fails here, at startup, if a required variable is missing (names only, no values).
 settings = load_settings()
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    if settings.demo_replay_only:
+        # Offline fallback: no database, Claude or storage; app/api/scans.py answers
+        # demo URLs from demo/recordings/ and every other scan with a 503.
+        log.warning("DEMO_REPLAY_ONLY is on: serving recorded demo scans only")
+        app.state.scans = None
+        yield
+        return
     pool = create_pool(settings.database_url)
     await open_pool(pool)
     http = httpx.AsyncClient()
@@ -88,6 +99,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(lifespan=lifespan)
 app.state.settings = settings
+app.state.replays = ReplayLibrary(only=settings.demo_replay_only)
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)  # type: ignore[arg-type]
 app.add_middleware(

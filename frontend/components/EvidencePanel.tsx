@@ -1,4 +1,5 @@
 import { ExternalIcon, WarningIcon } from "@/components/Icons";
+import { OFFLINE } from "@/lib/demo";
 import type { Dims, Evidence } from "@/lib/types";
 import { mmToCmText } from "@/lib/units";
 
@@ -10,6 +11,7 @@ const METHOD_LABELS: Record<string, string> = {
   woocommerce: "the store's WooCommerce product data",
   regex: "the product description",
   llm: "the product description, read by AI",
+  diagram: "a dimension drawing, read by AI",
   confirmation: "a size confirmed in an earlier scan",
 };
 
@@ -18,6 +20,7 @@ const RESEARCH_LABELS: Record<NonNullable<Evidence["source_kind"]>, string> = {
   manufacturer_page: "the manufacturer's website",
   retailer_page: "another retailer's page",
   store_page: "the store's page, opened in a browser",
+  diagram: "a dimension drawing, read by AI",
   other: "a web page",
 };
 
@@ -208,7 +211,7 @@ function uniqueImages(images: string[], limit: number): string[] {
 }
 
 export function ProductPhotos({ images, name }: { images: string[]; name: string | null }) {
-  const shown = uniqueImages(images, 4);
+  const shown = OFFLINE ? [] : uniqueImages(images, 4); // offline, store photos can't load
   if (shown.length === 0) return null;
   return (
     <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1">

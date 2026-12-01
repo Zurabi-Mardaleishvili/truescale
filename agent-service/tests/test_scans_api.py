@@ -577,3 +577,73 @@ def test_a_failed_3d_model_keeps_the_fit_box(make_api):
     body = wait_for_model(api, "scan1")
     assert (body["model_status"], body["model_error"]) == ("failed", QUOTA)
     assert body["status"] == "done" and body["fitbox_url"] and body["model_url"] is None
+
+
+# --- replay mode (app/demo/replay.py) ----------------------------------------------------------
+
+
+REPLAY = {**HEADERS, "x-demo-replay": "1"}
+
+
+def use_recordings(api: Api, tmp_path, only: bool = False) -> None:
+    """Point the app at a recordings directory holding one recording of PRODUCT_URL."""
+    from app.demo.replay import ReplayLibrary
+    from tests.test_replay import recording_json, write
+
+    write(tmp_path, recording_json(slug="product", url=PRODUCT_URL))
+    api.client.app.state.replays = ReplayLibrary(tmp_path, only=only)
+    if only:
+        api.client.app.state.scans = None  # what the lifespan sets with DEMO_REPLAY_ONLY
+
+
+def test_replay_streams_the_recording_without_running_the_graph(api, tmp_path):
+    use_recordings(api, tmp_path)
+    out = lines(api.scan(headers=REPLAY))
+    assert [line["type"] for line in out] == ["scan", "trace", "awaiting_confirmation"]
+    assert {line["scan_id"] for line in out} == {"demo-product"}
+    assert api.web.fetched == [] and api.store.scans == {}  # no fetch, no scan row
+
+
+def test_replay_confirm_and_result_come_from_the_recording(api, tmp_path):
+    use_recordings(api, tmp_path)
+    out = lines(api.confirm("demo-product"))
+    assert out[-1] == {
+        "type": "done", "scan_id": "demo-product", "result_path": "/r/demo-product",
+        "fitbox_url": "https://abc.supabase.co/storage/v1/object/public/fitboxes/abc123.glb",
+    }
+    view = api.client.get("/scans/demo-product").json()
+    assert (view["scan_id"], view["status"], view["demo_slug"]) == ("demo-product", "done", "product")
+
+
+def test_replay_still_needs_the_access_code(api, tmp_path):
+    use_recordings(api, tmp_path)
+    assert api.scan(headers={"x-demo-replay": "1"}).status_code == 403
+    assert api.confirm("demo-product", headers={}).status_code == 403
+
+
+def test_without_the_header_a_demo_url_runs_the_graph(api, tmp_path):
+    use_recordings(api, tmp_path)
+    out = lines(api.scan())
+    assert not out[0]["scan_id"].startswith("demo-")
+    assert out[-1]["type"] == "awaiting_confirmation"
+
+
+def test_with_the_header_an_unrecorded_url_runs_the_graph(api, tmp_path):
+    use_recordings(api, tmp_path)
+    out = lines(api.scan("https://store.example/other", headers=REPLAY))
+    assert not out[0]["scan_id"].startswith("demo-")
+
+
+def test_replay_only_mode_replays_without_the_header(api, tmp_path):
+    use_recordings(api, tmp_path, only=True)
+    out = lines(api.scan())
+    assert out[0]["scan_id"] == "demo-product"
+    assert api.client.get("/scans/demo-product").status_code == 200
+
+
+def test_replay_only_mode_answers_other_scans_with_503(api, tmp_path):
+    use_recordings(api, tmp_path, only=True)
+    assert api.scan("https://store.example/other").status_code == 503
+    assert api.confirm("abc123").status_code == 503
+    response = api.client.get("/scans/abc123")
+    assert response.status_code == 503 and "demo" in response.json()["detail"]

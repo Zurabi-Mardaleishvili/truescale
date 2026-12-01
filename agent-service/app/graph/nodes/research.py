@@ -4,7 +4,9 @@ Skipped (with a trace event) when today's AI budget is used up, when the
 scan already reached a cap, or when no Claude is configured; the scan then
 goes on with what the page gave, and the user enters the rest.
 
-The agent's candidates become evidence-panel candidates (method "research").
+The agent's candidates become evidence-panel candidates (method "research";
+"diagram" for sizes read from a dimension drawing, with the image as the
+source and the page it is on as page_url).
 Values the page already gave stay; research fills only the missing axes,
 from the best candidate: a product size before a packed size, an exact
 product match before a likely one, then the manufacturer's documents before
@@ -13,7 +15,7 @@ they are listed as evidence with a warning, for the user to check on the
 confirm form.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from langgraph.runtime import Runtime
@@ -30,7 +32,8 @@ from app.tools.door_depth import with_door
 from app.tools.urls import domain_of, same_page_key
 
 NODE = "research_agent"
-METHOD_RANK = ("manufacturer_document", "manufacturer_page", "store_page", "retailer_page", "other")
+RESEARCH_METHODS = ("research", "diagram")
+METHOD_RANK = ("manufacturer_document", "manufacturer_page", "store_page", "diagram", "retailer_page", "other")
 MATCH_RANK = ("exact", "likely", "uncertain")
 
 
@@ -39,13 +42,15 @@ def best_first(candidates: Sequence[ResearchCandidate]) -> list[ResearchCandidat
     return sorted(candidates, key=lambda c: (c.packed, MATCH_RANK.index(c.match), METHOD_RANK.index(c.method)))
 
 
-def to_candidates(found: ResearchCandidate) -> list[Candidate]:
+def to_candidates(found: ResearchCandidate, page_url: str | None = None) -> list[Candidate]:
+    """`page_url`: for a diagram, the page the image is on."""
+    diagram = found.method == "diagram"
     out: list[Candidate] = []
     for d in found.dims:
         candidate: Candidate = {
             "axis": d.axis,
             "value_mm": d.value_mm,
-            "method": "research",
+            "method": "diagram" if diagram else "research",
             "field": METHOD_TEXT[found.method],
             "evidence": found.evidence,
             "source_url": found.source_url,
@@ -54,6 +59,8 @@ def to_candidates(found: ResearchCandidate) -> list[Candidate]:
             "source_kind": found.method,
             "chosen": False,
         }
+        if diagram and page_url:
+            candidate["page_url"] = page_url
         if found.packed:
             candidate["packed"] = True
         if note := found.note.strip():
@@ -64,7 +71,9 @@ def to_candidates(found: ResearchCandidate) -> list[Candidate]:
     return out
 
 
-def merge(page: Sequence[Candidate], found: Sequence[ResearchCandidate]) -> tuple[list[Candidate], Dims | None, list[str]]:
+def merge(
+    page: Sequence[Candidate], found: Sequence[ResearchCandidate], diagram_pages: Mapping[str, str] | None = None,
+) -> tuple[list[Candidate], Dims | None, list[str]]:
     """The page's chosen values plus research values for the axes still missing.
 
     Returns every candidate (page first, then research, best source first), the
@@ -74,8 +83,9 @@ def merge(page: Sequence[Candidate], found: Sequence[ResearchCandidate]) -> tupl
     values = {c["axis"]: c["value_mm"] for c in page if c.get("chosen")}
     seen = {_same(c) for c in page}
     researched: list[Candidate] = []
+    pages = {same_page_key(image): page for image, page in (diagram_pages or {}).items()}
     for item in best_first(found):
-        for candidate in to_candidates(item):
+        for candidate in to_candidates(item, pages.get(same_page_key(item.source_url))):
             if _same(candidate) in seen:  # a later round found the same value in the same place again
                 continue
             seen.add(_same(candidate))
@@ -142,6 +152,7 @@ async def research_agent(state: ScanState, runtime: Runtime[ScanContext]) -> dic
         identity=state.get("identity") or {}, found=found_text(state),
         feedback=state.get("verifier_feedback"),
         round=rounds, usage=usage, caps=caps, render=context.render, earlier=state.get("research_log"),
+        images=tuple(page.get("images") or ()), read_diagram=context.read_diagram,
     )
 
     def on_event(event: LlmEvent) -> None:
@@ -151,10 +162,10 @@ async def research_agent(state: ScanState, runtime: Runtime[ScanContext]) -> dic
     update: dict[str, Any] = {"research_rounds": rounds, "usage": result.usage,
                               "research_log": merge_logs(state.get("research_log"), result.log)}
     if result.outcome == "found":
-        candidates, dims, missing = merge(state.get("candidates") or [], result.candidates)
+        candidates, dims, missing = merge(state.get("candidates") or [], result.candidates, result.diagram_pages)
         texts = {**(state.get("source_texts") or {}), **{same_page_key(u): t for u, t in result.texts.items()}}
         update |= {"candidates": candidates, "dims": dims, "missing": missing, "source_texts": texts}
-        added = any(c["method"] == "research" and c.get("chosen") for c in candidates)
+        added = any(c["method"] in RESEARCH_METHODS and c.get("chosen") for c in candidates)
     else:
         dims, missing, added = state.get("dims"), state.get("missing") or ["shape"], False
     if result.report is not None and result.report.summary:  # the agent's own one-line summary

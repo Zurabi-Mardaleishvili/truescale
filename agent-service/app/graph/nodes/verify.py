@@ -38,6 +38,7 @@ from app.verify.assess import (
     apply_variant_verdict,
     check_chosen,
     decide,
+    identity_text,
     restore_soft_rejections,
 )
 from app.verify.judge import PackedQuestion, VariantQuestion, Verdict
@@ -111,7 +112,7 @@ async def _judge_variants(checks: list[CandidateCheck], budget: _Budget, context
         if context.judge is not None and budget.may_call():
             emit(writer, NODE, "tool_call", f"Asking the judge (Sonnet): is {domain_of(url)} about this exact product?")
             question = VariantQuestion(page.get("name"), dict(state.get("identity") or {}), url,
-                                       group[0].candidate["evidence"], texts.get(same_page_key(url)))
+                                       group[0].candidate["evidence"], identity_text(group[0].candidate, texts))
             verdict = await context.judge.same_variant(question, remaining_s(budget.usage, budget.caps))  # type: ignore[union-attr]
             budget.record(verdict.usage)
             emit(writer, NODE, "tool_result", f"Judge: {verdict.answer} ({verdict.reason})", **call_metrics(verdict.usage))

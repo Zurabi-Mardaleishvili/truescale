@@ -143,3 +143,40 @@ def test_bad_numbers_are_refused_by_name(name, value):
 def test_blank_numbers_use_the_defaults():
     s = load_settings({**VALID_ENV, "MODEL3D_TIMEOUT_S": " ", "MODEL3D_MAX_JOBS": ""})
     assert (s.model3d_timeout_s, s.model3d_max_jobs) == (180, 1)
+
+
+# --- the dimension drawing reader -----------------------------------------------------------------
+
+
+def test_diagram_reader_is_off_by_default_and_read_from_the_env():
+    assert load_settings(VALID_ENV).enable_diagram_reader is False
+    assert load_settings({**VALID_ENV, "ENABLE_DIAGRAM_READER": "true"}).enable_diagram_reader is True
+    with pytest.raises(ConfigError, match="ENABLE_DIAGRAM_READER"):
+        load_settings({**VALID_ENV, "ENABLE_DIAGRAM_READER": "maybe"})
+
+
+def test_the_research_agent_gets_the_reader_only_with_the_flag_and_claude():
+    import httpx
+
+    from app.graph.context import live_context
+    from app.llm.claude import Claude
+    from tests.claude_fakes import FakeAnthropic
+
+    async def save(_: object) -> None:
+        return None
+
+    on = load_settings({**VALID_ENV, "ENABLE_DIAGRAM_READER": "true"})
+    claude = Claude(FakeAnthropic())
+    assert live_context(httpx.AsyncClient(), on, save, claude).read_diagram is not None
+    assert live_context(httpx.AsyncClient(), on, save).read_diagram is None
+    assert live_context(httpx.AsyncClient(), load_settings(VALID_ENV), save, claude).read_diagram is None
+
+
+# --- the offline fallback -----------------------------------------------------------------------
+
+
+def test_replay_only_is_off_by_default_and_read_from_the_env():
+    assert load_settings(VALID_ENV).demo_replay_only is False
+    assert load_settings({**VALID_ENV, "DEMO_REPLAY_ONLY": "true"}).demo_replay_only is True
+    with pytest.raises(ConfigError, match="DEMO_REPLAY_ONLY"):
+        load_settings({**VALID_ENV, "DEMO_REPLAY_ONLY": "maybe"})

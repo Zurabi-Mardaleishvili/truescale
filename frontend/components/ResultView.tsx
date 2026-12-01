@@ -7,6 +7,7 @@ import { BoxIcon, CheckIcon, CylinderIcon, Spinner, WarningIcon } from "@/compon
 import { ModelViewer } from "@/components/ModelViewer";
 import { Notice } from "@/components/Notice";
 import { PageQrCode } from "@/components/QrCode";
+import { viewFiles } from "@/lib/demo";
 import { SCAN_POLL_MS, type Shown, modelStatusLine, pollIntervalMs, shownFor } from "@/lib/model-status";
 import { useScanPolling } from "@/lib/scans";
 import type { Dims, Evidence, ScanView } from "@/lib/types";
@@ -158,8 +159,9 @@ export function ResultView({ id }: { id: string }) {
   if (!view) return <ResultSkeleton />;
   if (view.status !== "done" || !view.fitbox_url) return <NotReady view={view} id={id} />;
 
+  const files = viewFiles(view); // the local demo GLBs in an offline build
   const shown = shownFor(view, choice);
-  const src = shown === "model" && view.model_url ? view.model_url : view.fitbox_url;
+  const src = (shown === "model" && files.model_url ? files.model_url : files.fitbox_url) ?? view.fitbox_url;
   const title = view.name ?? "Your product";
   const how = provenance(view.dims, view.evidence);
 

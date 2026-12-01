@@ -18,7 +18,8 @@ export type Evidence = {
   min_mm?: number; // the lower end of a range ("120-150 cm")
   unit?: string; // research: the unit the source wrote the numbers in
   match?: "exact" | "likely" | "uncertain"; // research: is the source about this exact product?
-  source_kind?: "manufacturer_document" | "manufacturer_page" | "retailer_page" | "store_page" | "other"; // research
+  source_kind?: "manufacturer_document" | "manufacturer_page" | "retailer_page" | "store_page" | "diagram" | "other"; // research
+  page_url?: string; // diagram: the page the drawing is on (source_url is the image)
   rejected?: string; // the verifier dropped it, and why
   warning?: string; // the verifier's warning (e.g. may be the packed size)
   note?: string; // e.g. "with the door: 525 mm" next to an appliance's body depth
@@ -92,6 +93,7 @@ export type ScanView = ConfirmRequest & {
   model_status: ModelStatus | null;
   model_error: string | null; // one line: why there's no 3D model (failed or skipped)
   trace: TraceEvent[];
+  demo_slug?: string; // only on a replayed demo scan (lib/demo.ts)
 };
 
 /** One NDJSON line of POST /scans or POST /scans/{id}/confirm. */

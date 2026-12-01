@@ -5,6 +5,11 @@ It runs when the store page doesn't give a complete Fit Box. Tools:
   limited to the uses the scan has left (app/budget/scan.py, web_tools()).
 - render_page: our headless browser, for the scan's own page only
   (app/tools/render_tool.py).
+- read_dimension_diagram (ENABLE_DIAGRAM_READER, stretch): Sonnet vision reads
+  the sizes printed on a dimension drawing among the store's photos or in a
+  page the agent read (app/tools/diagram_tool.py, app/llm/diagram.py). The
+  printed text becomes the image's source text, so a "diagram" candidate is
+  checked like any other: its quote must be in that text.
 - report_candidates: the final answer, a strict schema checked again with
   Pydantic: every candidate needs a source URL the agent actually saw in
   this run and a verbatim evidence quote (checked against the page text
@@ -37,7 +42,9 @@ from app.graph.state import ResearchLog
 from app.llm.claude import AGENT, CallUsage, Claude
 from app.llm.extract import LlmEvent
 from app.tools.browser import RenderResult
-from app.tools.render_tool import RENDER_PAGE_TOOL, RenderPageTool
+from app.tools.diagram_tool import MAX_READS as MAX_DIAGRAM_READS
+from app.tools.diagram_tool import READ_DIAGRAM_TOOL, DiagramReader, DiagramTool
+from app.tools.render_tool import RENDER_PAGE_TOOL, RenderPageTool, ToolOutput
 from app.tools.urls import domain_of, same_page_key
 from app.verify.rules import numbers_in, quote_in_source, stated_in
 
@@ -56,13 +63,14 @@ AGENT_NAME = "Research agent (Sonnet)"
 Axis = Literal["width", "depth", "length", "height", "diameter"]
 Shape = Literal["box", "cylinder"]
 Unit = Literal["mm", "cm", "m", "in", "ft"]
-Method = Literal["manufacturer_document", "manufacturer_page", "retailer_page", "store_page", "other"]
+Method = Literal["manufacturer_document", "manufacturer_page", "retailer_page", "store_page", "diagram", "other"]
 Match = Literal["exact", "likely", "uncertain"]  # is the source about this exact product? (the verifier uses it)
 METHOD_TEXT: dict[str, str] = {
     "manufacturer_document": "manufacturer document",
     "manufacturer_page": "manufacturer's page",
     "retailer_page": "another retailer",
     "store_page": "the store's page (rendered)",
+    "diagram": "a dimension drawing",
     "other": "other source",
 }
 
@@ -105,7 +113,8 @@ read in this conversation.
 - evidence: a quote copied character for character from that source that contains every number \
 you report for it (and their labels where they are near). Do not translate, reformat or round \
 anything inside it. Leave out a value the quote doesn't state.
-- method: manufacturer_document, manufacturer_page, retailer_page, store_page or other.
+- method: manufacturer_document, manufacturer_page, retailer_page, store_page, diagram (only for \
+an image read with read_dimension_diagram) or other.
 - match: how sure you are that the source describes this exact product. "exact": the source \
 names the same brand and the same model number or GTIN. "likely": there is no model number or \
 GTIN to compare, but the brand, product name and variant (size, version) are the same. \
@@ -117,6 +126,20 @@ exact match gives the size, report it; don't keep looking to confirm. If your li
 no source gives the size, call report_candidates with an empty list and a one-sentence \
 summary of why.\
 """
+
+DIAGRAM_PROMPT = """
+
+Dimension drawings: the store's photos (listed in the user message) or a page you read may include \
+a drawing with the sizes printed on it. When text sources don't give the size, read the image most \
+likely to be a drawing with read_dimension_diagram (often one of the last photos, or a URL with \
+words like dimension, size, drawing, sketch or scheme). Each read is slow: read one or two images, \
+not all. Report what it read as it tells you: method "diagram", the image URL as source_url, and \
+its evidence quote exactly.\
+"""
+
+
+def system_prompt(diagrams: bool) -> str:
+    return SYSTEM_PROMPT + (DIAGRAM_PROMPT if diagrams else "")
 
 _DIM_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -151,7 +174,8 @@ REPORT_TOOL: dict[str, Any] = {
                         "evidence": {"type": "string"},
                         "method": {
                             "type": "string",
-                            "enum": ["manufacturer_document", "manufacturer_page", "retailer_page", "store_page", "other"],
+                            "enum": ["manufacturer_document", "manufacturer_page", "retailer_page", "store_page",
+                                     "diagram", "other"],
                         },
                         "match": {"type": "string", "enum": ["exact", "likely", "uncertain"]},
                         "note": {"type": "string"},
@@ -176,13 +200,19 @@ class Sources:
 
     def __init__(self, urls: Mapping[str, str | None] | None = None) -> None:
         self._pages: dict[str, str | None] = {}
+        self._urls: dict[str, str] = {}  # same_page_key → the URL as first seen
         for url, text in (urls or {}).items():
             self.add(url, text)
 
     def add(self, url: str, text: str | None = None) -> None:
         key = same_page_key(url)
+        self._urls.setdefault(key, url)
         if text is not None or key not in self._pages:
             self._pages[key] = text if text is not None else self._pages.get(key)
+
+    def texts(self) -> dict[str, str]:
+        """URL → text, for the pages whose text we have."""
+        return {self._urls[key]: text for key, text in self._pages.items() if text is not None}
 
     def seen(self, url: str) -> bool:
         return same_page_key(url) in self._pages
@@ -254,6 +284,13 @@ class ResearchCandidate(BaseModel):
                 f"{', '.join(unstated)} not stated in the evidence quote; quote the text that gives "
                 "every value you report (in the source's unit), or leave that value out"
             )
+        diagrams: frozenset[str] | None = (info.context or {}).get("diagrams")
+        if diagrams is not None:
+            read = same_page_key(self.source_url) in diagrams
+            if self.method == "diagram" and not read:
+                raise ValueError(f"method diagram needs an image you read with read_dimension_diagram, not {self.source_url}")
+            if read and self.method != "diagram":
+                raise ValueError(f"{self.source_url} is an image you read: use method diagram")
         sources: Sources | None = (info.context or {}).get("sources")
         text = sources.text(self.source_url) if sources is not None else None
         if text is not None and not quote_in_source(self.evidence, text):
@@ -268,9 +305,12 @@ class ResearchReport(BaseModel):
     summary: str = ""
 
 
-def parse_report(data: Any, sources: Sources) -> ResearchReport:
-    """Validate a report_candidates input (ValidationError if it fails)."""
-    return ResearchReport.model_validate(data, context={"sources": sources})
+def parse_report(data: Any, sources: Sources, diagrams: frozenset[str] = frozenset()) -> ResearchReport:
+    """Validate a report_candidates input (ValidationError if it fails).
+
+    `diagrams`: same_page_key()s of the images read with read_dimension_diagram in this run.
+    """
+    return ResearchReport.model_validate(data, context={"sources": sources, "diagrams": diagrams})
 
 
 def validation_error_text(exc: ValidationError) -> str:
@@ -404,6 +444,8 @@ class ResearchRequest:
     caps: ScanCaps
     render: Callable[[str], Awaitable[RenderResult]] | None = None
     earlier: ResearchLog | None = None  # what earlier rounds did (None in round 1)
+    images: tuple[str, ...] = ()  # the store page's photos (read_dimension_diagram may read them)
+    read_diagram: DiagramReader | None = None  # None: ENABLE_DIAGRAM_READER is off, no diagram tool
 
 
 Outcome = Literal["found", "none", "cap", "error"]
@@ -421,6 +463,7 @@ class Research:
     texts: dict[str, str] = field(default_factory=dict)  # source URL → page text, for the cited pages we read
     messages: list[dict[str, Any]] = field(default_factory=list)  # the transcript, for debugging
     log: ResearchLog = field(default_factory=lambda: empty_log())  # this run's searches, reads and renders
+    diagram_pages: dict[str, str] = field(default_factory=dict)  # image URL read → the page it is on
 
     @property
     def candidates(self) -> list[ResearchCandidate]:
@@ -434,11 +477,14 @@ def empty_log() -> ResearchLog:
 def merge_logs(earlier: ResearchLog | None, new: ResearchLog) -> ResearchLog:
     """Both rounds' work, each search and read once, in the order they happened."""
     old = earlier or empty_log()
-    return {
+    merged: ResearchLog = {
         "searches": list(dict.fromkeys([*old["searches"], *new["searches"]])),
         "reads": list(dict.fromkeys([*old["reads"], *new["reads"]])),
         "rendered": old["rendered"] or new["rendered"],
     }
+    if diagrams := list(dict.fromkeys([*old.get("diagrams", []), *new.get("diagrams", [])])):
+        merged["diagrams"] = diagrams  # only when the diagram reader read something
+    return merged
 
 
 def earlier_text(log: ResearchLog | None) -> str | None:
@@ -452,6 +498,8 @@ def earlier_text(log: ResearchLog | None) -> str | None:
         done.append("read: " + ", ".join(log["reads"]))
     if log["rendered"]:
         done.append("rendered the store's page with render_page (not available again)")
+    if log.get("diagrams"):
+        done.append("read these images with read_dimension_diagram: " + ", ".join(log["diagrams"]))
     if not done:
         return None
     lines = "\n".join(f"- {d}" for d in done)
@@ -479,10 +527,15 @@ def user_message(request: ResearchRequest, tools: list[dict[str, Any]]) -> str:
         if request.identity.get(key):
             lines.append(f"{label}: {request.identity[key]}")
     lines.append(f"Size already read from the page: {request.found or 'none'}")
+    diagrams = any(t.get("name") == READ_DIAGRAM_TOOL["name"] for t in tools)
+    if diagrams and request.images:
+        lines.append("The store's product photos:\n" + "\n".join(f"- {u}" for u in request.images))
     product = "\n".join(lines)
     limits = [f"{t['name']}: up to {t['max_uses']} uses" for t in tools if "max_uses" in t]
     if any(t.get("name") == RENDER_PAGE_TOOL["name"] for t in tools):
         limits.append("render_page: the store's page only")
+    if diagrams:
+        limits.append(f"read_dimension_diagram: up to {diagram_reads_left(request.earlier)} images")
     text = (
         f"Find the assembled size of this product.\n\n<product>\n{product}\n</product>\n\n"
         f"Your limits for this product: {'; '.join(limits) or 'no web tools left'}."
@@ -498,6 +551,21 @@ def user_message(request: ResearchRequest, tools: list[dict[str, Any]]) -> str:
     return text
 
 
+def product_text(request: ResearchRequest) -> str:
+    """The product in a few lines, for the diagram reader (to pick this product's sizes from a size table)."""
+    lines = [f"Name: {request.name}"] if request.name else []
+    lines += [f"{IDENTITY_LABELS[k]}: {request.identity[k]}" for k in ("brand", "model", "mpn") if request.identity.get(k)]
+    return "\n".join(lines)
+
+
+def diagrams_read(earlier: ResearchLog | None) -> int:
+    return len((earlier or {}).get("diagrams", []))
+
+
+def diagram_reads_left(earlier: ResearchLog | None) -> int:
+    return max(0, MAX_DIAGRAM_READS - diagrams_read(earlier))
+
+
 class _Run:
     def __init__(self, claude: Claude, request: ResearchRequest, on_event: Callable[[LlmEvent], None]) -> None:
         self.claude, self.request, self.on_event = claude, request, on_event
@@ -511,6 +579,12 @@ class _Run:
         self.rendered = False
         if request.render is not None and not (request.earlier and request.earlier["rendered"]):
             self.tools.append(RENDER_PAGE_TOOL)  # once per scan: a second render shows the same page
+        self.diagram_tool: DiagramTool | None = None
+        if request.read_diagram is not None and diagram_reads_left(request.earlier) > 0:
+            self.diagram_tool = DiagramTool.for_scan(request.read_diagram, request.images,
+                                                     request.final_url or request.url, diagrams_read(request.earlier))
+            self.tools.append(READ_DIAGRAM_TOOL)
+        self.system = system_prompt(self.diagram_tool is not None)
         self.tools.append(REPORT_TOOL)
         self.messages: list[dict[str, Any]] = [{"role": "user", "content": user_message(request, self.tools)}]
         self.result.messages = self.messages
@@ -545,7 +619,7 @@ class _Run:
         self.turn += 1
         try:
             reply = await self.claude.stream(
-                AGENT, self.messages, system=SYSTEM_PROMPT, tools=self.tools, on_block=self.reporter,
+                AGENT, self.messages, system=self.system, tools=self.tools, on_block=self.reporter,
                 cache_messages=True, timeout_s=remaining_s(self.usage, self.caps),
             )
         except TimeoutError:
@@ -564,8 +638,9 @@ class _Run:
         return reply.message
 
     def handle_report(self, block: Any) -> tuple[ResearchReport | None, str]:
+        read = frozenset(self.diagram_tool.readings) if self.diagram_tool else frozenset()
         try:
-            return parse_report(_get(block, "input"), self.sources), ""
+            return parse_report(_get(block, "input"), self.sources, read), ""
         except ValidationError as exc:
             return None, validation_error_text(exc)
 
@@ -592,7 +667,47 @@ class _Run:
                     self.sources.add(self.render_tool.calls[-1], output.content)
                 self.note("tool_result", f"Rendered the store's page ({len(output.content)} characters of text)")
             return {"type": "tool_result", "tool_use_id": block_id, "content": output.content, "is_error": output.is_error}, None, None
+        if name == READ_DIAGRAM_TOOL["name"] and self.diagram_tool is not None:
+            output = await self.read_diagram(str((_get(block, "input") or {}).get("image_url", "")))
+            return {"type": "tool_result", "tool_use_id": block_id, "content": output.content, "is_error": output.is_error}, None, None
         return {"type": "tool_result", "tool_use_id": block_id, "content": f"Unknown tool {name}.", "is_error": True}, None, None
+
+    def record_call(self, usage: CallUsage) -> None:
+        self.result.calls.append(usage)
+        self.result.usage = add_calls(self.usage, [usage])
+
+    async def read_diagram(self, url: str) -> ToolOutput:
+        """One read_dimension_diagram call: a Sonnet vision call within the scan's caps."""
+        assert self.diagram_tool is not None
+        if (cap := cap_reached(self.usage, self.caps)) is not None:
+            return ToolOutput(f"No budget left to read images (this scan's {cap} limit).", is_error=True)
+        known = same_page_key(url) in self.diagram_tool.readings
+        texts = self.sources.texts()
+        if not known and self.diagram_tool.host_page(url.strip(), texts) is not None:
+            self.note("tool_call", f"Reading a dimension drawing (Sonnet): {_short(url, 160)}")
+        try:
+            call = await self.diagram_tool(url, product_text(self.request), texts, remaining_s(self.usage, self.caps))
+        except TimeoutError:  # it had all the time left: the scan's time is used up
+            self.result.usage = {**self.usage, "llm_ms": round(self.caps.time_limit_s * 1000)}
+            self.note("warning", "The dimension drawing reader ran out of time")
+            return ToolOutput("Reading the image ran out of time.", is_error=True)
+        if call.error_usage is not None:
+            self.record_call(call.error_usage)
+        reading = call.reading
+        if reading is None:
+            self.note("warning", f"read_dimension_diagram: {_short(call.output.content, 200)}", call.error_usage)
+            return call.output
+        if known:
+            return call.output
+        if reading.usage is not None:
+            self.record_call(reading.usage)
+        self.sources.add(reading.image_url, reading.text)
+        self.result.diagram_pages[reading.image_url] = self.diagram_tool.pages.get(reading.image_url, self.request.url)
+        values = ", ".join(f"{c['axis']} {c['value_mm']:g} mm" for c in reading.candidates)
+        summary = f"Drawing read: {values}" if values else (
+            "Drawing read: no overall size printed" if reading.is_drawing else "Not a dimension drawing")
+        self.note("tool_result", summary, reading.usage)
+        return call.output
 
     def limits_note(self) -> str | None:
         gone = []
@@ -603,6 +718,9 @@ class _Run:
         if not gone:
             return None
         return f"No {' or '.join(gone)} uses are left for this product: don't call them again. Report what you have."
+
+    def diagram_page(self, url: str) -> str | None:
+        return next((page for image, page in self.result.diagram_pages.items() if same_page_key(image) == same_page_key(url)), None)
 
     async def run(self) -> Research:
         while True:
@@ -652,8 +770,11 @@ class _Run:
 
     def finish(self, report: ResearchReport) -> Research:
         self.result.report = report
-        self.result.texts = {c.source_url: text[:MAX_SOURCE_TEXT] for c in report.candidates
-                             if (text := self.sources.text(c.source_url)) is not None}
+        cited = [c.source_url for c in report.candidates]
+        # A drawing's page too: the verifier looks there for the model number.
+        cited += [page for c in report.candidates if (page := self.diagram_page(c.source_url))]
+        self.result.texts = {url: text[:MAX_SOURCE_TEXT] for url in dict.fromkeys(cited)
+                             if (text := self.sources.text(url)) is not None}
         self.result.outcome = "found" if report.candidates else "none"
         self.result.reason = _short(report.summary, MAX_SUMMARY)
         return self.result
@@ -666,4 +787,6 @@ async def research_dimensions(
     run = _Run(claude, request, on_event)
     result = await run.run()
     result.log = {"searches": list(run.reporter.searches), "reads": list(run.reporter.reads), "rendered": run.rendered}
+    if result.diagram_pages:
+        result.log["diagrams"] = list(result.diagram_pages)
     return result

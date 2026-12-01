@@ -11,6 +11,12 @@
 - identifier_check: an external source names the product's model number or GTIN.
 - norms_check: the size is within the category's plausible ranges and aspect
   ratios (category from app/rag/norms.py); without a category nothing is checked.
+- unit_assumed: a size read from a dimension drawing that prints no unit
+  anywhere (the reader guessed mm or cm: a warning).
+
+Dimension drawings (method "diagram"): the source is the image, its source
+text is what the reader saw printed on it, and the page the image is on
+(page_url) decides whether it is external and is searched for the model.
 
 The LLM judge (app/verify/judge.py) gets only what these rules can't decide.
 """
@@ -250,6 +256,11 @@ def is_extended(candidate: Mapping[str, object]) -> bool:
 # --- sources agreeing and disagreeing -----------------------------------------------------------------
 
 
+def site_url(candidate: Mapping[str, object]) -> str:
+    """Where a value comes from as a site: the page a drawing is on, else the source itself."""
+    return str(candidate.get("page_url") or candidate.get("source_url") or "")
+
+
 def usable(candidate: Mapping[str, object]) -> bool:
     """A candidate that can speak for the product's size: not rejected, not packed, not an uncertain match."""
     return not candidate.get("rejected") and not candidate.get("packed") and candidate.get("match") != "uncertain"
@@ -285,7 +296,8 @@ def source_sizes(candidates: Sequence[Candidate]) -> list[SourceSize]:
         for c in sorted(group, key=lambda c: not c.get("chosen")):
             values.setdefault(c["axis"], c["value_mm"])
         sides = tuple(sorted((values[a] for a in HORIZONTAL if a in values), reverse=True)[:2])
-        sizes.append(SourceSize(group[0]["source_url"], values.get("height"), values.get("diameter"), sides))
+        # A drawing counts as its page's site: the store's own drawing doesn't corroborate the store's text.
+        sizes.append(SourceSize(site_url(group[0]), values.get("height"), values.get("diameter"), sides))
     return sizes
 
 
@@ -383,8 +395,15 @@ def identifier_check(ids: Sequence[str], url: str, quote: str, text: str | None)
 
 
 def is_external(candidate: Mapping[str, object], store_url: str) -> bool:
-    """A research source on another site than the store's."""
-    return candidate.get("method") == "research" and domain_of(str(candidate.get("source_url"))) != domain_of(store_url)
+    """A research source (or a drawing on a page) on another site than the store's."""
+    return candidate.get("method") in ("research", "diagram") and domain_of(site_url(candidate)) != domain_of(store_url)
+
+
+def unit_assumed(candidate: Mapping[str, object], text: str | None) -> bool:
+    """A drawing's size whose quote and printed text name no unit: the reader assumed one."""
+    if candidate.get("method") != "diagram":
+        return False
+    return not quote_units(str(candidate.get("evidence", ""))) and not quote_units(text or "")
 
 
 # --- category norms ----------------------------------------------------------------------------------

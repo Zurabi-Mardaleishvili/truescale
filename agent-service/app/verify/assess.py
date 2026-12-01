@@ -9,7 +9,9 @@ specific feedback for the research agent.
 Hard problems always reject a candidate: a quote that isn't in its source
 text, a value that isn't a number of its quote, an external source that
 doesn't name the product's identifier, or a source the judge says is another
-product or can't confirm. A packed size is rejected only while research can
+product or can't confirm. A size read from a dimension drawing is checked the
+same way, against the text printed on the drawing (and, for the model, the
+page it is on); a drawing that prints no unit gets a warning. A packed size is rejected only while research can
 still look for the assembled size; otherwise it stays, with a warning.
 
 A source the judge couldn't confirm (and nothing else wrong with it) never
@@ -40,12 +42,14 @@ from app.verify.rules import (
     is_external,
     packed_check,
     quote_in_source,
+    site_url,
+    unit_assumed,
 )
 
 PACKED_REASON = "it looks like the packed size"
 EXTENDED_REASON = "it looks like the extended size"
 SOFT_REASONS = {PACKED_REASON: "packed", EXTENDED_REASON: "extended"}  # rejected only so research would look
-QUOTED_METHODS = frozenset({"llm", "research"})  # an AI copied the quote; regex and structured data can't misquote
+QUOTED_METHODS = frozenset({"llm", "research", "diagram"})  # an AI copied the quote; regex and structured data can't misquote
 MAX_QUOTE_SHOWN = 60
 
 Identifier = IdentifierCheck | Literal["n/a", "judged_same", "judged_other", "unconfirmed"]
@@ -67,6 +71,7 @@ class CandidateCheck:
     identifier: Identifier
     problems: list[str] = field(default_factory=list)  # hard: the candidate is rejected
     extended: ExtendedCheck = field(default_factory=lambda: ExtendedCheck("none"))
+    unit_assumed: bool = False  # a drawing that prints no unit: the reader assumed one
 
     @property
     def needs_packed_judge(self) -> bool:
@@ -83,6 +88,15 @@ class CandidateCheck:
         return source_base(c["method"], self.external, c.get("source_kind"), ident)  # type: ignore[arg-type]
 
 
+def identity_text(c: Mapping[str, object], texts: Mapping[str, str]) -> str | None:
+    """The text that may name the product: the source's, plus for a drawing the page it is on."""
+    parts = [texts.get(same_page_key(str(c["source_url"])))]
+    if c.get("method") == "diagram" and c.get("page_url"):
+        parts.append(texts.get(same_page_key(site_url(c))))
+    known = [p for p in parts if p is not None]
+    return "\n\n".join(known) if known else None
+
+
 def check_candidate(index: int, c: Candidate, texts: Mapping[str, str], ids: Sequence[str], store_url: str) -> CandidateCheck:
     text = texts.get(same_page_key(c["source_url"]))
     quoted = c["method"] in QUOTED_METHODS
@@ -93,11 +107,12 @@ def check_candidate(index: int, c: Candidate, texts: Mapping[str, str], ids: Seq
         problems.append(f"{c['axis']} {c['value_mm']:g} mm is not a number of its quote “{_short(c['evidence'])}”")
     context = context_around(c["evidence"], text) if quoted and text else None
     external = is_external(c, store_url)
-    identifier: Identifier = identifier_check(ids, c["source_url"], c["evidence"], text) if external else "n/a"
+    identifier: Identifier = identifier_check(ids, c["source_url"], c["evidence"], identity_text(c, texts)) if external else "n/a"
     if identifier == "missing":
         names = ", ".join(ids[:3])
         problems.append(f"{domain_of(c['source_url'])} doesn't name this product's model ({names})")
-    return CandidateCheck(index, c, external, packed_check(c, context), identifier, problems, extended_check(c))
+    return CandidateCheck(index, c, external, packed_check(c, context), identifier, problems, extended_check(c),
+                          unit_assumed(c, text))
 
 
 def check_chosen(candidates: Sequence[Candidate], texts: Mapping[str, str], ids: Sequence[str], store_url: str) -> list[CandidateCheck]:
@@ -252,6 +267,10 @@ def decide(
         elif check.extended.warning:
             c["warning"] = f"may be the extended size (“{check.extended.word}”)"
             warnings.append(f"{_what(c)} {c['warning']}")  # type: ignore[arg-type]
+        if reason is None and check.unit_assumed:
+            note = f"the drawing prints no unit (read as {c.get('unit') or 'mm'})"
+            c["warning"] = f"{c['warning']}; {note}" if c.get("warning") else note
+            warnings.append(f"{_what(c)}: {note}")  # type: ignore[arg-type]
 
     if rejected:
         values = {c["axis"]: c["value_mm"] for c in out if c.get("chosen")}
@@ -267,7 +286,7 @@ def decide(
     result_score = None
     if complete:
         kept = [k for k in checks if not out[k.index].get("rejected")]
-        chosen_url = kept[0].candidate["source_url"] if kept else ""
+        chosen_url = site_url(kept[0].candidate) if kept else ""
         result_score = score(
             [k.base for k in kept],
             agreed=corroborated(dims, chosen_url, out),  # type: ignore[arg-type]

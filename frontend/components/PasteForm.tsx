@@ -1,10 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AccessCodeField, saveTypedCode } from "@/components/AccessCodeField";
 import { Notice } from "@/components/Notice";
 import { networkErrorMessage } from "@/lib/api";
+import { applyReplayParam } from "@/lib/demo";
 import { startScan } from "@/lib/live-scan";
 
 /** "isurve.ge/products/x" → "https://isurve.ge/products/x" (the backend wants a scheme). */
@@ -19,6 +20,8 @@ export function PasteForm() {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(applyReplayParam, []); // the hidden ?replay=1 (plan section 10)
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
