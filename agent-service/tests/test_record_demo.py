@@ -1,8 +1,11 @@
 """The demo recorder's pure parts (scripts/record_demo.py): reading urls.yaml, the confirm body, the file."""
 
 import importlib.util
+import asyncio
+import io
 from pathlib import Path
 
+import httpx
 import pytest
 import yaml
 
@@ -79,3 +82,32 @@ def test_the_saved_recording_is_what_replay_reads():
     assert parsed.scan_id == "demo-round-pool"
     assert [t.at_ms for t in parsed.start] == [0, 840]
     assert start.last["type"] == "awaiting_confirmation"
+
+
+def test_georgian_text_prints_on_a_cp1252_console():
+    raw = io.BytesIO()
+    console = io.TextIOWrapper(raw, encoding="cp1252")  # a redirected Windows console
+    record_demo.utf8_output(console)
+    print("  parse_structured: Found “სასადილო მაგიდა GRIBSKOV”", file=console)
+    console.flush()
+    assert "სასადილო".encode() in raw.getvalue()
+
+
+def test_a_failure_always_names_its_type():
+    assert record_demo.failure_text(httpx.ReadTimeout("")) == "ReadTimeout"
+    assert record_demo.failure_text(ValueError("bad slug")) == "ValueError: bad slug"
+
+
+def test_status_polls_allow_a_slow_backend():
+    seen: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.extensions["timeout"])
+        return httpx.Response(200, json={"status": "done", "model_status": "ready"})
+
+    async def poll() -> dict:
+        async with httpx.AsyncClient(base_url="http://backend.test", transport=httpx.MockTransport(handler)) as client:
+            return await record_demo.final_view(client, "abc", wait_s=1)
+
+    assert asyncio.run(poll())["model_status"] == "ready"
+    assert seen[0]["read"] == record_demo.POLL_TIMEOUT_S == 30.0  # not httpx's default 5 s

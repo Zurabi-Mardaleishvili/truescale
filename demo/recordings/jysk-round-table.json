@@ -1,0 +1,679 @@
+{
+ "slug": "jysk-round-table",
+ "url": "https://jysk.ge/product/dining-table-gribskov-%C3%B8120-oak-3640295/",
+ "recorded_at": "2026-12-01T22:37:08+00:00",
+ "start": [
+  {
+   "at_ms": 766,
+   "line": {
+    "type": "scan",
+    "scan_id": "AdTXM01i",
+    "status": "running"
+   }
+  },
+  {
+   "at_ms": 1438,
+   "line": {
+    "type": "trace",
+    "scan_id": "AdTXM01i",
+    "seq": 0,
+    "ts": "2026-12-01T22:36:47.055Z",
+    "node": "recall",
+    "kind": "decision",
+    "summary": "Rescan: measuring again without saved results"
+   }
+  },
+  {
+   "at_ms": 2172,
+   "line": {
+    "type": "trace",
+    "scan_id": "AdTXM01i",
+    "seq": 1,
+    "ts": "2026-12-01T22:36:47.724Z",
+    "node": "fetch_page",
+    "kind": "node_start",
+    "summary": "Fetching the product page"
+   }
+  },
+  {
+   "at_ms": 2172,
+   "line": {
+    "type": "trace",
+    "scan_id": "AdTXM01i",
+    "seq": 2,
+    "ts": "2026-12-01T22:36:47.724Z",
+    "node": "fetch_page",
+    "kind": "tool_call",
+    "summary": "Fetching jysk.ge"
+   }
+  },
+  {
+   "at_ms": 2593,
+   "line": {
+    "type": "trace",
+    "scan_id": "AdTXM01i",
+    "seq": 3,
+    "ts": "2026-12-01T22:36:48.212Z",
+    "node": "fetch_page",
+    "kind": "tool_result",
+    "summary": "Got 110 KB from jysk.ge (HTTP 200)"
+   }
+  },
+  {
+   "at_ms": 2609,
+   "line": {
+    "type": "trace",
+    "scan_id": "AdTXM01i",
+    "seq": 4,
+    "ts": "2026-12-01T22:36:48.224Z",
+    "node": "fetch_page",
+    "kind": "node_end",
+    "summary": "fetch_page finished",
+    "duration_ms": 500
+   }
+  },
+  {
+   "at_ms": 2609,
+   "line": {
+    "type": "trace",
+    "scan_id": "AdTXM01i",
+    "seq": 5,
+    "ts": "2026-12-01T22:36:48.227Z",
+    "node": "parse_structured",
+    "kind": "node_start",
+    "summary": "Reading the page's data"
+   }
+  },
+  {
+   "at_ms": 2672,
+   "line": {
+    "type": "trace",
+    "scan_id": "AdTXM01i",
+    "seq": 6,
+    "ts": "2026-12-01T22:36:48.258Z",
+    "node": "parse_structured",
+    "kind": "tool_result",
+    "summary": "Found “სასადილო მაგიდა GRIBSKOV Ø120სმ ხისფერი” in opengraph: 0 dimension values"
+   }
+  },
+  {
+   "at_ms": 2672,
+   "line": {
+    "type": "trace",
+    "scan_id": "AdTXM01i",
+    "seq": 7,
+    "ts": "2026-12-01T22:36:48.262Z",
+    "node": "parse_structured",
+    "kind": "tool_result",
+    "summary": "Found 2 sizes in the text (1 packed)"
+   }
+  },
+  {
+   "at_ms": 2672,
+   "line": {
+    "type": "trace",
+    "scan_id": "AdTXM01i",
+    "seq": 8,
+    "ts": "2026-12-01T22:36:48.262Z",
+    "node": "parse_structured",
+    "kind": "decision",
+    "summary": "Complete dimensions: ⌀1200 × 750 mm (cylinder)"
+   }
+  },
+  {
+   "at_ms": 2672,
+   "line": {
+    "type": "trace",
+    "scan_id": "AdTXM01i",
+    "seq": 9,
+    "ts": "2026-12-01T22:36:48.263Z",
+    "node": "parse_structured",
+    "kind": "node_end",
+    "summary": "parse_structured finished",
+    "duration_ms": 36
+   }
+  },
+  {
+   "at_ms": 2672,
+   "line": {
+    "type": "trace",
+    "scan_id": "AdTXM01i",
+    "seq": 10,
+    "ts": "2026-12-01T22:36:48.295Z",
+    "node": "verifier",
+    "kind": "node_start",
+    "summary": "Checking the dimensions"
+   }
+  },
+  {
+   "at_ms": 2672,
+   "line": {
+    "type": "trace",
+    "scan_id": "AdTXM01i",
+    "seq": 11,
+    "ts": "2026-12-01T22:36:48.297Z",
+    "node": "verifier",
+    "kind": "decision",
+    "summary": "No category norms yet: size plausibility not checked"
+   }
+  },
+  {
+   "at_ms": 2672,
+   "line": {
+    "type": "trace",
+    "scan_id": "AdTXM01i",
+    "seq": 12,
+    "ts": "2026-12-01T22:36:48.297Z",
+    "node": "verifier",
+    "kind": "decision",
+    "summary": "Passed: ⌀1200 × 750 mm (cylinder), confidence 0.80 (medium): base: the page text (regex) 0.80"
+   }
+  },
+  {
+   "at_ms": 2672,
+   "line": {
+    "type": "trace",
+    "scan_id": "AdTXM01i",
+    "seq": 13,
+    "ts": "2026-12-01T22:36:48.297Z",
+    "node": "verifier",
+    "kind": "node_end",
+    "summary": "verifier finished",
+    "duration_ms": 1
+   }
+  },
+  {
+   "at_ms": 4047,
+   "line": {
+    "type": "trace",
+    "scan_id": "AdTXM01i",
+    "seq": 14,
+    "ts": "2026-12-01T22:36:49.665Z",
+    "node": "human_confirm",
+    "kind": "decision",
+    "summary": "Waiting for you to confirm the dimensions"
+   }
+  },
+  {
+   "at_ms": 4047,
+   "line": {
+    "type": "awaiting_confirmation",
+    "scan_id": "AdTXM01i",
+    "dims": {
+     "shape": "cylinder",
+     "diameter_mm": 1200.0,
+     "height_mm": 750.0
+    },
+    "missing": [],
+    "confidence": 0.8,
+    "confidence_level": "medium",
+    "evidence": [
+     {
+      "axis": "width",
+      "value_mm": 1270.0,
+      "method": "regex",
+      "field": "page text",
+      "evidence": "სიგანე: 127 სმ, სიგრძე: 127 სმ, სიმაღლე: 27 სმ",
+      "source_url": "https://jysk.ge/product/dining-table-gribskov-%C3%B8120-oak-3640295/",
+      "chosen": false,
+      "packed": true
+     },
+     {
+      "axis": "length",
+      "value_mm": 1270.0,
+      "method": "regex",
+      "field": "page text",
+      "evidence": "სიგანე: 127 სმ, სიგრძე: 127 სმ, სიმაღლე: 27 სმ",
+      "source_url": "https://jysk.ge/product/dining-table-gribskov-%C3%B8120-oak-3640295/",
+      "chosen": false,
+      "packed": true
+     },
+     {
+      "axis": "height",
+      "value_mm": 270.0,
+      "method": "regex",
+      "field": "page text",
+      "evidence": "სიგანე: 127 სმ, სიგრძე: 127 სმ, სიმაღლე: 27 სმ",
+      "source_url": "https://jysk.ge/product/dining-table-gribskov-%C3%B8120-oak-3640295/",
+      "chosen": false,
+      "packed": true
+     },
+     {
+      "axis": "diameter",
+      "value_mm": 1200.0,
+      "method": "regex",
+      "field": "page text",
+      "evidence": "დიამეტრი: 120 სმ, სიმაღლე: 75 სმ",
+      "source_url": "https://jysk.ge/product/dining-table-gribskov-%C3%B8120-oak-3640295/",
+      "chosen": true
+     },
+     {
+      "axis": "height",
+      "value_mm": 750.0,
+      "method": "regex",
+      "field": "page text",
+      "evidence": "დიამეტრი: 120 სმ, სიმაღლე: 75 სმ",
+      "source_url": "https://jysk.ge/product/dining-table-gribskov-%C3%B8120-oak-3640295/",
+      "chosen": true
+     }
+    ],
+    "size_options": [],
+    "images": [
+     "https://jysk.ge/upload/products/D6407539BF/3640295_1_bd4c7f79.jpg"
+    ],
+    "identity": {
+     "sku": "3640295"
+    },
+    "name": "სასადილო მაგიდა GRIBSKOV Ø120სმ ხისფერი",
+    "recalled": null
+   }
+  }
+ ],
+ "confirm": [
+  {
+   "at_ms": 1343,
+   "line": {
+    "type": "scan",
+    "scan_id": "AdTXM01i",
+    "status": "running"
+   }
+  },
+  {
+   "at_ms": 2016,
+   "line": {
+    "type": "trace",
+    "scan_id": "AdTXM01i",
+    "seq": 15,
+    "ts": "2026-12-01T22:36:51.683Z",
+    "node": "human_confirm",
+    "kind": "decision",
+    "summary": "You confirmed ⌀1200 × 750 mm (cylinder)"
+   }
+  },
+  {
+   "at_ms": 2016,
+   "line": {
+    "type": "trace",
+    "scan_id": "AdTXM01i",
+    "seq": 16,
+    "ts": "2026-12-01T22:36:51.686Z",
+    "node": "build_fitbox",
+    "kind": "node_start",
+    "summary": "Building the Fit Box"
+   }
+  },
+  {
+   "at_ms": 2016,
+   "line": {
+    "type": "trace",
+    "scan_id": "AdTXM01i",
+    "seq": 17,
+    "ts": "2026-12-01T22:36:51.689Z",
+    "node": "build_fitbox",
+    "kind": "tool_result",
+    "summary": "Built ⌀1200 × 750 mm (cylinder) (5 KB)"
+   }
+  },
+  {
+   "at_ms": 2016,
+   "line": {
+    "type": "trace",
+    "scan_id": "AdTXM01i",
+    "seq": 18,
+    "ts": "2026-12-01T22:36:51.690Z",
+    "node": "build_fitbox",
+    "kind": "node_end",
+    "summary": "build_fitbox finished",
+    "duration_ms": 4
+   }
+  },
+  {
+   "at_ms": 2030,
+   "line": {
+    "type": "trace",
+    "scan_id": "AdTXM01i",
+    "seq": 19,
+    "ts": "2026-12-01T22:36:51.691Z",
+    "node": "publish",
+    "kind": "node_start",
+    "summary": "Publishing the Fit Box"
+   }
+  },
+  {
+   "at_ms": 2030,
+   "line": {
+    "type": "trace",
+    "scan_id": "AdTXM01i",
+    "seq": 20,
+    "ts": "2026-12-01T22:36:51.691Z",
+    "node": "publish",
+    "kind": "tool_call",
+    "summary": "Uploading the Fit Box to storage"
+   }
+  },
+  {
+   "at_ms": 3030,
+   "line": {
+    "type": "trace",
+    "scan_id": "AdTXM01i",
+    "seq": 21,
+    "ts": "2026-12-01T22:36:52.701Z",
+    "node": "publish",
+    "kind": "tool_result",
+    "summary": "Uploaded the Fit Box"
+   }
+  },
+  {
+   "at_ms": 4046,
+   "line": {
+    "type": "trace",
+    "scan_id": "AdTXM01i",
+    "seq": 22,
+    "ts": "2026-12-01T22:36:53.711Z",
+    "node": "publish",
+    "kind": "decision",
+    "summary": "Saved the result"
+   }
+  },
+  {
+   "at_ms": 4046,
+   "line": {
+    "type": "trace",
+    "scan_id": "AdTXM01i",
+    "seq": 23,
+    "ts": "2026-12-01T22:36:53.711Z",
+    "node": "publish",
+    "kind": "node_end",
+    "summary": "publish finished",
+    "duration_ms": 2020
+   }
+  },
+  {
+   "at_ms": 5359,
+   "line": {
+    "type": "done",
+    "scan_id": "AdTXM01i",
+    "fitbox_url": "https://nrofqbibwkpirwrihwyo.supabase.co/storage/v1/object/public/fitboxes/AdTXM01i.glb",
+    "result_path": "/r/AdTXM01i"
+   }
+  }
+ ],
+ "result": {
+  "scan_id": "AdTXM01i",
+  "status": "done",
+  "name": "სასადილო მაგიდა GRIBSKOV Ø120სმ ხისფერი",
+  "domain": "jysk.ge",
+  "dims": {
+   "shape": "cylinder",
+   "height_mm": 750.0,
+   "diameter_mm": 1200.0
+  },
+  "confirmed": true,
+  "missing": [],
+  "confidence": 0.8,
+  "confidence_level": "medium",
+  "fitbox_url": "https://nrofqbibwkpirwrihwyo.supabase.co/storage/v1/object/public/fitboxes/AdTXM01i.glb",
+  "model_url": null,
+  "model_status": "failed",
+  "model_error": "Hugging Face GPU quota used up for today",
+  "evidence": [
+   {
+    "axis": "width",
+    "value_mm": 1270.0,
+    "method": "regex",
+    "field": "page text",
+    "evidence": "სიგანე: 127 სმ, სიგრძე: 127 სმ, სიმაღლე: 27 სმ",
+    "source_url": "https://jysk.ge/product/dining-table-gribskov-%C3%B8120-oak-3640295/",
+    "chosen": false,
+    "packed": true
+   },
+   {
+    "axis": "length",
+    "value_mm": 1270.0,
+    "method": "regex",
+    "field": "page text",
+    "evidence": "სიგანე: 127 სმ, სიგრძე: 127 სმ, სიმაღლე: 27 სმ",
+    "source_url": "https://jysk.ge/product/dining-table-gribskov-%C3%B8120-oak-3640295/",
+    "chosen": false,
+    "packed": true
+   },
+   {
+    "axis": "height",
+    "value_mm": 270.0,
+    "method": "regex",
+    "field": "page text",
+    "evidence": "სიგანე: 127 სმ, სიგრძე: 127 სმ, სიმაღლე: 27 სმ",
+    "source_url": "https://jysk.ge/product/dining-table-gribskov-%C3%B8120-oak-3640295/",
+    "chosen": false,
+    "packed": true
+   },
+   {
+    "axis": "diameter",
+    "value_mm": 1200.0,
+    "method": "regex",
+    "field": "page text",
+    "evidence": "დიამეტრი: 120 სმ, სიმაღლე: 75 სმ",
+    "source_url": "https://jysk.ge/product/dining-table-gribskov-%C3%B8120-oak-3640295/",
+    "chosen": true
+   },
+   {
+    "axis": "height",
+    "value_mm": 750.0,
+    "method": "regex",
+    "field": "page text",
+    "evidence": "დიამეტრი: 120 სმ, სიმაღლე: 75 სმ",
+    "source_url": "https://jysk.ge/product/dining-table-gribskov-%C3%B8120-oak-3640295/",
+    "chosen": true
+   }
+  ],
+  "size_options": [],
+  "recalled": null,
+  "images": [
+   "https://jysk.ge/upload/products/D6407539BF/3640295_1_bd4c7f79.jpg"
+  ],
+  "trace": [
+   {
+    "seq": 0,
+    "ts": "2026-12-01T22:36:47.055Z",
+    "node": "recall",
+    "kind": "decision",
+    "summary": "Rescan: measuring again without saved results"
+   },
+   {
+    "seq": 1,
+    "ts": "2026-12-01T22:36:47.724Z",
+    "node": "fetch_page",
+    "kind": "node_start",
+    "summary": "Fetching the product page"
+   },
+   {
+    "seq": 2,
+    "ts": "2026-12-01T22:36:47.724Z",
+    "node": "fetch_page",
+    "kind": "tool_call",
+    "summary": "Fetching jysk.ge"
+   },
+   {
+    "seq": 3,
+    "ts": "2026-12-01T22:36:48.212Z",
+    "node": "fetch_page",
+    "kind": "tool_result",
+    "summary": "Got 110 KB from jysk.ge (HTTP 200)"
+   },
+   {
+    "seq": 4,
+    "ts": "2026-12-01T22:36:48.224Z",
+    "node": "fetch_page",
+    "kind": "node_end",
+    "summary": "fetch_page finished",
+    "duration_ms": 500
+   },
+   {
+    "seq": 5,
+    "ts": "2026-12-01T22:36:48.227Z",
+    "node": "parse_structured",
+    "kind": "node_start",
+    "summary": "Reading the page's data"
+   },
+   {
+    "seq": 6,
+    "ts": "2026-12-01T22:36:48.258Z",
+    "node": "parse_structured",
+    "kind": "tool_result",
+    "summary": "Found “სასადილო მაგიდა GRIBSKOV Ø120სმ ხისფერი” in opengraph: 0 dimension values"
+   },
+   {
+    "seq": 7,
+    "ts": "2026-12-01T22:36:48.262Z",
+    "node": "parse_structured",
+    "kind": "tool_result",
+    "summary": "Found 2 sizes in the text (1 packed)"
+   },
+   {
+    "seq": 8,
+    "ts": "2026-12-01T22:36:48.262Z",
+    "node": "parse_structured",
+    "kind": "decision",
+    "summary": "Complete dimensions: ⌀1200 × 750 mm (cylinder)"
+   },
+   {
+    "seq": 9,
+    "ts": "2026-12-01T22:36:48.263Z",
+    "node": "parse_structured",
+    "kind": "node_end",
+    "summary": "parse_structured finished",
+    "duration_ms": 36
+   },
+   {
+    "seq": 10,
+    "ts": "2026-12-01T22:36:48.295Z",
+    "node": "verifier",
+    "kind": "node_start",
+    "summary": "Checking the dimensions"
+   },
+   {
+    "seq": 11,
+    "ts": "2026-12-01T22:36:48.297Z",
+    "node": "verifier",
+    "kind": "decision",
+    "summary": "No category norms yet: size plausibility not checked"
+   },
+   {
+    "seq": 12,
+    "ts": "2026-12-01T22:36:48.297Z",
+    "node": "verifier",
+    "kind": "decision",
+    "summary": "Passed: ⌀1200 × 750 mm (cylinder), confidence 0.80 (medium): base: the page text (regex) 0.80"
+   },
+   {
+    "seq": 13,
+    "ts": "2026-12-01T22:36:48.297Z",
+    "node": "verifier",
+    "kind": "node_end",
+    "summary": "verifier finished",
+    "duration_ms": 1
+   },
+   {
+    "seq": 14,
+    "ts": "2026-12-01T22:36:49.665Z",
+    "node": "human_confirm",
+    "kind": "decision",
+    "summary": "Waiting for you to confirm the dimensions"
+   },
+   {
+    "seq": 15,
+    "ts": "2026-12-01T22:36:51.683Z",
+    "node": "human_confirm",
+    "kind": "decision",
+    "summary": "You confirmed ⌀1200 × 750 mm (cylinder)"
+   },
+   {
+    "seq": 16,
+    "ts": "2026-12-01T22:36:51.686Z",
+    "node": "build_fitbox",
+    "kind": "node_start",
+    "summary": "Building the Fit Box"
+   },
+   {
+    "seq": 17,
+    "ts": "2026-12-01T22:36:51.689Z",
+    "node": "build_fitbox",
+    "kind": "tool_result",
+    "summary": "Built ⌀1200 × 750 mm (cylinder) (5 KB)"
+   },
+   {
+    "seq": 18,
+    "ts": "2026-12-01T22:36:51.690Z",
+    "node": "build_fitbox",
+    "kind": "node_end",
+    "summary": "build_fitbox finished",
+    "duration_ms": 4
+   },
+   {
+    "seq": 19,
+    "ts": "2026-12-01T22:36:51.691Z",
+    "node": "publish",
+    "kind": "node_start",
+    "summary": "Publishing the Fit Box"
+   },
+   {
+    "seq": 20,
+    "ts": "2026-12-01T22:36:51.691Z",
+    "node": "publish",
+    "kind": "tool_call",
+    "summary": "Uploading the Fit Box to storage"
+   },
+   {
+    "seq": 21,
+    "ts": "2026-12-01T22:36:52.701Z",
+    "node": "publish",
+    "kind": "tool_result",
+    "summary": "Uploaded the Fit Box"
+   },
+   {
+    "seq": 22,
+    "ts": "2026-12-01T22:36:53.711Z",
+    "node": "publish",
+    "kind": "decision",
+    "summary": "Saved the result"
+   },
+   {
+    "seq": 23,
+    "ts": "2026-12-01T22:36:53.711Z",
+    "node": "publish",
+    "kind": "node_end",
+    "summary": "publish finished",
+    "duration_ms": 2020
+   },
+   {
+    "seq": 24,
+    "ts": "2026-12-01T22:36:55.030Z",
+    "node": "model3d",
+    "kind": "node_start",
+    "summary": "Building the 3D model from the store's photos"
+   },
+   {
+    "seq": 25,
+    "ts": "2026-12-01T22:36:58.521Z",
+    "node": "model3d",
+    "kind": "decision",
+    "summary": "Photo for the 3D model (the main photo, from 1): the product's main photo"
+   },
+   {
+    "seq": 26,
+    "ts": "2026-12-01T22:36:58.521Z",
+    "node": "model3d",
+    "kind": "tool_call",
+    "summary": "Generating the 3D model on Hugging Face (hf_space)"
+   },
+   {
+    "seq": 27,
+    "ts": "2026-12-01T22:37:05.355Z",
+    "node": "model3d",
+    "kind": "error",
+    "summary": "3D model failed: Hugging Face GPU quota used up for today",
+    "duration_ms": 10324
+   }
+  ]
+ }
+}

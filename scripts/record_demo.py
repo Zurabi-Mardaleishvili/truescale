@@ -52,6 +52,7 @@ DEFAULT_API = "http://127.0.0.1:8765"
 SHAPE_FIELDS = {"box": ("length_mm", "width_mm", "height_mm"), "cylinder": ("diameter_mm", "height_mm")}
 MODEL_PENDING = {"queued", "generating"}
 POLL_S = 5.0
+POLL_TIMEOUT_S = 30.0  # a GET can be slow while the backend runs the 3D model job
 STREAM_TIMEOUT = httpx.Timeout(15.0, read=300.0)  # a research round can take a minute or two
 
 UPSERT_SQL = """
@@ -127,6 +128,12 @@ def confirm_body(source: Any, what: str) -> dict[str, Any]:
     return {"shape": shape, "dims": dims}
 
 
+def failure_text(exc: Exception) -> str:
+    """The error in words; httpx timeouts have an empty message, so the type always comes first."""
+    detail = str(exc).strip()
+    return f"{type(exc).__name__}: {detail}" if detail else type(exc).__name__
+
+
 def recording(entry: DemoUrl, start: Capture, confirm: Capture, result: dict[str, Any]) -> dict[str, Any]:
     """The file app/demo/replay.py reads."""
     return {
@@ -164,7 +171,7 @@ async def final_view(client: httpx.AsyncClient, scan_id: str, wait_s: float) -> 
     """GET /scans/{id}, polled while the 3D model is still being built (at most wait_s)."""
     deadline = time.monotonic() + wait_s
     while True:
-        response = await client.get(f"/scans/{scan_id}")
+        response = await client.get(f"/scans/{scan_id}", timeout=POLL_TIMEOUT_S)
         response.raise_for_status()
         view = response.json()
         if view.get("model_status") not in MODEL_PENDING:
@@ -241,7 +248,7 @@ async def main(args: argparse.Namespace) -> int:
             try:
                 rec = await record(client, files, entry, args.model_wait)
             except (RecordError, ValueError, httpx.HTTPError) as exc:
-                print(f"  FAILED: {exc}")
+                print(f"  FAILED: {failure_text(exc)}")
                 failed.append(entry.slug)
                 continue
             path = RECORDINGS_DIR / f"{entry.slug}.json"
@@ -255,6 +262,12 @@ async def main(args: argparse.Namespace) -> int:
     return 1 if failed else 0
 
 
+def utf8_output(stream: Any) -> None:
+    """Print product names in any script: a redirected Windows console defaults to cp1252."""
+    if hasattr(stream, "reconfigure"):
+        stream.reconfigure(encoding="utf-8", errors="replace")
+
+
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Record demo scans for replay mode.")
     parser.add_argument("slugs", nargs="*", help="only these entries of demo/urls.yaml")
@@ -265,5 +278,6 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 
 
 if __name__ == "__main__":
+    utf8_output(sys.stdout)
     # psycopg's async connection can't run on Windows' default Proactor loop.
     sys.exit(asyncio.run(main(parse_args(sys.argv[1:])), loop_factory=asyncio.SelectorEventLoop))

@@ -12,14 +12,30 @@
 #              confirm: {shape: box, dims: {length_mm: 1200, width_mm: 800, height_mm: 750}}
 #              confirm: {shape: cylinder, dims: {diameter_mm: 3050, height_mm: 760}}
 #
-# One per demo path. isurve.ge blocks after one request: record it with the backend
-# started with DEV_FIXTURES=true, so the page comes from eval/fixtures/.
+# isurve.ge blocks after one request: record it with the backend started with
+# DEV_FIXTURES=true, so the page comes from eval/fixtures/.
 #
-# - slug: structured-data      # 1. dimensions in structured data: fast, no AI cost
-#   url: https://...
-# - slug: research-agent       # 2. dimensions only in a manufacturer PDF or another site
-#   url: https://...
-# - slug: packed-vs-assembled  # 3. the verifier catches a packed size and sends the agent back
-#   url: https://...
-# - slug: round-pool           # 4. a round product: cylinder Fit Box
-#   url: https://...
+# Chosen from the evaluation set (eval/urls.txt) and checked live on 2026-12-02. The URLs
+# are the stores' current addresses (alta.ge and zoommer.ge moved these products to new
+# category paths; the old ones redirect).
+
+# 1. Dimensions on the page: the fast deterministic path, no AI cost.
+#    The page: "ზომები (სიმაღლე x სიგანე x სიღრმე): 185.3 x 59.5 x 65.8 cm" (verified in
+#    eval/fixtures/expected.yaml). A 1.85 m fridge reads well in AR.
+- slug: alta-samsung-fridge
+  url: https://alta.ge/macivari/samsung-rb34c7b4e22-wt-bespoke-black-p38225
+
+# 2. The research agent at work: the page gives only "height 72 - 108 cm".
+#    Other sites give the top as 76 x 45 cm (activefitnessstore.com) and 76.2 x 45.7 cm
+#    (adashop.ge), so the right Fit Box is about 760 x 450 x 1080 mm (the top at full height).
+- slug: kingsmith-desk-research
+  url: https://zoommer.ge/leptopis-aqsesuarebi/xiaomi-kingsmith-pneumatic-height-adjustable-table-etd2-dark-walnut-p50703
+
+# 4. A round product from a Georgian store: cylinder Fit Box, Ø120 x 75 cm.
+#    The page also lists the flat-pack size (127 x 127 x 27 cm), a packed-size trap the
+#    parser leaves out.
+- slug: jysk-round-table
+  url: https://jysk.ge/product/dining-table-gribskov-%C3%B8120-oak-3640295/
+
+# 3. Packed vs. assembled with the verifier sending the agent back: no URL in the evaluation
+#    set triggers this reliably yet (the packed traps above are caught by the parser first).

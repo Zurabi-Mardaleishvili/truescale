@@ -1,0 +1,663 @@
+{
+ "slug": "alta-samsung-fridge",
+ "url": "https://alta.ge/macivari/samsung-rb34c7b4e22-wt-bespoke-black-p38225",
+ "recorded_at": "2026-12-01T22:31:09+00:00",
+ "start": [
+  {
+   "at_ms": 795,
+   "line": {
+    "type": "scan",
+    "scan_id": "Qgr33C14",
+    "status": "running"
+   }
+  },
+  {
+   "at_ms": 1467,
+   "line": {
+    "type": "trace",
+    "scan_id": "Qgr33C14",
+    "seq": 0,
+    "ts": "2026-12-01T22:28:58.605Z",
+    "node": "recall",
+    "kind": "decision",
+    "summary": "Rescan: measuring again without saved results"
+   }
+  },
+  {
+   "at_ms": 2170,
+   "line": {
+    "type": "trace",
+    "scan_id": "Qgr33C14",
+    "seq": 1,
+    "ts": "2026-12-01T22:28:59.265Z",
+    "node": "fetch_page",
+    "kind": "node_start",
+    "summary": "Fetching the product page"
+   }
+  },
+  {
+   "at_ms": 2170,
+   "line": {
+    "type": "trace",
+    "scan_id": "Qgr33C14",
+    "seq": 2,
+    "ts": "2026-12-01T22:28:59.265Z",
+    "node": "fetch_page",
+    "kind": "tool_call",
+    "summary": "Fetching alta.ge"
+   }
+  },
+  {
+   "at_ms": 2811,
+   "line": {
+    "type": "trace",
+    "scan_id": "Qgr33C14",
+    "seq": 3,
+    "ts": "2026-12-01T22:28:59.966Z",
+    "node": "fetch_page",
+    "kind": "tool_result",
+    "summary": "Got 320 KB from alta.ge (HTTP 200)"
+   }
+  },
+  {
+   "at_ms": 2811,
+   "line": {
+    "type": "trace",
+    "scan_id": "Qgr33C14",
+    "seq": 4,
+    "ts": "2026-12-01T22:28:59.967Z",
+    "node": "fetch_page",
+    "kind": "node_end",
+    "summary": "fetch_page finished",
+    "duration_ms": 702
+   }
+  },
+  {
+   "at_ms": 2811,
+   "line": {
+    "type": "trace",
+    "scan_id": "Qgr33C14",
+    "seq": 5,
+    "ts": "2026-12-01T22:28:59.970Z",
+    "node": "parse_structured",
+    "kind": "node_start",
+    "summary": "Reading the page's data"
+   }
+  },
+  {
+   "at_ms": 2875,
+   "line": {
+    "type": "trace",
+    "scan_id": "Qgr33C14",
+    "seq": 6,
+    "ts": "2026-12-01T22:29:00.012Z",
+    "node": "parse_structured",
+    "kind": "tool_result",
+    "summary": "Found “Samsung RB34C7B4E22/WT BESPOKE - Black” in json-ld: 0 dimension values"
+   }
+  },
+  {
+   "at_ms": 2875,
+   "line": {
+    "type": "trace",
+    "scan_id": "Qgr33C14",
+    "seq": 7,
+    "ts": "2026-12-01T22:29:00.017Z",
+    "node": "parse_structured",
+    "kind": "tool_result",
+    "summary": "Found 1 size in the text"
+   }
+  },
+  {
+   "at_ms": 2875,
+   "line": {
+    "type": "trace",
+    "scan_id": "Qgr33C14",
+    "seq": 8,
+    "ts": "2026-12-01T22:29:00.017Z",
+    "node": "parse_structured",
+    "kind": "decision",
+    "summary": "Complete dimensions: 595 × 658 × 1853 mm (box)"
+   }
+  },
+  {
+   "at_ms": 2875,
+   "line": {
+    "type": "trace",
+    "scan_id": "Qgr33C14",
+    "seq": 9,
+    "ts": "2026-12-01T22:29:00.018Z",
+    "node": "parse_structured",
+    "kind": "node_end",
+    "summary": "parse_structured finished",
+    "duration_ms": 48
+   }
+  },
+  {
+   "at_ms": 2875,
+   "line": {
+    "type": "trace",
+    "scan_id": "Qgr33C14",
+    "seq": 10,
+    "ts": "2026-12-01T22:29:00.022Z",
+    "node": "verifier",
+    "kind": "node_start",
+    "summary": "Checking the dimensions"
+   }
+  },
+  {
+   "at_ms": 2875,
+   "line": {
+    "type": "trace",
+    "scan_id": "Qgr33C14",
+    "seq": 11,
+    "ts": "2026-12-01T22:29:00.023Z",
+    "node": "verifier",
+    "kind": "decision",
+    "summary": "No category norms yet: size plausibility not checked"
+   }
+  },
+  {
+   "at_ms": 2875,
+   "line": {
+    "type": "trace",
+    "scan_id": "Qgr33C14",
+    "seq": 12,
+    "ts": "2026-12-01T22:29:00.024Z",
+    "node": "verifier",
+    "kind": "decision",
+    "summary": "Passed: 595 × 658 × 1853 mm (box), confidence 0.80 (medium): base: the page text (regex) 0.80"
+   }
+  },
+  {
+   "at_ms": 2875,
+   "line": {
+    "type": "trace",
+    "scan_id": "Qgr33C14",
+    "seq": 13,
+    "ts": "2026-12-01T22:29:00.024Z",
+    "node": "verifier",
+    "kind": "node_end",
+    "summary": "verifier finished",
+    "duration_ms": 2
+   }
+  },
+  {
+   "at_ms": 4827,
+   "line": {
+    "type": "trace",
+    "scan_id": "Qgr33C14",
+    "seq": 14,
+    "ts": "2026-12-01T22:29:01.983Z",
+    "node": "human_confirm",
+    "kind": "decision",
+    "summary": "Waiting for you to confirm the dimensions"
+   }
+  },
+  {
+   "at_ms": 4827,
+   "line": {
+    "type": "awaiting_confirmation",
+    "scan_id": "Qgr33C14",
+    "dims": {
+     "shape": "box",
+     "length_mm": 595.0,
+     "width_mm": 658.0,
+     "height_mm": 1853.0
+    },
+    "missing": [],
+    "confidence": 0.8,
+    "confidence_level": "medium",
+    "evidence": [
+     {
+      "axis": "height",
+      "value_mm": 1853.0,
+      "method": "regex",
+      "field": "page text (axis order from the page)",
+      "evidence": "185.3 x 59.5 x 65.8 cm",
+      "source_url": "https://alta.ge/macivari/samsung-rb34c7b4e22-wt-bespoke-black-p38225",
+      "chosen": true
+     },
+     {
+      "axis": "width",
+      "value_mm": 595.0,
+      "method": "regex",
+      "field": "page text (axis order from the page)",
+      "evidence": "185.3 x 59.5 x 65.8 cm",
+      "source_url": "https://alta.ge/macivari/samsung-rb34c7b4e22-wt-bespoke-black-p38225",
+      "chosen": true
+     },
+     {
+      "axis": "depth",
+      "value_mm": 658.0,
+      "method": "regex",
+      "field": "page text (axis order from the page)",
+      "evidence": "185.3 x 59.5 x 65.8 cm",
+      "source_url": "https://alta.ge/macivari/samsung-rb34c7b4e22-wt-bespoke-black-p38225",
+      "chosen": true
+     }
+    ],
+    "size_options": [],
+    "images": [
+     "https://imgstore.alta.ge/images/400/157/157502_1494_1.webp",
+     "https://imgstore.alta.ge/images/400/157/157502_1494_3.webp",
+     "https://imgstore.alta.ge/images/400/157/157502_1494_4.webp",
+     "https://imgstore.alta.ge/images/400/157/157502_1494_5.webp",
+     "https://imgstore.alta.ge/images/400/157/157502_1494_6.webp",
+     "https://imgstore.alta.ge/images/400/157/157502_1494_7.webp",
+     "https://imgstore.alta.ge/images/400/157/157502_1494_8.webp",
+     "https://imgstore.alta.ge/images/400/157/157502_1494_9.webp"
+    ],
+    "identity": {
+     "brand": "Samsung",
+     "sku": "157502"
+    },
+    "name": "Samsung RB34C7B4E22/WT BESPOKE - Black",
+    "recalled": null
+   }
+  }
+ ],
+ "confirm": [
+  {
+   "at_ms": 1358,
+   "line": {
+    "type": "scan",
+    "scan_id": "Qgr33C14",
+    "status": "running"
+   }
+  },
+  {
+   "at_ms": 2031,
+   "line": {
+    "type": "trace",
+    "scan_id": "Qgr33C14",
+    "seq": 15,
+    "ts": "2026-12-01T22:29:04.003Z",
+    "node": "human_confirm",
+    "kind": "decision",
+    "summary": "You confirmed 595 × 658 × 1853 mm (box)"
+   }
+  },
+  {
+   "at_ms": 2031,
+   "line": {
+    "type": "trace",
+    "scan_id": "Qgr33C14",
+    "seq": 16,
+    "ts": "2026-12-01T22:29:04.005Z",
+    "node": "build_fitbox",
+    "kind": "node_start",
+    "summary": "Building the Fit Box"
+   }
+  },
+  {
+   "at_ms": 2031,
+   "line": {
+    "type": "trace",
+    "scan_id": "Qgr33C14",
+    "seq": 17,
+    "ts": "2026-12-01T22:29:04.009Z",
+    "node": "build_fitbox",
+    "kind": "tool_result",
+    "summary": "Built 595 × 658 × 1853 mm (box) (1 KB)"
+   }
+  },
+  {
+   "at_ms": 2031,
+   "line": {
+    "type": "trace",
+    "scan_id": "Qgr33C14",
+    "seq": 18,
+    "ts": "2026-12-01T22:29:04.009Z",
+    "node": "build_fitbox",
+    "kind": "node_end",
+    "summary": "build_fitbox finished",
+    "duration_ms": 3
+   }
+  },
+  {
+   "at_ms": 2031,
+   "line": {
+    "type": "trace",
+    "scan_id": "Qgr33C14",
+    "seq": 19,
+    "ts": "2026-12-01T22:29:04.011Z",
+    "node": "publish",
+    "kind": "node_start",
+    "summary": "Publishing the Fit Box"
+   }
+  },
+  {
+   "at_ms": 2031,
+   "line": {
+    "type": "trace",
+    "scan_id": "Qgr33C14",
+    "seq": 20,
+    "ts": "2026-12-01T22:29:04.011Z",
+    "node": "publish",
+    "kind": "tool_call",
+    "summary": "Uploading the Fit Box to storage"
+   }
+  },
+  {
+   "at_ms": 3078,
+   "line": {
+    "type": "trace",
+    "scan_id": "Qgr33C14",
+    "seq": 21,
+    "ts": "2026-12-01T22:29:05.058Z",
+    "node": "publish",
+    "kind": "tool_result",
+    "summary": "Uploaded the Fit Box"
+   }
+  },
+  {
+   "at_ms": 4156,
+   "line": {
+    "type": "trace",
+    "scan_id": "Qgr33C14",
+    "seq": 22,
+    "ts": "2026-12-01T22:29:06.141Z",
+    "node": "publish",
+    "kind": "decision",
+    "summary": "Saved the result"
+   }
+  },
+  {
+   "at_ms": 4156,
+   "line": {
+    "type": "trace",
+    "scan_id": "Qgr33C14",
+    "seq": 23,
+    "ts": "2026-12-01T22:29:06.141Z",
+    "node": "publish",
+    "kind": "node_end",
+    "summary": "publish finished",
+    "duration_ms": 2129
+   }
+  },
+  {
+   "at_ms": 5500,
+   "line": {
+    "type": "done",
+    "scan_id": "Qgr33C14",
+    "fitbox_url": "https://nrofqbibwkpirwrihwyo.supabase.co/storage/v1/object/public/fitboxes/Qgr33C14.glb",
+    "result_path": "/r/Qgr33C14"
+   }
+  }
+ ],
+ "result": {
+  "scan_id": "Qgr33C14",
+  "status": "done",
+  "name": "Samsung RB34C7B4E22/WT BESPOKE - Black",
+  "domain": "alta.ge",
+  "dims": {
+   "shape": "box",
+   "width_mm": 658.0,
+   "height_mm": 1853.0,
+   "length_mm": 595.0
+  },
+  "confirmed": true,
+  "missing": [],
+  "confidence": 0.8,
+  "confidence_level": "medium",
+  "fitbox_url": "https://nrofqbibwkpirwrihwyo.supabase.co/storage/v1/object/public/fitboxes/Qgr33C14.glb",
+  "model_url": "https://nrofqbibwkpirwrihwyo.supabase.co/storage/v1/object/public/models/Qgr33C14.glb",
+  "model_status": "ready",
+  "model_error": null,
+  "evidence": [
+   {
+    "axis": "height",
+    "value_mm": 1853.0,
+    "method": "regex",
+    "field": "page text (axis order from the page)",
+    "evidence": "185.3 x 59.5 x 65.8 cm",
+    "source_url": "https://alta.ge/macivari/samsung-rb34c7b4e22-wt-bespoke-black-p38225",
+    "chosen": true
+   },
+   {
+    "axis": "width",
+    "value_mm": 595.0,
+    "method": "regex",
+    "field": "page text (axis order from the page)",
+    "evidence": "185.3 x 59.5 x 65.8 cm",
+    "source_url": "https://alta.ge/macivari/samsung-rb34c7b4e22-wt-bespoke-black-p38225",
+    "chosen": true
+   },
+   {
+    "axis": "depth",
+    "value_mm": 658.0,
+    "method": "regex",
+    "field": "page text (axis order from the page)",
+    "evidence": "185.3 x 59.5 x 65.8 cm",
+    "source_url": "https://alta.ge/macivari/samsung-rb34c7b4e22-wt-bespoke-black-p38225",
+    "chosen": true
+   }
+  ],
+  "size_options": [],
+  "recalled": null,
+  "images": [
+   "https://imgstore.alta.ge/images/400/157/157502_1494_1.webp",
+   "https://imgstore.alta.ge/images/400/157/157502_1494_3.webp",
+   "https://imgstore.alta.ge/images/400/157/157502_1494_4.webp",
+   "https://imgstore.alta.ge/images/400/157/157502_1494_5.webp",
+   "https://imgstore.alta.ge/images/400/157/157502_1494_6.webp",
+   "https://imgstore.alta.ge/images/400/157/157502_1494_7.webp",
+   "https://imgstore.alta.ge/images/400/157/157502_1494_8.webp",
+   "https://imgstore.alta.ge/images/400/157/157502_1494_9.webp"
+  ],
+  "trace": [
+   {
+    "seq": 0,
+    "ts": "2026-12-01T22:28:58.605Z",
+    "node": "recall",
+    "kind": "decision",
+    "summary": "Rescan: measuring again without saved results"
+   },
+   {
+    "seq": 1,
+    "ts": "2026-12-01T22:28:59.265Z",
+    "node": "fetch_page",
+    "kind": "node_start",
+    "summary": "Fetching the product page"
+   },
+   {
+    "seq": 2,
+    "ts": "2026-12-01T22:28:59.265Z",
+    "node": "fetch_page",
+    "kind": "tool_call",
+    "summary": "Fetching alta.ge"
+   },
+   {
+    "seq": 3,
+    "ts": "2026-12-01T22:28:59.966Z",
+    "node": "fetch_page",
+    "kind": "tool_result",
+    "summary": "Got 320 KB from alta.ge (HTTP 200)"
+   },
+   {
+    "seq": 4,
+    "ts": "2026-12-01T22:28:59.967Z",
+    "node": "fetch_page",
+    "kind": "node_end",
+    "summary": "fetch_page finished",
+    "duration_ms": 702
+   },
+   {
+    "seq": 5,
+    "ts": "2026-12-01T22:28:59.970Z",
+    "node": "parse_structured",
+    "kind": "node_start",
+    "summary": "Reading the page's data"
+   },
+   {
+    "seq": 6,
+    "ts": "2026-12-01T22:29:00.012Z",
+    "node": "parse_structured",
+    "kind": "tool_result",
+    "summary": "Found “Samsung RB34C7B4E22/WT BESPOKE - Black” in json-ld: 0 dimension values"
+   },
+   {
+    "seq": 7,
+    "ts": "2026-12-01T22:29:00.017Z",
+    "node": "parse_structured",
+    "kind": "tool_result",
+    "summary": "Found 1 size in the text"
+   },
+   {
+    "seq": 8,
+    "ts": "2026-12-01T22:29:00.017Z",
+    "node": "parse_structured",
+    "kind": "decision",
+    "summary": "Complete dimensions: 595 × 658 × 1853 mm (box)"
+   },
+   {
+    "seq": 9,
+    "ts": "2026-12-01T22:29:00.018Z",
+    "node": "parse_structured",
+    "kind": "node_end",
+    "summary": "parse_structured finished",
+    "duration_ms": 48
+   },
+   {
+    "seq": 10,
+    "ts": "2026-12-01T22:29:00.022Z",
+    "node": "verifier",
+    "kind": "node_start",
+    "summary": "Checking the dimensions"
+   },
+   {
+    "seq": 11,
+    "ts": "2026-12-01T22:29:00.023Z",
+    "node": "verifier",
+    "kind": "decision",
+    "summary": "No category norms yet: size plausibility not checked"
+   },
+   {
+    "seq": 12,
+    "ts": "2026-12-01T22:29:00.024Z",
+    "node": "verifier",
+    "kind": "decision",
+    "summary": "Passed: 595 × 658 × 1853 mm (box), confidence 0.80 (medium): base: the page text (regex) 0.80"
+   },
+   {
+    "seq": 13,
+    "ts": "2026-12-01T22:29:00.024Z",
+    "node": "verifier",
+    "kind": "node_end",
+    "summary": "verifier finished",
+    "duration_ms": 2
+   },
+   {
+    "seq": 14,
+    "ts": "2026-12-01T22:29:01.983Z",
+    "node": "human_confirm",
+    "kind": "decision",
+    "summary": "Waiting for you to confirm the dimensions"
+   },
+   {
+    "seq": 15,
+    "ts": "2026-12-01T22:29:04.003Z",
+    "node": "human_confirm",
+    "kind": "decision",
+    "summary": "You confirmed 595 × 658 × 1853 mm (box)"
+   },
+   {
+    "seq": 16,
+    "ts": "2026-12-01T22:29:04.005Z",
+    "node": "build_fitbox",
+    "kind": "node_start",
+    "summary": "Building the Fit Box"
+   },
+   {
+    "seq": 17,
+    "ts": "2026-12-01T22:29:04.009Z",
+    "node": "build_fitbox",
+    "kind": "tool_result",
+    "summary": "Built 595 × 658 × 1853 mm (box) (1 KB)"
+   },
+   {
+    "seq": 18,
+    "ts": "2026-12-01T22:29:04.009Z",
+    "node": "build_fitbox",
+    "kind": "node_end",
+    "summary": "build_fitbox finished",
+    "duration_ms": 3
+   },
+   {
+    "seq": 19,
+    "ts": "2026-12-01T22:29:04.011Z",
+    "node": "publish",
+    "kind": "node_start",
+    "summary": "Publishing the Fit Box"
+   },
+   {
+    "seq": 20,
+    "ts": "2026-12-01T22:29:04.011Z",
+    "node": "publish",
+    "kind": "tool_call",
+    "summary": "Uploading the Fit Box to storage"
+   },
+   {
+    "seq": 21,
+    "ts": "2026-12-01T22:29:05.058Z",
+    "node": "publish",
+    "kind": "tool_result",
+    "summary": "Uploaded the Fit Box"
+   },
+   {
+    "seq": 22,
+    "ts": "2026-12-01T22:29:06.141Z",
+    "node": "publish",
+    "kind": "decision",
+    "summary": "Saved the result"
+   },
+   {
+    "seq": 23,
+    "ts": "2026-12-01T22:29:06.141Z",
+    "node": "publish",
+    "kind": "node_end",
+    "summary": "publish finished",
+    "duration_ms": 2129
+   },
+   {
+    "seq": 24,
+    "ts": "2026-12-01T22:29:07.472Z",
+    "node": "model3d",
+    "kind": "node_start",
+    "summary": "Building the 3D model from the store's photos"
+   },
+   {
+    "seq": 25,
+    "ts": "2026-12-01T22:29:16.401Z",
+    "node": "model3d",
+    "kind": "decision",
+    "summary": "Photo for the 3D model (Luna's pick, from 4): Shows the whole refrigerator from a slight angle on a plain white background.",
+    "duration_ms": 4179
+   },
+   {
+    "seq": 26,
+    "ts": "2026-12-01T22:29:16.401Z",
+    "node": "model3d",
+    "kind": "tool_call",
+    "summary": "Generating the 3D model on Hugging Face (hf_space)"
+   },
+   {
+    "seq": 27,
+    "ts": "2026-12-01T22:30:40.319Z",
+    "node": "model3d",
+    "kind": "tool_result",
+    "summary": "Model generated (4.0 MB)",
+    "duration_ms": 83917
+   },
+   {
+    "seq": 28,
+    "ts": "2026-12-01T22:31:00.449Z",
+    "node": "model3d",
+    "kind": "node_end",
+    "summary": "3D model ready (4.5 MB), scaled to the confirmed size",
+    "duration_ms": 112290
+   }
+  ]
+ }
+}
