@@ -138,7 +138,19 @@ class DimensionReport(BaseModel):
         return dims
 
     def to_dimensions(self) -> list[Dimension]:
-        return [Dimension(d.axis, d.value_mm, "llm", FIELD, d.evidence, packed=d.packed) for d in self.dimensions]
+        """One Dimension per value. Several values of one axis from the same quote are a range
+        the model split ("72 - 108 cm"): they become one value, the larger end, as the prompt asks
+        (min_mm keeps the lower end, like the regex parser's ranges)."""
+        groups: dict[tuple[str, str, bool], list[FoundDimension]] = {}
+        for d in self.dimensions:
+            groups.setdefault((d.axis, squash(d.evidence), d.packed), []).append(d)
+        out = []
+        for same in groups.values():
+            top = max(same, key=lambda d: d.value_mm)
+            low = min(d.value_mm for d in same)
+            out.append(Dimension(top.axis, top.value_mm, "llm", FIELD, top.evidence, packed=top.packed,
+                                 min_mm=low if low < top.value_mm else None))
+        return out
 
 
 def parse_report(data: Any, page_text: str) -> DimensionReport:

@@ -1,181 +1,181 @@
 {
  "slug": "jysk-round-table",
  "url": "https://jysk.ge/product/dining-table-gribskov-%C3%B8120-oak-3640295/",
- "recorded_at": "2026-12-01T22:37:08+00:00",
+ "recorded_at": "2026-12-01T23:01:11+00:00",
  "start": [
   {
-   "at_ms": 766,
+   "at_ms": 670,
    "line": {
     "type": "scan",
-    "scan_id": "AdTXM01i",
+    "scan_id": "jybfXBWJ",
     "status": "running"
    }
   },
   {
-   "at_ms": 1438,
+   "at_ms": 1342,
    "line": {
     "type": "trace",
-    "scan_id": "AdTXM01i",
+    "scan_id": "jybfXBWJ",
     "seq": 0,
-    "ts": "2026-12-01T22:36:47.055Z",
+    "ts": "2026-12-01T23:00:49.249Z",
     "node": "recall",
     "kind": "decision",
     "summary": "Rescan: measuring again without saved results"
    }
   },
   {
-   "at_ms": 2172,
+   "at_ms": 2108,
    "line": {
     "type": "trace",
-    "scan_id": "AdTXM01i",
+    "scan_id": "jybfXBWJ",
     "seq": 1,
-    "ts": "2026-12-01T22:36:47.724Z",
+    "ts": "2026-12-01T23:00:49.951Z",
     "node": "fetch_page",
     "kind": "node_start",
     "summary": "Fetching the product page"
    }
   },
   {
-   "at_ms": 2172,
+   "at_ms": 2108,
    "line": {
     "type": "trace",
-    "scan_id": "AdTXM01i",
+    "scan_id": "jybfXBWJ",
     "seq": 2,
-    "ts": "2026-12-01T22:36:47.724Z",
+    "ts": "2026-12-01T23:00:49.952Z",
     "node": "fetch_page",
     "kind": "tool_call",
     "summary": "Fetching jysk.ge"
    }
   },
   {
-   "at_ms": 2593,
+   "at_ms": 2545,
    "line": {
     "type": "trace",
-    "scan_id": "AdTXM01i",
+    "scan_id": "jybfXBWJ",
     "seq": 3,
-    "ts": "2026-12-01T22:36:48.212Z",
+    "ts": "2026-12-01T23:00:50.443Z",
     "node": "fetch_page",
     "kind": "tool_result",
     "summary": "Got 110 KB from jysk.ge (HTTP 200)"
    }
   },
   {
-   "at_ms": 2609,
+   "at_ms": 2561,
    "line": {
     "type": "trace",
-    "scan_id": "AdTXM01i",
+    "scan_id": "jybfXBWJ",
     "seq": 4,
-    "ts": "2026-12-01T22:36:48.224Z",
+    "ts": "2026-12-01T23:00:50.459Z",
     "node": "fetch_page",
     "kind": "node_end",
     "summary": "fetch_page finished",
-    "duration_ms": 500
+    "duration_ms": 508
    }
   },
   {
-   "at_ms": 2609,
+   "at_ms": 2561,
    "line": {
     "type": "trace",
-    "scan_id": "AdTXM01i",
+    "scan_id": "jybfXBWJ",
     "seq": 5,
-    "ts": "2026-12-01T22:36:48.227Z",
+    "ts": "2026-12-01T23:00:50.461Z",
     "node": "parse_structured",
     "kind": "node_start",
     "summary": "Reading the page's data"
    }
   },
   {
-   "at_ms": 2672,
+   "at_ms": 2592,
    "line": {
     "type": "trace",
-    "scan_id": "AdTXM01i",
+    "scan_id": "jybfXBWJ",
     "seq": 6,
-    "ts": "2026-12-01T22:36:48.258Z",
+    "ts": "2026-12-01T23:00:50.482Z",
     "node": "parse_structured",
     "kind": "tool_result",
     "summary": "Found “სასადილო მაგიდა GRIBSKOV Ø120სმ ხისფერი” in opengraph: 0 dimension values"
    }
   },
   {
-   "at_ms": 2672,
+   "at_ms": 2592,
    "line": {
     "type": "trace",
-    "scan_id": "AdTXM01i",
+    "scan_id": "jybfXBWJ",
     "seq": 7,
-    "ts": "2026-12-01T22:36:48.262Z",
+    "ts": "2026-12-01T23:00:50.485Z",
     "node": "parse_structured",
     "kind": "tool_result",
     "summary": "Found 2 sizes in the text (1 packed)"
    }
   },
   {
-   "at_ms": 2672,
+   "at_ms": 2592,
    "line": {
     "type": "trace",
-    "scan_id": "AdTXM01i",
+    "scan_id": "jybfXBWJ",
     "seq": 8,
-    "ts": "2026-12-01T22:36:48.262Z",
+    "ts": "2026-12-01T23:00:50.485Z",
     "node": "parse_structured",
     "kind": "decision",
     "summary": "Complete dimensions: ⌀1200 × 750 mm (cylinder)"
    }
   },
   {
-   "at_ms": 2672,
+   "at_ms": 2592,
    "line": {
     "type": "trace",
-    "scan_id": "AdTXM01i",
+    "scan_id": "jybfXBWJ",
     "seq": 9,
-    "ts": "2026-12-01T22:36:48.263Z",
+    "ts": "2026-12-01T23:00:50.487Z",
     "node": "parse_structured",
     "kind": "node_end",
     "summary": "parse_structured finished",
-    "duration_ms": 36
+    "duration_ms": 26
    }
   },
   {
-   "at_ms": 2672,
+   "at_ms": 2592,
    "line": {
     "type": "trace",
-    "scan_id": "AdTXM01i",
+    "scan_id": "jybfXBWJ",
     "seq": 10,
-    "ts": "2026-12-01T22:36:48.295Z",
+    "ts": "2026-12-01T23:00:50.490Z",
     "node": "verifier",
     "kind": "node_start",
     "summary": "Checking the dimensions"
    }
   },
   {
-   "at_ms": 2672,
+   "at_ms": 2592,
    "line": {
     "type": "trace",
-    "scan_id": "AdTXM01i",
+    "scan_id": "jybfXBWJ",
     "seq": 11,
-    "ts": "2026-12-01T22:36:48.297Z",
+    "ts": "2026-12-01T23:00:50.490Z",
     "node": "verifier",
     "kind": "decision",
     "summary": "No category norms yet: size plausibility not checked"
    }
   },
   {
-   "at_ms": 2672,
+   "at_ms": 2592,
    "line": {
     "type": "trace",
-    "scan_id": "AdTXM01i",
+    "scan_id": "jybfXBWJ",
     "seq": 12,
-    "ts": "2026-12-01T22:36:48.297Z",
+    "ts": "2026-12-01T23:00:50.490Z",
     "node": "verifier",
     "kind": "decision",
     "summary": "Passed: ⌀1200 × 750 mm (cylinder), confidence 0.80 (medium): base: the page text (regex) 0.80"
    }
   },
   {
-   "at_ms": 2672,
+   "at_ms": 2592,
    "line": {
     "type": "trace",
-    "scan_id": "AdTXM01i",
+    "scan_id": "jybfXBWJ",
     "seq": 13,
-    "ts": "2026-12-01T22:36:48.297Z",
+    "ts": "2026-12-01T23:00:50.491Z",
     "node": "verifier",
     "kind": "node_end",
     "summary": "verifier finished",
@@ -183,22 +183,22 @@
    }
   },
   {
-   "at_ms": 4047,
+   "at_ms": 4000,
    "line": {
     "type": "trace",
-    "scan_id": "AdTXM01i",
+    "scan_id": "jybfXBWJ",
     "seq": 14,
-    "ts": "2026-12-01T22:36:49.665Z",
+    "ts": "2026-12-01T23:00:51.894Z",
     "node": "human_confirm",
     "kind": "decision",
     "summary": "Waiting for you to confirm the dimensions"
    }
   },
   {
-   "at_ms": 4047,
+   "at_ms": 4000,
    "line": {
     "type": "awaiting_confirmation",
-    "scan_id": "AdTXM01i",
+    "scan_id": "jybfXBWJ",
     "dims": {
      "shape": "cylinder",
      "diameter_mm": 1200.0,
@@ -271,135 +271,135 @@
  ],
  "confirm": [
   {
-   "at_ms": 1343,
+   "at_ms": 1311,
    "line": {
     "type": "scan",
-    "scan_id": "AdTXM01i",
+    "scan_id": "jybfXBWJ",
     "status": "running"
    }
   },
   {
-   "at_ms": 2016,
+   "at_ms": 1967,
    "line": {
     "type": "trace",
-    "scan_id": "AdTXM01i",
+    "scan_id": "jybfXBWJ",
     "seq": 15,
-    "ts": "2026-12-01T22:36:51.683Z",
+    "ts": "2026-12-01T23:00:53.873Z",
     "node": "human_confirm",
     "kind": "decision",
     "summary": "You confirmed ⌀1200 × 750 mm (cylinder)"
    }
   },
   {
-   "at_ms": 2016,
+   "at_ms": 1967,
    "line": {
     "type": "trace",
-    "scan_id": "AdTXM01i",
+    "scan_id": "jybfXBWJ",
     "seq": 16,
-    "ts": "2026-12-01T22:36:51.686Z",
+    "ts": "2026-12-01T23:00:53.874Z",
     "node": "build_fitbox",
     "kind": "node_start",
     "summary": "Building the Fit Box"
    }
   },
   {
-   "at_ms": 2016,
+   "at_ms": 1983,
    "line": {
     "type": "trace",
-    "scan_id": "AdTXM01i",
+    "scan_id": "jybfXBWJ",
     "seq": 17,
-    "ts": "2026-12-01T22:36:51.689Z",
+    "ts": "2026-12-01T23:00:53.879Z",
     "node": "build_fitbox",
     "kind": "tool_result",
     "summary": "Built ⌀1200 × 750 mm (cylinder) (5 KB)"
    }
   },
   {
-   "at_ms": 2016,
+   "at_ms": 1983,
    "line": {
     "type": "trace",
-    "scan_id": "AdTXM01i",
+    "scan_id": "jybfXBWJ",
     "seq": 18,
-    "ts": "2026-12-01T22:36:51.690Z",
+    "ts": "2026-12-01T23:00:53.880Z",
     "node": "build_fitbox",
     "kind": "node_end",
     "summary": "build_fitbox finished",
-    "duration_ms": 4
+    "duration_ms": 5
    }
   },
   {
-   "at_ms": 2030,
+   "at_ms": 1983,
    "line": {
     "type": "trace",
-    "scan_id": "AdTXM01i",
+    "scan_id": "jybfXBWJ",
     "seq": 19,
-    "ts": "2026-12-01T22:36:51.691Z",
+    "ts": "2026-12-01T23:00:53.881Z",
     "node": "publish",
     "kind": "node_start",
     "summary": "Publishing the Fit Box"
    }
   },
   {
-   "at_ms": 2030,
+   "at_ms": 1983,
    "line": {
     "type": "trace",
-    "scan_id": "AdTXM01i",
+    "scan_id": "jybfXBWJ",
     "seq": 20,
-    "ts": "2026-12-01T22:36:51.691Z",
+    "ts": "2026-12-01T23:00:53.881Z",
     "node": "publish",
     "kind": "tool_call",
     "summary": "Uploading the Fit Box to storage"
    }
   },
   {
-   "at_ms": 3030,
+   "at_ms": 2906,
    "line": {
     "type": "trace",
-    "scan_id": "AdTXM01i",
+    "scan_id": "jybfXBWJ",
     "seq": 21,
-    "ts": "2026-12-01T22:36:52.701Z",
+    "ts": "2026-12-01T23:00:54.813Z",
     "node": "publish",
     "kind": "tool_result",
     "summary": "Uploaded the Fit Box"
    }
   },
   {
-   "at_ms": 4046,
+   "at_ms": 3906,
    "line": {
     "type": "trace",
-    "scan_id": "AdTXM01i",
+    "scan_id": "jybfXBWJ",
     "seq": 22,
-    "ts": "2026-12-01T22:36:53.711Z",
+    "ts": "2026-12-01T23:00:55.814Z",
     "node": "publish",
     "kind": "decision",
     "summary": "Saved the result"
    }
   },
   {
-   "at_ms": 4046,
+   "at_ms": 3920,
    "line": {
     "type": "trace",
-    "scan_id": "AdTXM01i",
+    "scan_id": "jybfXBWJ",
     "seq": 23,
-    "ts": "2026-12-01T22:36:53.711Z",
+    "ts": "2026-12-01T23:00:55.814Z",
     "node": "publish",
     "kind": "node_end",
     "summary": "publish finished",
-    "duration_ms": 2020
+    "duration_ms": 1933
    }
   },
   {
-   "at_ms": 5359,
+   "at_ms": 5250,
    "line": {
     "type": "done",
-    "scan_id": "AdTXM01i",
-    "fitbox_url": "https://nrofqbibwkpirwrihwyo.supabase.co/storage/v1/object/public/fitboxes/AdTXM01i.glb",
-    "result_path": "/r/AdTXM01i"
+    "scan_id": "jybfXBWJ",
+    "fitbox_url": "https://nrofqbibwkpirwrihwyo.supabase.co/storage/v1/object/public/fitboxes/jybfXBWJ.glb",
+    "result_path": "/r/jybfXBWJ"
    }
   }
  ],
  "result": {
-  "scan_id": "AdTXM01i",
+  "scan_id": "jybfXBWJ",
   "status": "done",
   "name": "სასადილო მაგიდა GRIBSKOV Ø120სმ ხისფერი",
   "domain": "jysk.ge",
@@ -412,7 +412,7 @@
   "missing": [],
   "confidence": 0.8,
   "confidence_level": "medium",
-  "fitbox_url": "https://nrofqbibwkpirwrihwyo.supabase.co/storage/v1/object/public/fitboxes/AdTXM01i.glb",
+  "fitbox_url": "https://nrofqbibwkpirwrihwyo.supabase.co/storage/v1/object/public/fitboxes/jybfXBWJ.glb",
   "model_url": null,
   "model_status": "failed",
   "model_error": "Hugging Face GPU quota used up for today",
@@ -474,100 +474,100 @@
   "trace": [
    {
     "seq": 0,
-    "ts": "2026-12-01T22:36:47.055Z",
+    "ts": "2026-12-01T23:00:49.249Z",
     "node": "recall",
     "kind": "decision",
     "summary": "Rescan: measuring again without saved results"
    },
    {
     "seq": 1,
-    "ts": "2026-12-01T22:36:47.724Z",
+    "ts": "2026-12-01T23:00:49.951Z",
     "node": "fetch_page",
     "kind": "node_start",
     "summary": "Fetching the product page"
    },
    {
     "seq": 2,
-    "ts": "2026-12-01T22:36:47.724Z",
+    "ts": "2026-12-01T23:00:49.952Z",
     "node": "fetch_page",
     "kind": "tool_call",
     "summary": "Fetching jysk.ge"
    },
    {
     "seq": 3,
-    "ts": "2026-12-01T22:36:48.212Z",
+    "ts": "2026-12-01T23:00:50.443Z",
     "node": "fetch_page",
     "kind": "tool_result",
     "summary": "Got 110 KB from jysk.ge (HTTP 200)"
    },
    {
     "seq": 4,
-    "ts": "2026-12-01T22:36:48.224Z",
+    "ts": "2026-12-01T23:00:50.459Z",
     "node": "fetch_page",
     "kind": "node_end",
     "summary": "fetch_page finished",
-    "duration_ms": 500
+    "duration_ms": 508
    },
    {
     "seq": 5,
-    "ts": "2026-12-01T22:36:48.227Z",
+    "ts": "2026-12-01T23:00:50.461Z",
     "node": "parse_structured",
     "kind": "node_start",
     "summary": "Reading the page's data"
    },
    {
     "seq": 6,
-    "ts": "2026-12-01T22:36:48.258Z",
+    "ts": "2026-12-01T23:00:50.482Z",
     "node": "parse_structured",
     "kind": "tool_result",
     "summary": "Found “სასადილო მაგიდა GRIBSKOV Ø120სმ ხისფერი” in opengraph: 0 dimension values"
    },
    {
     "seq": 7,
-    "ts": "2026-12-01T22:36:48.262Z",
+    "ts": "2026-12-01T23:00:50.485Z",
     "node": "parse_structured",
     "kind": "tool_result",
     "summary": "Found 2 sizes in the text (1 packed)"
    },
    {
     "seq": 8,
-    "ts": "2026-12-01T22:36:48.262Z",
+    "ts": "2026-12-01T23:00:50.485Z",
     "node": "parse_structured",
     "kind": "decision",
     "summary": "Complete dimensions: ⌀1200 × 750 mm (cylinder)"
    },
    {
     "seq": 9,
-    "ts": "2026-12-01T22:36:48.263Z",
+    "ts": "2026-12-01T23:00:50.487Z",
     "node": "parse_structured",
     "kind": "node_end",
     "summary": "parse_structured finished",
-    "duration_ms": 36
+    "duration_ms": 26
    },
    {
     "seq": 10,
-    "ts": "2026-12-01T22:36:48.295Z",
+    "ts": "2026-12-01T23:00:50.490Z",
     "node": "verifier",
     "kind": "node_start",
     "summary": "Checking the dimensions"
    },
    {
     "seq": 11,
-    "ts": "2026-12-01T22:36:48.297Z",
+    "ts": "2026-12-01T23:00:50.490Z",
     "node": "verifier",
     "kind": "decision",
     "summary": "No category norms yet: size plausibility not checked"
    },
    {
     "seq": 12,
-    "ts": "2026-12-01T22:36:48.297Z",
+    "ts": "2026-12-01T23:00:50.490Z",
     "node": "verifier",
     "kind": "decision",
     "summary": "Passed: ⌀1200 × 750 mm (cylinder), confidence 0.80 (medium): base: the page text (regex) 0.80"
    },
    {
     "seq": 13,
-    "ts": "2026-12-01T22:36:48.297Z",
+    "ts": "2026-12-01T23:00:50.491Z",
     "node": "verifier",
     "kind": "node_end",
     "summary": "verifier finished",
@@ -575,104 +575,104 @@
    },
    {
     "seq": 14,
-    "ts": "2026-12-01T22:36:49.665Z",
+    "ts": "2026-12-01T23:00:51.894Z",
     "node": "human_confirm",
     "kind": "decision",
     "summary": "Waiting for you to confirm the dimensions"
    },
    {
     "seq": 15,
-    "ts": "2026-12-01T22:36:51.683Z",
+    "ts": "2026-12-01T23:00:53.873Z",
     "node": "human_confirm",
     "kind": "decision",
     "summary": "You confirmed ⌀1200 × 750 mm (cylinder)"
    },
    {
     "seq": 16,
-    "ts": "2026-12-01T22:36:51.686Z",
+    "ts": "2026-12-01T23:00:53.874Z",
     "node": "build_fitbox",
     "kind": "node_start",
     "summary": "Building the Fit Box"
    },
    {
     "seq": 17,
-    "ts": "2026-12-01T22:36:51.689Z",
+    "ts": "2026-12-01T23:00:53.879Z",
     "node": "build_fitbox",
     "kind": "tool_result",
     "summary": "Built ⌀1200 × 750 mm (cylinder) (5 KB)"
    },
    {
     "seq": 18,
-    "ts": "2026-12-01T22:36:51.690Z",
+    "ts": "2026-12-01T23:00:53.880Z",
     "node": "build_fitbox",
     "kind": "node_end",
     "summary": "build_fitbox finished",
-    "duration_ms": 4
+    "duration_ms": 5
    },
    {
     "seq": 19,
-    "ts": "2026-12-01T22:36:51.691Z",
+    "ts": "2026-12-01T23:00:53.881Z",
     "node": "publish",
     "kind": "node_start",
     "summary": "Publishing the Fit Box"
    },
    {
     "seq": 20,
-    "ts": "2026-12-01T22:36:51.691Z",
+    "ts": "2026-12-01T23:00:53.881Z",
     "node": "publish",
     "kind": "tool_call",
     "summary": "Uploading the Fit Box to storage"
    },
    {
     "seq": 21,
-    "ts": "2026-12-01T22:36:52.701Z",
+    "ts": "2026-12-01T23:00:54.813Z",
     "node": "publish",
     "kind": "tool_result",
     "summary": "Uploaded the Fit Box"
    },
    {
     "seq": 22,
-    "ts": "2026-12-01T22:36:53.711Z",
+    "ts": "2026-12-01T23:00:55.814Z",
     "node": "publish",
     "kind": "decision",
     "summary": "Saved the result"
    },
    {
     "seq": 23,
-    "ts": "2026-12-01T22:36:53.711Z",
+    "ts": "2026-12-01T23:00:55.814Z",
     "node": "publish",
     "kind": "node_end",
     "summary": "publish finished",
-    "duration_ms": 2020
+    "duration_ms": 1933
    },
    {
     "seq": 24,
-    "ts": "2026-12-01T22:36:55.030Z",
+    "ts": "2026-12-01T23:00:57.154Z",
     "node": "model3d",
     "kind": "node_start",
     "summary": "Building the 3D model from the store's photos"
    },
    {
     "seq": 25,
-    "ts": "2026-12-01T22:36:58.521Z",
+    "ts": "2026-12-01T23:01:00.842Z",
     "node": "model3d",
     "kind": "decision",
     "summary": "Photo for the 3D model (the main photo, from 1): the product's main photo"
    },
    {
     "seq": 26,
-    "ts": "2026-12-01T22:36:58.521Z",
+    "ts": "2026-12-01T23:01:00.842Z",
     "node": "model3d",
     "kind": "tool_call",
     "summary": "Generating the 3D model on Hugging Face (hf_space)"
    },
    {
     "seq": 27,
-    "ts": "2026-12-01T22:37:05.355Z",
+    "ts": "2026-12-01T23:01:07.662Z",
     "node": "model3d",
     "kind": "error",
     "summary": "3D model failed: Hugging Face GPU quota used up for today",
-    "duration_ms": 10324
+    "duration_ms": 10508
    }
   ]
  }

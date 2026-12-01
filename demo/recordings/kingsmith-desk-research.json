@@ -1,408 +1,376 @@
 {
  "slug": "kingsmith-desk-research",
  "url": "https://zoommer.ge/leptopis-aqsesuarebi/xiaomi-kingsmith-pneumatic-height-adjustable-table-etd2-dark-walnut-p50703",
- "recorded_at": "2026-12-01T22:33:26+00:00",
+ "recorded_at": "2026-12-01T23:00:47+00:00",
  "start": [
   {
-   "at_ms": 797,
+   "at_ms": 922,
    "line": {
     "type": "scan",
-    "scan_id": "lKyNp-di",
+    "scan_id": "ssBIdQw2",
     "status": "running"
    }
   },
   {
-   "at_ms": 1422,
+   "at_ms": 1577,
    "line": {
     "type": "trace",
-    "scan_id": "lKyNp-di",
+    "scan_id": "ssBIdQw2",
     "seq": 0,
-    "ts": "2026-12-01T22:31:10.669Z",
+    "ts": "2026-12-01T22:59:59.309Z",
     "node": "recall",
     "kind": "decision",
     "summary": "Rescan: measuring again without saved results"
    }
   },
   {
-   "at_ms": 2172,
+   "at_ms": 2422,
    "line": {
     "type": "trace",
-    "scan_id": "lKyNp-di",
+    "scan_id": "ssBIdQw2",
     "seq": 1,
-    "ts": "2026-12-01T22:31:11.383Z",
+    "ts": "2026-12-01T23:00:00.116Z",
     "node": "fetch_page",
     "kind": "node_start",
     "summary": "Fetching the product page"
    }
   },
   {
-   "at_ms": 2172,
+   "at_ms": 2422,
    "line": {
     "type": "trace",
-    "scan_id": "lKyNp-di",
+    "scan_id": "ssBIdQw2",
     "seq": 2,
-    "ts": "2026-12-01T22:31:11.383Z",
+    "ts": "2026-12-01T23:00:00.116Z",
     "node": "fetch_page",
     "kind": "tool_call",
     "summary": "Fetching zoommer.ge"
    }
   },
   {
-   "at_ms": 2718,
+   "at_ms": 2968,
    "line": {
     "type": "trace",
-    "scan_id": "lKyNp-di",
+    "scan_id": "ssBIdQw2",
     "seq": 3,
-    "ts": "2026-12-01T22:31:11.961Z",
+    "ts": "2026-12-01T23:00:00.713Z",
     "node": "fetch_page",
     "kind": "tool_result",
     "summary": "Got 587 KB from zoommer.ge (HTTP 200)"
    }
   },
   {
-   "at_ms": 2718,
+   "at_ms": 2968,
    "line": {
     "type": "trace",
-    "scan_id": "lKyNp-di",
+    "scan_id": "ssBIdQw2",
     "seq": 4,
-    "ts": "2026-12-01T22:31:11.961Z",
+    "ts": "2026-12-01T23:00:00.714Z",
     "node": "fetch_page",
     "kind": "node_end",
     "summary": "fetch_page finished",
-    "duration_ms": 578
+    "duration_ms": 597
    }
   },
   {
-   "at_ms": 2718,
+   "at_ms": 2984,
    "line": {
     "type": "trace",
-    "scan_id": "lKyNp-di",
+    "scan_id": "ssBIdQw2",
     "seq": 5,
-    "ts": "2026-12-01T22:31:11.962Z",
+    "ts": "2026-12-01T23:00:00.717Z",
     "node": "parse_structured",
     "kind": "node_start",
     "summary": "Reading the page's data"
    }
   },
   {
-   "at_ms": 2766,
+   "at_ms": 3250,
    "line": {
     "type": "trace",
-    "scan_id": "lKyNp-di",
+    "scan_id": "ssBIdQw2",
     "seq": 6,
-    "ts": "2026-12-01T22:31:12.003Z",
+    "ts": "2026-12-01T23:00:00.780Z",
     "node": "parse_structured",
     "kind": "tool_result",
     "summary": "Found “Xiaomi Kingsmith Pneumatic Height Adjustable Table ETD2 Dark Walnut” in json-ld: 0 dimension values"
    }
   },
   {
-   "at_ms": 2766,
+   "at_ms": 3250,
    "line": {
     "type": "trace",
-    "scan_id": "lKyNp-di",
+    "scan_id": "ssBIdQw2",
     "seq": 7,
-    "ts": "2026-12-01T22:31:12.011Z",
+    "ts": "2026-12-01T23:00:00.791Z",
     "node": "parse_structured",
     "kind": "tool_call",
     "summary": "Asking the AI page reader (Luna) to find the size in the page text"
    }
   },
   {
-   "at_ms": 4718,
+   "at_ms": 5813,
    "line": {
     "type": "trace",
-    "scan_id": "lKyNp-di",
+    "scan_id": "ssBIdQw2",
     "seq": 8,
-    "ts": "2026-12-01T22:31:13.963Z",
+    "ts": "2026-12-01T23:00:03.557Z",
     "node": "parse_structured",
     "kind": "tool_result",
-    "summary": "AI page reader (Luna) found 2 dimension values in the page text",
-    "duration_ms": 1951,
+    "summary": "AI page reader (Luna) found 1 dimension value in the page text",
+    "duration_ms": 2765,
     "input_tokens": 2462,
-    "output_tokens": 88,
-    "cost_usd_estimate": 0.000348
+    "output_tokens": 72,
+    "cost_usd_estimate": 7.3e-05
    }
   },
   {
-   "at_ms": 4718,
+   "at_ms": 5813,
    "line": {
     "type": "trace",
-    "scan_id": "lKyNp-di",
+    "scan_id": "ssBIdQw2",
     "seq": 9,
-    "ts": "2026-12-01T22:31:13.964Z",
+    "ts": "2026-12-01T23:00:03.557Z",
     "node": "parse_structured",
     "kind": "tool_result",
     "summary": "No sizes in the page text"
    }
   },
   {
-   "at_ms": 4718,
+   "at_ms": 5813,
    "line": {
     "type": "trace",
-    "scan_id": "lKyNp-di",
+    "scan_id": "ssBIdQw2",
     "seq": 10,
-    "ts": "2026-12-01T22:31:13.964Z",
-    "node": "parse_structured",
-    "kind": "warning",
-    "summary": "The page gives more than one height; using 720 mm"
-   }
-  },
-  {
-   "at_ms": 4718,
-   "line": {
-    "type": "trace",
-    "scan_id": "lKyNp-di",
-    "seq": 11,
-    "ts": "2026-12-01T22:31:13.964Z",
+    "ts": "2026-12-01T23:00:03.557Z",
     "node": "parse_structured",
     "kind": "decision",
-    "summary": "Found height 720 mm; missing shape; asking you to fill in the rest"
+    "summary": "Found height 1080 mm; missing shape; asking you to fill in the rest"
    }
   },
   {
-   "at_ms": 4718,
+   "at_ms": 5813,
    "line": {
     "type": "trace",
-    "scan_id": "lKyNp-di",
-    "seq": 12,
-    "ts": "2026-12-01T22:31:13.964Z",
+    "scan_id": "ssBIdQw2",
+    "seq": 11,
+    "ts": "2026-12-01T23:00:03.561Z",
     "node": "parse_structured",
     "kind": "node_end",
     "summary": "parse_structured finished",
-    "duration_ms": 2002
+    "duration_ms": 2844
    }
   },
   {
-   "at_ms": 4718,
+   "at_ms": 5827,
    "line": {
     "type": "trace",
-    "scan_id": "lKyNp-di",
-    "seq": 13,
-    "ts": "2026-12-01T22:31:13.967Z",
+    "scan_id": "ssBIdQw2",
+    "seq": 12,
+    "ts": "2026-12-01T23:00:03.565Z",
     "node": "research_agent",
     "kind": "node_start",
     "summary": "Looking for the size on the web"
    }
   },
   {
-   "at_ms": 9563,
+   "at_ms": 11250,
    "line": {
     "type": "trace",
-    "scan_id": "lKyNp-di",
-    "seq": 14,
-    "ts": "2026-12-01T22:31:18.801Z",
+    "scan_id": "ssBIdQw2",
+    "seq": 13,
+    "ts": "2026-12-01T23:00:08.990Z",
     "node": "research_agent",
     "kind": "tool_call",
-    "summary": "Searching the web: “Kingsmith ETD2 pneumatic table dimensions walnut”"
+    "summary": "Searching the web: “Kingsmith ETD2 table dimensions walnut”"
    }
   },
   {
-   "at_ms": 9563,
+   "at_ms": 11250,
    "line": {
     "type": "trace",
-    "scan_id": "lKyNp-di",
-    "seq": 15,
-    "ts": "2026-12-01T22:31:18.803Z",
+    "scan_id": "ssBIdQw2",
+    "seq": 14,
+    "ts": "2026-12-01T23:00:08.991Z",
     "node": "research_agent",
     "kind": "tool_result",
-    "summary": "18 results for “Kingsmith ETD2 pneumatic table dimensions walnut”: manuals.plus, pcbuild.ge, metromart.ge +8 more"
+    "summary": "18 results for “Kingsmith ETD2 table dimensions walnut”: manuals.plus, zoommer.ge, pcbuild.ge +8 more"
    }
   },
   {
-   "at_ms": 12813,
+   "at_ms": 16952,
    "line": {
     "type": "trace",
-    "scan_id": "lKyNp-di",
-    "seq": 16,
-    "ts": "2026-12-01T22:31:22.062Z",
+    "scan_id": "ssBIdQw2",
+    "seq": 15,
+    "ts": "2026-12-01T23:00:14.702Z",
     "node": "research_agent",
     "kind": "tool_call",
     "summary": "Searching the web: “site.kingsmith.com ETD2 dimensions; Kingsmith ETD2 760 450 1080”"
    }
   },
   {
-   "at_ms": 12813,
+   "at_ms": 16952,
    "line": {
     "type": "trace",
-    "scan_id": "lKyNp-di",
-    "seq": 17,
-    "ts": "2026-12-01T22:31:22.063Z",
+    "scan_id": "ssBIdQw2",
+    "seq": 16,
+    "ts": "2026-12-01T23:00:14.702Z",
     "node": "research_agent",
     "kind": "tool_result",
-    "summary": "18 results for “site.kingsmith.com ETD2 dimensions; Kingsmith ETD2 760 450 …”: manuals.plus, metromart.ge, pcbuild.ge +11 more"
+    "summary": "18 results for “site.kingsmith.com ETD2 dimensions; Kingsmith ETD2 760 450 …”: manuals.plus, metromart.ge, kateminimalist.com +8 more"
    }
   },
   {
-   "at_ms": 14734,
+   "at_ms": 19141,
    "line": {
     "type": "trace",
-    "scan_id": "lKyNp-di",
-    "seq": 18,
-    "ts": "2026-12-01T22:31:23.980Z",
+    "scan_id": "ssBIdQw2",
+    "seq": 17,
+    "ts": "2026-12-01T23:00:16.881Z",
     "node": "research_agent",
     "kind": "tool_call",
     "summary": "Reading https://kingsmithwalkingpad.kz/products/etd2"
    }
   },
   {
-   "at_ms": 18282,
+   "at_ms": 22359,
    "line": {
     "type": "trace",
-    "scan_id": "lKyNp-di",
-    "seq": 19,
-    "ts": "2026-12-01T22:31:27.525Z",
+    "scan_id": "ssBIdQw2",
+    "seq": 18,
+    "ts": "2026-12-01T23:00:20.102Z",
     "node": "research_agent",
     "kind": "tool_result",
     "summary": "Research agent (Sol) turn 1 done (tool_use, 2 searches, 1 page read)",
-    "duration_ms": 13558,
-    "input_tokens": 22185,
-    "output_tokens": 392,
-    "cost_usd_estimate": 0.071263
+    "duration_ms": 16536,
+    "input_tokens": 22687,
+    "output_tokens": 374,
+    "cost_usd_estimate": 0.058287
    }
   },
   {
-   "at_ms": 18282,
+   "at_ms": 22359,
    "line": {
     "type": "trace",
-    "scan_id": "lKyNp-di",
+    "scan_id": "ssBIdQw2",
+    "seq": 19,
+    "ts": "2026-12-01T23:00:20.103Z",
+    "node": "research_agent",
+    "kind": "decision",
+    "summary": "Research agent: Found Kingsmith ETD2 dimensions: 760 × 450 mm desktop and adjustable height 720–1080 mm; maximum height reported for AR."
+   }
+  },
+  {
+   "at_ms": 22359,
+   "line": {
+    "type": "trace",
+    "scan_id": "ssBIdQw2",
     "seq": 20,
-    "ts": "2026-12-01T22:31:27.527Z",
+    "ts": "2026-12-01T23:00:20.103Z",
     "node": "research_agent",
     "kind": "decision",
-    "summary": "Research agent: The KINGSMITH ETD2 has a 760 × 450 mm desktop and adjustable height of 720–1080 mm, giving a reported size of 760 × 450 × 1080 mm at maximum height."
+    "summary": "Research found 760 × 450 × 1080 mm (box) (from manufacturer's page)"
    }
   },
   {
-   "at_ms": 18282,
+   "at_ms": 22359,
    "line": {
     "type": "trace",
-    "scan_id": "lKyNp-di",
+    "scan_id": "ssBIdQw2",
     "seq": 21,
-    "ts": "2026-12-01T22:31:27.527Z",
-    "node": "research_agent",
-    "kind": "decision",
-    "summary": "Research found 760 × 450 × 720 mm (box) (from manufacturer's page)"
-   }
-  },
-  {
-   "at_ms": 18282,
-   "line": {
-    "type": "trace",
-    "scan_id": "lKyNp-di",
-    "seq": 22,
-    "ts": "2026-12-01T22:31:27.527Z",
+    "ts": "2026-12-01T23:00:20.103Z",
     "node": "research_agent",
     "kind": "node_end",
     "summary": "research_agent finished",
-    "duration_ms": 13560
+    "duration_ms": 16538
    }
   },
   {
-   "at_ms": 18297,
+   "at_ms": 22375,
    "line": {
     "type": "trace",
-    "scan_id": "lKyNp-di",
-    "seq": 23,
-    "ts": "2026-12-01T22:31:27.530Z",
+    "scan_id": "ssBIdQw2",
+    "seq": 22,
+    "ts": "2026-12-01T23:00:20.106Z",
     "node": "verifier",
     "kind": "node_start",
     "summary": "Checking the dimensions"
    }
   },
   {
-   "at_ms": 18297,
+   "at_ms": 22375,
    "line": {
     "type": "trace",
-    "scan_id": "lKyNp-di",
-    "seq": 24,
-    "ts": "2026-12-01T22:31:27.543Z",
+    "scan_id": "ssBIdQw2",
+    "seq": 23,
+    "ts": "2026-12-01T23:00:20.120Z",
     "node": "verifier",
     "kind": "decision",
     "summary": "No category norms yet: size plausibility not checked"
    }
   },
   {
-   "at_ms": 18297,
+   "at_ms": 22375,
    "line": {
     "type": "trace",
-    "scan_id": "lKyNp-di",
-    "seq": 25,
-    "ts": "2026-12-01T22:31:27.543Z",
-    "node": "verifier",
-    "kind": "warning",
-    "summary": "Sources disagree on the height: 720 mm (zoommer.ge) vs 1080 mm (kingsmithwalkingpad.kz)"
-   }
-  },
-  {
-   "at_ms": 18297,
-   "line": {
-    "type": "trace",
-    "scan_id": "lKyNp-di",
-    "seq": 26,
-    "ts": "2026-12-01T22:31:27.544Z",
+    "scan_id": "ssBIdQw2",
+    "seq": 24,
+    "ts": "2026-12-01T23:00:20.121Z",
     "node": "verifier",
     "kind": "decision",
-    "summary": "Passed: 760 × 450 × 720 mm (box), confidence 0.40 (low): base: the page text read by AI 0.70, verifier warning -0.30"
+    "summary": "Passed: 760 × 450 × 1080 mm (box), confidence 0.80 (medium): base: the page text read by AI 0.70, two independent sources agree +0.10"
    }
   },
   {
-   "at_ms": 18297,
+   "at_ms": 22375,
    "line": {
     "type": "trace",
-    "scan_id": "lKyNp-di",
-    "seq": 27,
-    "ts": "2026-12-01T22:31:27.544Z",
+    "scan_id": "ssBIdQw2",
+    "seq": 25,
+    "ts": "2026-12-01T23:00:20.122Z",
     "node": "verifier",
     "kind": "node_end",
     "summary": "verifier finished",
-    "duration_ms": 14
+    "duration_ms": 15
    }
   },
   {
-   "at_ms": 19672,
+   "at_ms": 24422,
    "line": {
     "type": "trace",
-    "scan_id": "lKyNp-di",
-    "seq": 28,
-    "ts": "2026-12-01T22:31:28.920Z",
+    "scan_id": "ssBIdQw2",
+    "seq": 26,
+    "ts": "2026-12-01T23:00:22.161Z",
     "node": "human_confirm",
     "kind": "decision",
     "summary": "Waiting for you to confirm the dimensions"
    }
   },
   {
-   "at_ms": 19672,
+   "at_ms": 24422,
    "line": {
     "type": "awaiting_confirmation",
-    "scan_id": "lKyNp-di",
+    "scan_id": "ssBIdQw2",
     "dims": {
      "shape": "box",
      "length_mm": 760.0,
      "width_mm": 450.0,
-     "height_mm": 720.0
+     "height_mm": 1080.0
     },
     "missing": [],
-    "confidence": 0.4,
-    "confidence_level": "low",
+    "confidence": 0.8,
+    "confidence_level": "medium",
     "evidence": [
-     {
-      "axis": "height",
-      "value_mm": 720.0,
-      "method": "llm",
-      "field": "page text",
-      "evidence": "სიმაღლის რეგულირება:\nMechanical 72 - 108 cm",
-      "source_url": "https://zoommer.ge/leptopis-aqsesuarebi/xiaomi-kingsmith-pneumatic-height-adjustable-table-etd2-dark-walnut-p50703",
-      "chosen": true
-     },
      {
       "axis": "height",
       "value_mm": 1080.0,
       "method": "llm",
       "field": "page text",
-      "evidence": "სიმაღლის რეგულირება:\nMechanical 72 - 108 cm",
+      "evidence": "Mechanical 72 - 108 cm",
       "source_url": "https://zoommer.ge/leptopis-aqsesuarebi/xiaomi-kingsmith-pneumatic-height-adjustable-table-etd2-dark-walnut-p50703",
-      "chosen": false
+      "chosen": true,
+      "min_mm": 720.0
      },
      {
       "axis": "width",
@@ -415,7 +383,7 @@
       "match": "exact",
       "source_kind": "manufacturer_page",
       "chosen": true,
-      "note": "Height adjustable from 720 to 1080 mm; maximum height reported. Unrelated WalkingPad C2 treadmill specifications elsewhere on the page excluded."
+      "note": "Width and depth describe the desktop; maximum adjustable height reported. Unrelated WalkingPad C2 specifications elsewhere on the page excluded."
      },
      {
       "axis": "depth",
@@ -428,7 +396,7 @@
       "match": "exact",
       "source_kind": "manufacturer_page",
       "chosen": true,
-      "note": "Height adjustable from 720 to 1080 mm; maximum height reported. Unrelated WalkingPad C2 treadmill specifications elsewhere on the page excluded."
+      "note": "Width and depth describe the desktop; maximum adjustable height reported. Unrelated WalkingPad C2 specifications elsewhere on the page excluded."
      },
      {
       "axis": "height",
@@ -441,7 +409,7 @@
       "match": "exact",
       "source_kind": "manufacturer_page",
       "chosen": false,
-      "note": "Height adjustable from 720 to 1080 mm; maximum height reported. Unrelated WalkingPad C2 treadmill specifications elsewhere on the page excluded."
+      "note": "Width and depth describe the desktop; maximum adjustable height reported. Unrelated WalkingPad C2 specifications elsewhere on the page excluded."
      }
     ],
     "size_options": [],
@@ -459,56 +427,56 @@
  ],
  "confirm": [
   {
-   "at_ms": 1359,
+   "at_ms": 1266,
    "line": {
     "type": "scan",
-    "scan_id": "lKyNp-di",
+    "scan_id": "ssBIdQw2",
     "status": "running"
    }
   },
   {
-   "at_ms": 2155,
+   "at_ms": 1905,
    "line": {
     "type": "trace",
-    "scan_id": "lKyNp-di",
-    "seq": 29,
-    "ts": "2026-12-01T22:31:31.066Z",
+    "scan_id": "ssBIdQw2",
+    "seq": 27,
+    "ts": "2026-12-01T23:00:24.075Z",
     "node": "human_confirm",
     "kind": "decision",
-    "summary": "You confirmed 760 × 450 × 720 mm (box)"
+    "summary": "You confirmed 760 × 450 × 1080 mm (box)"
    }
   },
   {
-   "at_ms": 2155,
+   "at_ms": 1905,
    "line": {
     "type": "trace",
-    "scan_id": "lKyNp-di",
-    "seq": 30,
-    "ts": "2026-12-01T22:31:31.068Z",
+    "scan_id": "ssBIdQw2",
+    "seq": 28,
+    "ts": "2026-12-01T23:00:24.077Z",
     "node": "build_fitbox",
     "kind": "node_start",
     "summary": "Building the Fit Box"
    }
   },
   {
-   "at_ms": 2155,
+   "at_ms": 1905,
    "line": {
     "type": "trace",
-    "scan_id": "lKyNp-di",
-    "seq": 31,
-    "ts": "2026-12-01T22:31:31.071Z",
+    "scan_id": "ssBIdQw2",
+    "seq": 29,
+    "ts": "2026-12-01T23:00:24.080Z",
     "node": "build_fitbox",
     "kind": "tool_result",
-    "summary": "Built 760 × 450 × 720 mm (box) (1 KB)"
+    "summary": "Built 760 × 450 × 1080 mm (box) (1 KB)"
    }
   },
   {
-   "at_ms": 2155,
+   "at_ms": 1905,
    "line": {
     "type": "trace",
-    "scan_id": "lKyNp-di",
-    "seq": 32,
-    "ts": "2026-12-01T22:31:31.071Z",
+    "scan_id": "ssBIdQw2",
+    "seq": 30,
+    "ts": "2026-12-01T23:00:24.080Z",
     "node": "build_fitbox",
     "kind": "node_end",
     "summary": "build_fitbox finished",
@@ -516,113 +484,105 @@
    }
   },
   {
-   "at_ms": 2155,
+   "at_ms": 1921,
    "line": {
     "type": "trace",
-    "scan_id": "lKyNp-di",
-    "seq": 33,
-    "ts": "2026-12-01T22:31:31.072Z",
+    "scan_id": "ssBIdQw2",
+    "seq": 31,
+    "ts": "2026-12-01T23:00:24.083Z",
     "node": "publish",
     "kind": "node_start",
     "summary": "Publishing the Fit Box"
    }
   },
   {
-   "at_ms": 2155,
+   "at_ms": 1921,
    "line": {
     "type": "trace",
-    "scan_id": "lKyNp-di",
-    "seq": 34,
-    "ts": "2026-12-01T22:31:31.072Z",
+    "scan_id": "ssBIdQw2",
+    "seq": 32,
+    "ts": "2026-12-01T23:00:24.083Z",
     "node": "publish",
     "kind": "tool_call",
     "summary": "Uploading the Fit Box to storage"
    }
   },
   {
-   "at_ms": 3187,
+   "at_ms": 2921,
    "line": {
     "type": "trace",
-    "scan_id": "lKyNp-di",
-    "seq": 35,
-    "ts": "2026-12-01T22:31:32.099Z",
+    "scan_id": "ssBIdQw2",
+    "seq": 33,
+    "ts": "2026-12-01T23:00:25.093Z",
     "node": "publish",
     "kind": "tool_result",
     "summary": "Uploaded the Fit Box"
    }
   },
   {
-   "at_ms": 4187,
+   "at_ms": 3921,
    "line": {
     "type": "trace",
-    "scan_id": "lKyNp-di",
-    "seq": 36,
-    "ts": "2026-12-01T22:31:33.098Z",
+    "scan_id": "ssBIdQw2",
+    "seq": 34,
+    "ts": "2026-12-01T23:00:26.086Z",
     "node": "publish",
     "kind": "decision",
     "summary": "Saved the result"
    }
   },
   {
-   "at_ms": 4187,
+   "at_ms": 3921,
    "line": {
     "type": "trace",
-    "scan_id": "lKyNp-di",
-    "seq": 37,
-    "ts": "2026-12-01T22:31:33.098Z",
+    "scan_id": "ssBIdQw2",
+    "seq": 35,
+    "ts": "2026-12-01T23:00:26.087Z",
     "node": "publish",
     "kind": "node_end",
     "summary": "publish finished",
-    "duration_ms": 2026
+    "duration_ms": 2004
    }
   },
   {
-   "at_ms": 5516,
+   "at_ms": 5296,
    "line": {
     "type": "done",
-    "scan_id": "lKyNp-di",
-    "fitbox_url": "https://nrofqbibwkpirwrihwyo.supabase.co/storage/v1/object/public/fitboxes/lKyNp-di.glb",
-    "result_path": "/r/lKyNp-di"
+    "scan_id": "ssBIdQw2",
+    "fitbox_url": "https://nrofqbibwkpirwrihwyo.supabase.co/storage/v1/object/public/fitboxes/ssBIdQw2.glb",
+    "result_path": "/r/ssBIdQw2"
    }
   }
  ],
  "result": {
-  "scan_id": "lKyNp-di",
+  "scan_id": "ssBIdQw2",
   "status": "done",
   "name": "Xiaomi Kingsmith Pneumatic Height Adjustable Table ETD2 Dark Walnut",
   "domain": "zoommer.ge",
   "dims": {
    "shape": "box",
    "width_mm": 450.0,
-   "height_mm": 720.0,
+   "height_mm": 1080.0,
    "length_mm": 760.0
   },
   "confirmed": true,
   "missing": [],
-  "confidence": 0.4,
-  "confidence_level": "low",
-  "fitbox_url": "https://nrofqbibwkpirwrihwyo.supabase.co/storage/v1/object/public/fitboxes/lKyNp-di.glb",
-  "model_url": "https://nrofqbibwkpirwrihwyo.supabase.co/storage/v1/object/public/models/lKyNp-di.glb",
+  "confidence": 0.8,
+  "confidence_level": "medium",
+  "fitbox_url": "https://nrofqbibwkpirwrihwyo.supabase.co/storage/v1/object/public/fitboxes/ssBIdQw2.glb",
+  "model_url": "https://nrofqbibwkpirwrihwyo.supabase.co/storage/v1/object/public/models/ssBIdQw2.glb",
   "model_status": "ready",
   "model_error": null,
   "evidence": [
    {
     "axis": "height",
-    "value_mm": 720.0,
-    "method": "llm",
-    "field": "page text",
-    "evidence": "სიმაღლის რეგულირება:\nMechanical 72 - 108 cm",
-    "source_url": "https://zoommer.ge/leptopis-aqsesuarebi/xiaomi-kingsmith-pneumatic-height-adjustable-table-etd2-dark-walnut-p50703",
-    "chosen": true
-   },
-   {
-    "axis": "height",
     "value_mm": 1080.0,
     "method": "llm",
     "field": "page text",
-    "evidence": "სიმაღლის რეგულირება:\nMechanical 72 - 108 cm",
+    "evidence": "Mechanical 72 - 108 cm",
     "source_url": "https://zoommer.ge/leptopis-aqsesuarebi/xiaomi-kingsmith-pneumatic-height-adjustable-table-etd2-dark-walnut-p50703",
-    "chosen": false
+    "chosen": true,
+    "min_mm": 720.0
    },
    {
     "axis": "width",
@@ -635,7 +595,7 @@
     "match": "exact",
     "source_kind": "manufacturer_page",
     "chosen": true,
-    "note": "Height adjustable from 720 to 1080 mm; maximum height reported. Unrelated WalkingPad C2 treadmill specifications elsewhere on the page excluded."
+    "note": "Width and depth describe the desktop; maximum adjustable height reported. Unrelated WalkingPad C2 specifications elsewhere on the page excluded."
    },
    {
     "axis": "depth",
@@ -648,7 +608,7 @@
     "match": "exact",
     "source_kind": "manufacturer_page",
     "chosen": true,
-    "note": "Height adjustable from 720 to 1080 mm; maximum height reported. Unrelated WalkingPad C2 treadmill specifications elsewhere on the page excluded."
+    "note": "Width and depth describe the desktop; maximum adjustable height reported. Unrelated WalkingPad C2 specifications elsewhere on the page excluded."
    },
    {
     "axis": "height",
@@ -661,7 +621,7 @@
     "match": "exact",
     "source_kind": "manufacturer_page",
     "chosen": false,
-    "note": "Height adjustable from 720 to 1080 mm; maximum height reported. Unrelated WalkingPad C2 treadmill specifications elsewhere on the page excluded."
+    "note": "Width and depth describe the desktop; maximum adjustable height reported. Unrelated WalkingPad C2 specifications elsewhere on the page excluded."
    }
   ],
   "size_options": [],
@@ -672,321 +632,292 @@
   "trace": [
    {
     "seq": 0,
-    "ts": "2026-12-01T22:31:10.669Z",
+    "ts": "2026-12-01T22:59:59.309Z",
     "node": "recall",
     "kind": "decision",
     "summary": "Rescan: measuring again without saved results"
    },
    {
     "seq": 1,
-    "ts": "2026-12-01T22:31:11.383Z",
+    "ts": "2026-12-01T23:00:00.116Z",
     "node": "fetch_page",
     "kind": "node_start",
     "summary": "Fetching the product page"
    },
    {
     "seq": 2,
-    "ts": "2026-12-01T22:31:11.383Z",
+    "ts": "2026-12-01T23:00:00.116Z",
     "node": "fetch_page",
     "kind": "tool_call",
     "summary": "Fetching zoommer.ge"
    },
    {
     "seq": 3,
-    "ts": "2026-12-01T22:31:11.961Z",
+    "ts": "2026-12-01T23:00:00.713Z",
     "node": "fetch_page",
     "kind": "tool_result",
     "summary": "Got 587 KB from zoommer.ge (HTTP 200)"
    },
    {
     "seq": 4,
-    "ts": "2026-12-01T22:31:11.961Z",
+    "ts": "2026-12-01T23:00:00.714Z",
     "node": "fetch_page",
     "kind": "node_end",
     "summary": "fetch_page finished",
-    "duration_ms": 578
+    "duration_ms": 597
    },
    {
     "seq": 5,
-    "ts": "2026-12-01T22:31:11.962Z",
+    "ts": "2026-12-01T23:00:00.717Z",
     "node": "parse_structured",
     "kind": "node_start",
     "summary": "Reading the page's data"
    },
    {
     "seq": 6,
-    "ts": "2026-12-01T22:31:12.003Z",
+    "ts": "2026-12-01T23:00:00.780Z",
     "node": "parse_structured",
     "kind": "tool_result",
     "summary": "Found “Xiaomi Kingsmith Pneumatic Height Adjustable Table ETD2 Dark Walnut” in json-ld: 0 dimension values"
    },
    {
     "seq": 7,
-    "ts": "2026-12-01T22:31:12.011Z",
+    "ts": "2026-12-01T23:00:00.791Z",
     "node": "parse_structured",
     "kind": "tool_call",
     "summary": "Asking the AI page reader (Luna) to find the size in the page text"
    },
    {
     "seq": 8,
-    "ts": "2026-12-01T22:31:13.963Z",
+    "ts": "2026-12-01T23:00:03.557Z",
     "node": "parse_structured",
     "kind": "tool_result",
-    "summary": "AI page reader (Luna) found 2 dimension values in the page text",
-    "duration_ms": 1951
+    "summary": "AI page reader (Luna) found 1 dimension value in the page text",
+    "duration_ms": 2765
    },
    {
     "seq": 9,
-    "ts": "2026-12-01T22:31:13.964Z",
+    "ts": "2026-12-01T23:00:03.557Z",
     "node": "parse_structured",
     "kind": "tool_result",
     "summary": "No sizes in the page text"
    },
    {
     "seq": 10,
-    "ts": "2026-12-01T22:31:13.964Z",
+    "ts": "2026-12-01T23:00:03.557Z",
     "node": "parse_structured",
-    "kind": "warning",
-    "summary": "The page gives more than one height; using 720 mm"
+    "kind": "decision",
+    "summary": "Found height 1080 mm; missing shape; asking you to fill in the rest"
    },
    {
     "seq": 11,
-    "ts": "2026-12-01T22:31:13.964Z",
-    "node": "parse_structured",
-    "kind": "decision",
-    "summary": "Found height 720 mm; missing shape; asking you to fill in the rest"
-   },
-   {
-    "seq": 12,
-    "ts": "2026-12-01T22:31:13.964Z",
+    "ts": "2026-12-01T23:00:03.561Z",
     "node": "parse_structured",
     "kind": "node_end",
     "summary": "parse_structured finished",
-    "duration_ms": 2002
+    "duration_ms": 2844
    },
    {
-    "seq": 13,
-    "ts": "2026-12-01T22:31:13.967Z",
+    "seq": 12,
+    "ts": "2026-12-01T23:00:03.565Z",
     "node": "research_agent",
     "kind": "node_start",
     "summary": "Looking for the size on the web"
    },
    {
-    "seq": 14,
-    "ts": "2026-12-01T22:31:18.801Z",
+    "seq": 13,
+    "ts": "2026-12-01T23:00:08.990Z",
     "node": "research_agent",
     "kind": "tool_call",
-    "summary": "Searching the web: “Kingsmith ETD2 pneumatic table dimensions walnut”"
+    "summary": "Searching the web: “Kingsmith ETD2 table dimensions walnut”"
+   },
+   {
+    "seq": 14,
+    "ts": "2026-12-01T23:00:08.991Z",
+    "node": "research_agent",
+    "kind": "tool_result",
+    "summary": "18 results for “Kingsmith ETD2 table dimensions walnut”: manuals.plus, zoommer.ge, pcbuild.ge +8 more"
    },
    {
     "seq": 15,
-    "ts": "2026-12-01T22:31:18.803Z",
-    "node": "research_agent",
-    "kind": "tool_result",
-    "summary": "18 results for “Kingsmith ETD2 pneumatic table dimensions walnut”: manuals.plus, pcbuild.ge, metromart.ge +8 more"
-   },
-   {
-    "seq": 16,
-    "ts": "2026-12-01T22:31:22.062Z",
+    "ts": "2026-12-01T23:00:14.702Z",
     "node": "research_agent",
     "kind": "tool_call",
     "summary": "Searching the web: “site.kingsmith.com ETD2 dimensions; Kingsmith ETD2 760 450 1080”"
    },
    {
-    "seq": 17,
-    "ts": "2026-12-01T22:31:22.063Z",
+    "seq": 16,
+    "ts": "2026-12-01T23:00:14.702Z",
     "node": "research_agent",
     "kind": "tool_result",
-    "summary": "18 results for “site.kingsmith.com ETD2 dimensions; Kingsmith ETD2 760 450 …”: manuals.plus, metromart.ge, pcbuild.ge +11 more"
+    "summary": "18 results for “site.kingsmith.com ETD2 dimensions; Kingsmith ETD2 760 450 …”: manuals.plus, metromart.ge, kateminimalist.com +8 more"
    },
    {
-    "seq": 18,
-    "ts": "2026-12-01T22:31:23.980Z",
+    "seq": 17,
+    "ts": "2026-12-01T23:00:16.881Z",
     "node": "research_agent",
     "kind": "tool_call",
     "summary": "Reading https://kingsmithwalkingpad.kz/products/etd2"
    },
    {
-    "seq": 19,
-    "ts": "2026-12-01T22:31:27.525Z",
+    "seq": 18,
+    "ts": "2026-12-01T23:00:20.102Z",
     "node": "research_agent",
     "kind": "tool_result",
     "summary": "Research agent (Sol) turn 1 done (tool_use, 2 searches, 1 page read)",
-    "duration_ms": 13558
+    "duration_ms": 16536
+   },
+   {
+    "seq": 19,
+    "ts": "2026-12-01T23:00:20.103Z",
+    "node": "research_agent",
+    "kind": "decision",
+    "summary": "Research agent: Found Kingsmith ETD2 dimensions: 760 × 450 mm desktop and adjustable height 720–1080 mm; maximum height reported for AR."
    },
    {
     "seq": 20,
-    "ts": "2026-12-01T22:31:27.527Z",
+    "ts": "2026-12-01T23:00:20.103Z",
     "node": "research_agent",
     "kind": "decision",
-    "summary": "Research agent: The KINGSMITH ETD2 has a 760 × 450 mm desktop and adjustable height of 720–1080 mm, giving a reported size of 760 × 450 × 1080 mm at maximum height."
+    "summary": "Research found 760 × 450 × 1080 mm (box) (from manufacturer's page)"
    },
    {
     "seq": 21,
-    "ts": "2026-12-01T22:31:27.527Z",
-    "node": "research_agent",
-    "kind": "decision",
-    "summary": "Research found 760 × 450 × 720 mm (box) (from manufacturer's page)"
-   },
-   {
-    "seq": 22,
-    "ts": "2026-12-01T22:31:27.527Z",
+    "ts": "2026-12-01T23:00:20.103Z",
     "node": "research_agent",
     "kind": "node_end",
     "summary": "research_agent finished",
-    "duration_ms": 13560
+    "duration_ms": 16538
    },
    {
-    "seq": 23,
-    "ts": "2026-12-01T22:31:27.530Z",
+    "seq": 22,
+    "ts": "2026-12-01T23:00:20.106Z",
     "node": "verifier",
     "kind": "node_start",
     "summary": "Checking the dimensions"
    },
    {
-    "seq": 24,
-    "ts": "2026-12-01T22:31:27.543Z",
+    "seq": 23,
+    "ts": "2026-12-01T23:00:20.120Z",
     "node": "verifier",
     "kind": "decision",
     "summary": "No category norms yet: size plausibility not checked"
    },
    {
-    "seq": 25,
-    "ts": "2026-12-01T22:31:27.543Z",
-    "node": "verifier",
-    "kind": "warning",
-    "summary": "Sources disagree on the height: 720 mm (zoommer.ge) vs 1080 mm (kingsmithwalkingpad.kz)"
-   },
-   {
-    "seq": 26,
-    "ts": "2026-12-01T22:31:27.544Z",
+    "seq": 24,
+    "ts": "2026-12-01T23:00:20.121Z",
     "node": "verifier",
     "kind": "decision",
-    "summary": "Passed: 760 × 450 × 720 mm (box), confidence 0.40 (low): base: the page text read by AI 0.70, verifier warning -0.30"
+    "summary": "Passed: 760 × 450 × 1080 mm (box), confidence 0.80 (medium): base: the page text read by AI 0.70, two independent sources agree +0.10"
    },
    {
-    "seq": 27,
-    "ts": "2026-12-01T22:31:27.544Z",
+    "seq": 25,
+    "ts": "2026-12-01T23:00:20.122Z",
     "node": "verifier",
     "kind": "node_end",
     "summary": "verifier finished",
-    "duration_ms": 14
+    "duration_ms": 15
    },
    {
-    "seq": 28,
-    "ts": "2026-12-01T22:31:28.920Z",
+    "seq": 26,
+    "ts": "2026-12-01T23:00:22.161Z",
     "node": "human_confirm",
     "kind": "decision",
     "summary": "Waiting for you to confirm the dimensions"
    },
    {
-    "seq": 29,
-    "ts": "2026-12-01T22:31:31.066Z",
+    "seq": 27,
+    "ts": "2026-12-01T23:00:24.075Z",
     "node": "human_confirm",
     "kind": "decision",
-    "summary": "You confirmed 760 × 450 × 720 mm (box)"
+    "summary": "You confirmed 760 × 450 × 1080 mm (box)"
    },
    {
-    "seq": 30,
-    "ts": "2026-12-01T22:31:31.068Z",
+    "seq": 28,
+    "ts": "2026-12-01T23:00:24.077Z",
     "node": "build_fitbox",
     "kind": "node_start",
     "summary": "Building the Fit Box"
    },
    {
-    "seq": 31,
-    "ts": "2026-12-01T22:31:31.071Z",
+    "seq": 29,
+    "ts": "2026-12-01T23:00:24.080Z",
     "node": "build_fitbox",
     "kind": "tool_result",
-    "summary": "Built 760 × 450 × 720 mm (box) (1 KB)"
+    "summary": "Built 760 × 450 × 1080 mm (box) (1 KB)"
    },
    {
-    "seq": 32,
-    "ts": "2026-12-01T22:31:31.071Z",
+    "seq": 30,
+    "ts": "2026-12-01T23:00:24.080Z",
     "node": "build_fitbox",
     "kind": "node_end",
     "summary": "build_fitbox finished",
     "duration_ms": 3
    },
    {
-    "seq": 33,
-    "ts": "2026-12-01T22:31:31.072Z",
+    "seq": 31,
+    "ts": "2026-12-01T23:00:24.083Z",
     "node": "publish",
     "kind": "node_start",
     "summary": "Publishing the Fit Box"
    },
    {
-    "seq": 34,
-    "ts": "2026-12-01T22:31:31.072Z",
+    "seq": 32,
+    "ts": "2026-12-01T23:00:24.083Z",
     "node": "publish",
     "kind": "tool_call",
     "summary": "Uploading the Fit Box to storage"
    },
    {
-    "seq": 35,
-    "ts": "2026-12-01T22:31:32.099Z",
+    "seq": 33,
+    "ts": "2026-12-01T23:00:25.093Z",
     "node": "publish",
     "kind": "tool_result",
     "summary": "Uploaded the Fit Box"
    },
    {
-    "seq": 36,
-    "ts": "2026-12-01T22:31:33.098Z",
+    "seq": 34,
+    "ts": "2026-12-01T23:00:26.086Z",
     "node": "publish",
     "kind": "decision",
     "summary": "Saved the result"
    },
    {
-    "seq": 37,
-    "ts": "2026-12-01T22:31:33.098Z",
+    "seq": 35,
+    "ts": "2026-12-01T23:00:26.087Z",
     "node": "publish",
     "kind": "node_end",
     "summary": "publish finished",
-    "duration_ms": 2026
+    "duration_ms": 2004
    },
    {
-    "seq": 38,
-    "ts": "2026-12-01T22:31:34.430Z",
+    "seq": 36,
+    "ts": "2026-12-01T23:00:27.460Z",
     "node": "model3d",
     "kind": "node_start",
     "summary": "Building the 3D model from the store's photos"
    },
    {
-    "seq": 39,
-    "ts": "2026-12-01T22:31:38.371Z",
+    "seq": 37,
+    "ts": "2026-12-01T23:00:29.566Z",
     "node": "model3d",
     "kind": "decision",
-    "summary": "Photo for the 3D model (the main photo, from 1): the product's main photo"
+    "summary": "Reusing the 3D model already made for this product (scan lKyNp-di)"
    },
    {
-    "seq": 40,
-    "ts": "2026-12-01T22:31:38.371Z",
-    "node": "model3d",
-    "kind": "tool_call",
-    "summary": "Generating the 3D model on Hugging Face (hf_space)"
-   },
-   {
-    "seq": 41,
-    "ts": "2026-12-01T22:33:04.586Z",
-    "node": "model3d",
-    "kind": "tool_result",
-    "summary": "Model generated (4.2 MB)",
-    "duration_ms": 86214
-   },
-   {
-    "seq": 42,
-    "ts": "2026-12-01T22:33:16.567Z",
+    "seq": 38,
+    "ts": "2026-12-01T23:00:32.938Z",
     "node": "model3d",
     "kind": "warning",
-    "summary": "The model was stretched up to 15% to fit the confirmed size"
+    "summary": "The model was stretched up to 19% to fit the confirmed size"
    },
    {
-    "seq": 43,
-    "ts": "2026-12-01T22:33:21.648Z",
+    "seq": 39,
+    "ts": "2026-12-01T23:00:38.148Z",
     "node": "model3d",
     "kind": "node_end",
     "summary": "3D model ready (3.6 MB), scaled to the confirmed size",
-    "duration_ms": 106514
+    "duration_ms": 10008
    }
   ]
  }

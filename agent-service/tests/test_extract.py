@@ -210,3 +210,34 @@ def test_time_limit_covers_both_calls():
     assert result.dimensions == [] and len(result.calls) == 1
     assert [e.kind for e in result.events] == ["retry", "warning"]
     assert "ran out of time" in result.events[1].summary
+
+
+# --- a range split into two values (rehearsal, 2026-12-02) ------------------------------------------
+
+DESK_PAGE = "Kingsmith ETD2\nსიმაღლის რეგულირება: Mechanical 72 - 108 cm\nმაქსიმალური დატვირთვის წონა: 12 kg"
+DESK_RANGE = "სიმაღლის რეგულირება: Mechanical 72 - 108 cm"
+
+
+def test_a_range_split_into_two_values_keeps_its_larger_end():
+    # The prompt asks for the larger number of a range; Luna sent both ends with the same quote.
+    report = parse_report({"dimensions": [dim("height", 72, "cm", DESK_RANGE), dim("height", 108, "cm", DESK_RANGE)]}, DESK_PAGE)
+    (height,) = report.to_dimensions()
+    assert (height.axis, height.value_mm, height.min_mm) == ("height", 1080.0, 720.0)
+    assert height.raw == DESK_RANGE
+
+
+def test_the_live_desk_answer_gives_the_full_height():
+    split = {"dimensions": [dim("height", 72, "cm", DESK_RANGE), dim("height", 108, "cm", DESK_RANGE)]}
+    result = run(FakeOpenAI(tool_call(split)), DESK_PAGE)
+    assert [(d.axis, d.value_mm) for d in result.dimensions] == [("height", 1080.0)]
+    assert result.events[-1].summary == "AI page reader (Luna) found 1 dimension value in the page text"
+
+
+def test_values_from_different_quotes_are_all_kept():
+    page = "Height: 75 cm\nPackage height: 12 cm\nHeight with lid: 80 cm"
+    report = parse_report({"dimensions": [
+        dim("height", 75, "cm", "Height: 75 cm"),
+        dim("height", 12, "cm", "Package height: 12 cm", packed=True),
+        dim("height", 80, "cm", "Height with lid: 80 cm"),
+    ]}, page)
+    assert [(d.value_mm, d.packed, d.min_mm) for d in report.to_dimensions()] == [(750.0, False, None), (120.0, True, None), (800.0, False, None)]

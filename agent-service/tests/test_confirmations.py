@@ -174,3 +174,13 @@ def test_lookup_by_no_identifiers_asks_nothing():
     conn = Conn(ROW)
     assert asyncio.run(latest_confirmation_for_identifiers(conn, [])) is None  # type: ignore[arg-type]
     assert conn.calls == []
+
+
+def test_date_text_uses_the_local_day_not_utc():
+    # Rehearsal 2026-12-02: 23:00 UTC on 1 December is already 2 December in Tbilisi (UTC+4), the
+    # date the confirm form shows (the browser's local day). The trace and evidence must agree.
+    from datetime import timedelta, timezone
+
+    late = datetime(2026, 12, 1, 23, 0, tzinfo=UTC)
+    assert date_text(late, timezone(timedelta(hours=4))) == "2 December 2026"
+    assert date_text(late, UTC) == "1 December 2026"

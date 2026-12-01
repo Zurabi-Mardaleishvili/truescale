@@ -16,7 +16,7 @@ on two stores can be two different products.
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, tzinfo
 from typing import Any, Literal
 
 from app.graph.dims import describe_dims
@@ -90,9 +90,11 @@ def product_identifier(identity: Mapping[str, str]) -> str | None:
     return next((value.strip() for key in IDENTIFIER_KEYS if (value := identity.get(key)) and value.strip()), None)
 
 
-def date_text(when: datetime) -> str:
-    """'20 November 2026' (no locale: the trace is English)."""
-    return f"{when.day} {MONTHS[when.month - 1]} {when.year}"
+def date_text(when: datetime, tz: tzinfo | None = None) -> str:
+    """'20 November 2026' (no locale: the trace is English), on the local day: the server's
+    time zone by default, the same day the browser shows for the same moment."""
+    local = when.astimezone(tz)
+    return f"{local.day} {MONTHS[local.month - 1]} {local.year}"
 
 
 def found_summary(past: PastConfirmation, match: Match) -> str:
