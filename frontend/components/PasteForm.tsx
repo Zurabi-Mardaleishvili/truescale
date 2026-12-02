@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AccessCodeField, saveTypedCode } from "@/components/AccessCodeField";
 import { Notice } from "@/components/Notice";
 import { networkErrorMessage } from "@/lib/api";
@@ -23,6 +23,21 @@ export function PasteForm() {
 
   useEffect(applyReplayParam, []); // the hidden ?replay=1 (plan section 10)
 
+  // With cacheComponents, Next.js hides this page with <Activity> instead of unmounting it,
+  // so after a successful start `busy` would still be true when the user comes back.
+  // Reset the form when the page is hidden, so the next visit starts fresh.
+  const startedRef = useRef(false);
+  useLayoutEffect(() => {
+    return () => {
+      if (startedRef.current) {
+        startedRef.current = false;
+        setBusy(false);
+        setError(null);
+        setUrl("");
+      }
+    };
+  }, []);
+
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     await start();
@@ -34,6 +49,7 @@ export function PasteForm() {
     saveTypedCode(code);
     try {
       const id = await startScan(withScheme(url));
+      startedRef.current = true;
       router.push(`/scan/${encodeURIComponent(id)}`);
     } catch (err) {
       setError(networkErrorMessage(err));
