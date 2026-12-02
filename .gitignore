@@ -6,7 +6,8 @@ __pycache__/
 node_modules/
 .next/
 *.glb
-docs/
+docs/plan.md
+docs/private/
 agent-service/test_db.py
 agent-service/check_env.py
 agent-service/make_box.py
