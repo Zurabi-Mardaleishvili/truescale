@@ -1,0 +1,12 @@
+# Keep the image small and keep secrets out of it.
+**/.env
+**/.env.*
+**/.venv
+**/__pycache__
+**/node_modules
+.git
+frontend
+docs
+eval
+scripts
+agent-service/tests

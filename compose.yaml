@@ -1,0 +1,29 @@
+# Runs on the EC2 server, from the repository root:  docker compose up -d --build
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: agent-service/Dockerfile
+    env_file: agent-service/.env   # the secrets; never committed
+    init: true                      # reaps Chromium's child processes
+    ipc: host                       # Chromium needs more shared memory than Docker's 64 MB default
+    restart: unless-stopped
+    expose:
+      - "8765"                      # reachable only by Caddy, not from the internet
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"                     # Let's Encrypt check + redirect to https
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data            # keeps the TLS certificate across restarts
+      - caddy_config:/config
+    depends_on:
+      - backend
+
+volumes:
+  caddy_data:
+  caddy_config:
