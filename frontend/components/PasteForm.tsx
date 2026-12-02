@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AccessCodeField, saveTypedCode } from "@/components/AccessCodeField";
 import { Notice } from "@/components/Notice";
 import { networkErrorMessage } from "@/lib/api";
 import { applyReplayParam } from "@/lib/demo";
@@ -17,7 +16,6 @@ export function withScheme(raw: string): string {
 export function PasteForm() {
   const router = useRouter();
   const [url, setUrl] = useState("");
-  const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -46,7 +44,6 @@ export function PasteForm() {
   async function start() {
     setError(null);
     setBusy(true);
-    saveTypedCode(code);
     try {
       const id = await startScan(withScheme(url));
       startedRef.current = true;
@@ -77,8 +74,6 @@ export function PasteForm() {
           className="mt-1 block w-full rounded-xl border border-neutral-300 bg-white px-4 py-3 text-base outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 dark:border-neutral-700 dark:bg-neutral-900"
         />
       </label>
-
-      <AccessCodeField value={code} onChange={setCode} disabled={busy} />
 
       {error && <Notice message={error} onRetry={url.trim() ? start : undefined} retryLabel="Try again" retrying={busy} />}
 

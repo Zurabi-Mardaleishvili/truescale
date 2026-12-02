@@ -27,7 +27,7 @@ Both are read at **build time** (they are inlined into the browser bundle). Loca
 | `NEXT_PUBLIC_API_URL` | `http://127.0.0.1:8765` | The backend's base URL. Locally leave it unset or use `http://127.0.0.1:8765` (not `localhost`). On Vercel: `https://quotation-labrador-scolding.ngrok-free.dev`. |
 | `NEXT_PUBLIC_OFFLINE` | unset | `1` builds the offline demo: the result page of a replayed scan loads its GLBs from `/demo/<slug>.glb` instead of Supabase Storage ([../docs/demo.md](../docs/demo.md)). |
 
-Anything named `NEXT_PUBLIC_*` is public. Never put `OPENAI_API_KEY`, `DATABASE_URL`, `SUPABASE_SECRET_KEY`, `DEMO_ACCESS_CODE` or any other backend secret in a frontend variable. The access code is typed by the user in the browser instead.
+Anything named `NEXT_PUBLIC_*` is public. Never put `OPENAI_API_KEY`, `DATABASE_URL`, `SUPABASE_SECRET_KEY` or any other backend secret in a frontend variable.
 
 ## Pages
 
@@ -35,7 +35,7 @@ Anything named `NEXT_PUBLIC_*` is public. Never put `OPENAI_API_KEY`, `DATABASE_
 |---|---|---|
 | `/` | `app/page.tsx` | The paste form (`PasteForm`) and three steps explaining the app. |
 | `/scan/[id]` | `app/scan/[id]/page.tsx` | `ScanFlow`: the live trace, then the confirm form, then a redirect to the result. |
-| `/r/[id]` | `app/r/[id]/page.tsx` | `ResultView`: the Fit Box (or 3D model) in 3D and AR, its size, the evidence and a QR code. No access code is needed, so the page opens on a phone from the QR code. |
+| `/r/[id]` | `app/r/[id]/page.tsx` | `ResultView`: the Fit Box (or 3D model) in 3D and AR, its size, the evidence and a QR code, so the page opens on a phone. |
 | errors | `app/error.tsx`, `app/not-found.tsx` | A message with "Try again" and a link home. |
 
 The scan and result pages read their `id` inside `<Suspense>`: the heading is the static shell, and the rest streams in. The result page fetches the scan in the browser, not on the server, because `GET /scans/{id}` is rate-limited per network and server-side fetches would all share Vercel's.
@@ -52,8 +52,7 @@ The scan and result pages read their `id` inside `<Suspense>`: the heading is th
 
 | Component | Role |
 |---|---|
-| `PasteForm` | The link input and the access code field; starts a scan. |
-| `AccessCodeField` | The access code input, shown until a code is stored; a "change" link afterwards. |
+| `PasteForm` | The link input; starts a scan. |
 | `ScanFlow` | The scan page's state machine (running, awaiting, confirming, done, failed). Merges trace events by `seq`, so duplicates from replays and polling are harmless. |
 | `TracePanel` | The live trace grouped into steps by graph node, with elapsed time and AI cost. |
 | `ConfirmForm` | The proposed size, confidence badge, packed-size warnings, size options and sources to check; inputs in cm. |
@@ -71,7 +70,7 @@ The scan and result pages read their `id` inside `<Suspense>`: the heading is th
 
 | File | Role |
 |---|---|
-| `api.ts` | **The only way to call the backend** (see below). Also stores the access code. |
+| `api.ts` | **The only way to call the backend** (see below). |
 | `stream.ts` | `postStream`: POST JSON and read the NDJSON response line by line. `EventSource` can't POST or send headers, so this uses `fetch` and a stream reader. |
 | `live-scan.ts` | Hands a running `POST /scans` stream from the paste page to the scan page; remembers the pasted link per scan (for rescans). |
 | `scans.ts` | `fetchScan` and the `useScanPolling` hook (stops on 404, waits 15 s after a 429). |
@@ -87,10 +86,9 @@ Every request goes through `apiFetch(path, init)`. It:
 
 - prefixes `NEXT_PUBLIC_API_URL`;
 - always sends `ngrok-skip-browser-warning: true`, so ngrok's free plan doesn't answer with its HTML warning page;
-- sends `x-access-code` with the code the user typed (kept in `sessionStorage` for this tab, never in the build);
 - sends `x-demo-replay: 1` while replay mode is on.
 
-`errorFrom(response)` turns a failed response into a user-facing message. A 403 also forgets the stored code, so the form asks for it again. Don't call `fetch` on the backend anywhere else.
+`errorFrom(response)` turns a failed response into a user-facing message. Don't call `fetch` on the backend anywhere else.
 
 ## Replay mode and the offline build
 

@@ -4,8 +4,7 @@
     POST /scans/{id}/confirm    {shape, dims}  → NDJSON until done
     GET  /scans/{id}                           → status, dims, evidence, trace (reloads, result page)
 
-The two POSTs need the access code; GET doesn't, because the result page
-is opened on phones through the QR code. See app/api/runs.py for the line format.
+See app/api/runs.py for the line format.
 A scan reuses a confirmed result for the same page or model number unless
 `rescan` is true (app/rag/confirmations.py).
 
@@ -26,7 +25,6 @@ from app.api.runs import ScanService
 from app.demo.replay import ReplayLibrary, stream_part
 from app.geometry.fitbox import MAX_DIMENSION_MM
 from app.graph.state import Dims
-from app.safety.access_code import AccessCodeHeader, check_access_code
 from app.safety.ratelimit import CONFIRM_LIMIT, READ_LIMIT, SCAN_LIMIT, limiter
 from app.safety.ssrf import BlockedURL, check_url
 from app.tools.urls import canonical_url, domain_of
@@ -111,10 +109,6 @@ def ndjson(body: Any) -> StreamingResponse:
     return StreamingResponse(body, media_type=NDJSON, headers=STREAM_HEADERS)
 
 
-# The access code is checked in the body, after slowapi has counted the
-# request, so guessing codes uses up the rate limit too.
-
-
 @router.post("")
 @limiter.limit(SCAN_LIMIT)
 async def start_scan(
@@ -122,10 +116,8 @@ async def start_scan(
     body: ScanRequest,
     scans: Scans,
     replays: Replays,
-    x_access_code: AccessCodeHeader = "",
     x_demo_replay: DemoReplayHeader = "",
 ) -> StreamingResponse:
-    check_access_code(request, x_access_code)
     url = checked_url(body.url)
     canonical = canonical_url(url)
     if replays.is_on(x_demo_replay) and (recording := await replays.by_url(canonical)) is not None:
@@ -143,9 +135,7 @@ async def confirm_scan(
     body: ConfirmRequest,
     scans: Scans,
     replays: Replays,
-    x_access_code: AccessCodeHeader = "",
 ) -> StreamingResponse:
-    check_access_code(request, x_access_code)
     if (recording := await replays.by_scan_id(scan_id)) is not None:
         return ndjson(stream_part(recording, "confirm"))  # the recorded build, whatever was typed
     scans = live(scans)

@@ -8,8 +8,7 @@ so a spoofed header can't dodge the limit. Without the header (local
 development), the key is the client address.
 
 Limits are per route, through the @limiter.limit decorator. slowapi checks
-them when the endpoint function runs, after FastAPI's dependencies; that's
-why the scan endpoints check the access code in their body, not as a dependency.
+them when the endpoint function runs, after FastAPI's dependencies.
 """
 
 import ipaddress

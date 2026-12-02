@@ -25,7 +25,6 @@ For example, `ENABLE_AUTO_3D` is off when the variable is missing (config.py def
 | `DATABASE_URL` | **yes** · secret | — | empty | Postgres connection string: Supabase's **session pooler** URL. Used by the app's queries and the LangGraph checkpointer. |
 | `SUPABASE_URL` | **yes** | — | empty | The project URL, e.g. `https://<project-id>.supabase.co`. Used to upload to and build public URLs for Storage. |
 | `SUPABASE_SECRET_KEY` | **yes** · secret | — | empty | Supabase secret (service-role) key, sent only to Storage for uploads. |
-| `DEMO_ACCESS_CODE` | **yes** · secret | — | empty | The code users type in the browser; required by `POST /scans`, `POST /scans/{id}/confirm` and `GET /health/db`. |
 | `DAILY_BUDGET_USD` | **yes** | — | empty | Estimated AI spend allowed per UTC day. A number ≥ 0; `0` turns every AI step off. See [cost-and-safety.md](cost-and-safety.md). |
 | `ALLOWED_ORIGINS` | no | `http://localhost:3000` | `http://localhost:3000` | Comma-separated CORS origins. Must list at least one. Add `https://truescale-flax.vercel.app` for the deployed site. |
 | `MAX_SCAN_USD` | no | `0.10` | `0.10` | Estimated AI spend allowed per scan (cache reads and writes and web searches included). A number ≥ 0. |
@@ -65,7 +64,7 @@ These are build-time variables: Next.js inlines them into the JavaScript sent to
 | `NEXT_PUBLIC_API_URL` | `http://127.0.0.1:8765` | Backend base URL. On Vercel: `https://quotation-labrador-scolding.ngrok-free.dev`. |
 | `NEXT_PUBLIC_OFFLINE` | unset | `1` makes replayed scans load their GLBs from `frontend/public/demo/` ([demo.md](demo.md)). |
 
-`OPENAI_API_KEY`, `DATABASE_URL`, `SUPABASE_SECRET_KEY`, `DEMO_ACCESS_CODE`, `LANGSMITH_API_KEY` and `HF_TOKEN` must **never** go into the frontend or any `NEXT_PUBLIC_*` variable. The access code is typed by the user and kept in the tab's `sessionStorage`.
+`OPENAI_API_KEY`, `DATABASE_URL`, `SUPABASE_SECRET_KEY`, `LANGSMITH_API_KEY` and `HF_TOKEN` must **never** go into the frontend or any `NEXT_PUBLIC_*` variable.
 
 ## Model prices
 

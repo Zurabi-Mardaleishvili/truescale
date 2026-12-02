@@ -2,19 +2,18 @@
 
 The FastAPI backend in `agent-service/`. Locally the base URL is `http://127.0.0.1:8765`; publicly it is `https://quotation-labrador-scolding.ngrok-free.dev`. The frontend calls it only through `frontend/lib/api.ts`.
 
-| Method | Path | Access code | Rate limit (per client) | Returns |
-|---|---|---|---|---|
-| GET | `/health` | no | none | `{"ok": true}` |
-| GET | `/health/db` | yes | none | `{"db": true}` |
-| POST | `/scans` | yes | 10/minute and 60/hour | NDJSON stream until `awaiting_confirmation` |
-| POST | `/scans/{scan_id}/confirm` | yes | 20/minute | NDJSON stream until `done` |
-| GET | `/scans/{scan_id}` | no | 60/minute | JSON view of the scan |
+| Method | Path | Rate limit (per client) | Returns |
+|---|---|---|---|
+| GET | `/health` | none | `{"ok": true}` |
+| GET | `/health/db` | none | `{"db": true}` |
+| POST | `/scans` | 10/minute and 60/hour | NDJSON stream until `awaiting_confirmation` |
+| POST | `/scans/{scan_id}/confirm` | 20/minute | NDJSON stream until `done` |
+| GET | `/scans/{scan_id}` | 60/minute | JSON view of the scan |
 
 ## Headers
 
 | Header | Direction | Meaning |
 |---|---|---|
-| `x-access-code` | request | Must equal `DEMO_ACCESS_CODE` (compared in constant time) for `POST /scans`, `POST /scans/{id}/confirm` and `GET /health/db`. Missing or wrong: **403** `{"detail": "Wrong or missing access code."}`. An empty `DEMO_ACCESS_CODE` never matches. |
 | `x-demo-replay` | request | `1`, `true`, `on` or `yes` turns on replay mode for this request ([demo.md](demo.md)). |
 | `ngrok-skip-browser-warning` | request | Any value. Without it, ngrok's free plan may answer a browser with its HTML warning page instead of the backend's JSON. `lib/api.ts` always sends `true`. The backend itself ignores it. |
 | `Content-Type: application/json` | request | For the two POST bodies. |
@@ -22,8 +21,6 @@ The FastAPI backend in `agent-service/`. Locally the base URL is `http://127.0.0
 | `Content-Type: application/x-ndjson` | response | The two POST streams. Also `Cache-Control: no-cache` and `X-Accel-Buffering: no`, so nothing buffers the stream. |
 
 CORS allows the origins in `ALLOWED_ORIGINS`, with all methods and headers.
-
-On the rate-limited endpoints, the access code is checked inside the endpoint, after slowapi has counted the request, so guessing codes uses up the rate limit too.
 
 ## GET /health
 
@@ -38,10 +35,10 @@ Both print `{"ok":true}`.
 
 ## GET /health/db
 
-Runs `select 1` on the database pool and returns `{"db": true}`. Needs the access code:
+Runs `select 1` on the database pool and returns `{"db": true}`:
 
 ```powershell
-curl.exe -m 10 -H "x-access-code: <your code>" http://127.0.0.1:8765/health/db
+curl.exe -m 10 http://127.0.0.1:8765/health/db
 ```
 
 Don't use it in `DEMO_REPLAY_ONLY` mode: there is no database pool, so the call fails with a server error.
@@ -71,7 +68,6 @@ Errors before the stream starts:
 | Status | When | Body |
 |---|---|---|
 | 400 | The URL isn't a plain http(s) URL with a host | `{"detail": "Paste a full product link starting with https://."}` |
-| 403 | Wrong or missing access code | `{"detail": "Wrong or missing access code."}` |
 | 422 | Body doesn't match the schema (e.g. no `url`, or longer than 2048) | FastAPI's validation error |
 | 429 | Rate limit exceeded | `{"error": "Rate limit exceeded: 10 per 1 minute"}` (slowapi) |
 | 503 | `DEMO_REPLAY_ONLY` is on and the URL has no recording | `{"detail": "This server only replays the recorded demo links right now."}` |
@@ -98,7 +94,6 @@ Each side must be a finite number above 0 and at most 50,000. `dims` must match 
 
 | Status | When |
 |---|---|
-| 403 | Wrong or missing access code |
 | 404 | `{"detail": "No scan with this id."}` |
 | 409 | `{"detail": "This scan isn't waiting for confirmation."}`: it is still running, already confirmed or failed. The claim is atomic, so two confirms can't both resume one scan. |
 | 422 | Invalid body or scan id |
@@ -109,7 +104,7 @@ For a replayed scan (`demo-<slug>`), the recorded build is streamed whatever dim
 
 ## GET /scans/{scan_id}
 
-The scan's current state, for reloads, the confirm form after a reload, and the result page. No access code is needed, because the result page is opened on phones through a QR code. The answer therefore leaves out the pasted URL (it can carry tokens), the product identity, token counts and costs.
+The scan's current state, for reloads, the confirm form after a reload, and the result page. Anyone with the scan id can read it, because the result page is opened on phones through a QR code. The answer therefore leaves out the pasted URL (it can carry tokens), the product identity, token counts and costs.
 
 | Field | Meaning |
 |---|---|
@@ -213,7 +208,7 @@ The scan is marked `failed` (with the model usage it had so far). Details go to 
 ## A full example in PowerShell
 
 ```powershell
-$headers = @{ "x-access-code" = "<your code>"; "ngrok-skip-browser-warning" = "true" }
+$headers = @{ "ngrok-skip-browser-warning" = "true" }
 $body = '{"url": "https://jysk.ge/product/dining-table-gribskov-%C3%B8120-oak-3640295/"}'
 Invoke-WebRequest -Method Post -Uri http://127.0.0.1:8765/scans -Headers $headers `
     -ContentType "application/json" -Body $body -UseBasicParsing | Select-Object -ExpandProperty Content

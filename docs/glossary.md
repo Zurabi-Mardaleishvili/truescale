@@ -2,7 +2,6 @@
 
 | Term | Meaning |
 |---|---|
-| **Access code** | The shared code (`DEMO_ACCESS_CODE`) that users type in the browser. It is sent as `x-access-code` on the endpoints that cost money. |
 | **AR** | Augmented reality: the Fit Box placed in your room through the phone's camera. `<model-viewer>` uses WebXR or Scene Viewer on Android and Quick Look on iPhone. |
 | **`ar-scale="fixed"`** | A `<model-viewer>` setting that stops users from pinching the object to another size in AR. Always set, because the point is 1:1 scale. |
 | **Assumed order** | An unlabelled "a × b × c" size read as width × depth × height. The trace says the order was assumed. |

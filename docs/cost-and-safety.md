@@ -46,11 +46,10 @@ How they are enforced:
 
 Without AI, a scan still works on the parsers, recall of earlier confirmations and manual entry.
 
-## Access code and rate limits
+## Rate limits
 
-The backend is public through ngrok, so the endpoints that cost money are guarded.
+The backend is public through ngrok and needs no code or login, so what bounds the endpoints that cost money is the rate limits below, the per-scan caps and the daily budget.
 
-- **Access code.** `POST /scans`, `POST /scans/{id}/confirm` and `GET /health/db` need the `x-access-code` header to equal `DEMO_ACCESS_CODE`. The comparison is constant-time, and an empty `DEMO_ACCESS_CODE` never matches. The user types the code in the browser. It is kept in the tab's `sessionStorage`, never in the frontend build.
 - **Rate limits** (slowapi, per client address, in memory):
 
 | Endpoint | Limit |
@@ -61,9 +60,8 @@ The backend is public through ngrok, so the endpoints that cost money are guarde
 
 - The client address is the **last** `X-Forwarded-For` entry, the one ngrok appended. A client can't spoof it by sending its own header. Without the header, it's the socket address.
 - One public IP may be a whole venue behind NAT, so the scan limits are generous.
-- The access code is checked inside the endpoint, after slowapi has counted the request, so guessing codes uses up the limit.
 - **CORS** allows only `ALLOWED_ORIGINS`.
-- `GET /scans/{id}` needs no code, so phones can open results from a QR code. It never returns the pasted URL, the product identity, tokens or costs.
+- Phones open results from a QR code through `GET /scans/{id}`, which anyone with the scan id can read. It never returns the pasted URL, the product identity, tokens or costs.
 
 ## Fetching user URLs safely (SSRF)
 
@@ -103,7 +101,7 @@ Store pages and search results are untrusted data:
 
 ## Secrets
 
-- Secrets live only in `agent-service/.env` (gitignored): `OPENAI_API_KEY`, `DATABASE_URL`, `SUPABASE_SECRET_KEY`, `DEMO_ACCESS_CODE`, `HF_TOKEN`, `LANGSMITH_API_KEY`. None of them may go into the frontend or a `NEXT_PUBLIC_*` variable.
+- Secrets live only in `agent-service/.env` (gitignored): `OPENAI_API_KEY`, `DATABASE_URL`, `SUPABASE_SECRET_KEY`, `HF_TOKEN`, `LANGSMITH_API_KEY`. None of them may go into the frontend or a `NEXT_PUBLIC_*` variable.
 - Startup errors name the variable, never its value.
 - slowapi is pointed at a config file that doesn't exist, so it never loads `./.env` into its own settings.
 - The Hugging Face token is redacted from 3D error messages; users see only short, fixed reasons.

@@ -21,7 +21,6 @@ REQUIRED = (
     "DATABASE_URL",
     "SUPABASE_URL",
     "SUPABASE_SECRET_KEY",
-    "DEMO_ACCESS_CODE",
     "DAILY_BUDGET_USD",
 )
 
@@ -65,7 +64,6 @@ class Settings:
     database_url: str = field(repr=False)
     supabase_url: str
     supabase_secret_key: str = field(repr=False)
-    demo_access_code: str = field(repr=False)
     daily_budget_usd: float
     allowed_origins: tuple[str, ...]
     enable_browser: bool
@@ -154,7 +152,6 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         database_url=env["DATABASE_URL"].strip(),
         supabase_url=env["SUPABASE_URL"].strip(),
         supabase_secret_key=env["SUPABASE_SECRET_KEY"].strip(),
-        demo_access_code=env["DEMO_ACCESS_CODE"].strip(),
         daily_budget_usd=parse_budget(env["DAILY_BUDGET_USD"]),
         allowed_origins=origins,
         enable_browser=parse_bool("ENABLE_BROWSER", env.get("ENABLE_BROWSER", "true")),

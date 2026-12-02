@@ -32,7 +32,7 @@ What they cover, by area:
 | Graph and nodes | `test_graph`, `test_graph_ingest`, `test_graph_dims`, `test_graph_recall`, `test_graph_research`, `test_graph_verify`, `test_graph_browser` |
 | AI steps | `test_extract`, `test_research`, `test_research_diagram`, `test_diagram`, `test_llm_client`, `test_verify_judge` |
 | Verifier and confidence | `test_verify_rules`, `test_verify_assess`, `test_verify_confidence`, `test_norms`, `test_confirmations` |
-| Budget, retries, safety | `test_budget`, `test_retry`, `test_ssrf`, `test_access_code`, `test_browser`, `test_render_tool`, `test_config` |
+| Budget, retries, safety | `test_budget`, `test_retry`, `test_ssrf`, `test_browser`, `test_render_tool`, `test_config` |
 | API and replay | `test_scans_api`, `test_replay`, `test_trace`, `test_record_demo` |
 | 3D | `test_fitbox`, `test_scale_model`, `test_optimize_model`, `test_model3d_jobs`, `test_model3d_photos`, `test_model3d_provider`, `test_storage` |
 | Database | `test_queries` (SQL shapes, no database), `test_db_integration` (real database) |

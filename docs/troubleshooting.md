@@ -44,8 +44,7 @@ ngrok http --url=quotation-labrador-scolding.ngrok-free.dev 127.0.0.1:8765
 
 | Message | Meaning |
 |---|---|
-| "That access code didn't work. Enter it again." | 403: the code is wrong or missing. The stored code is cleared, and the form asks again. |
-| "Too many requests from this network. Wait a minute and try again." | 429: a rate limit ([cost-and-safety.md](cost-and-safety.md#access-code-and-rate-limits)). A whole venue behind one public IP shares it. |
+| "Too many requests from this network. Wait a minute and try again." | 429: a rate limit ([cost-and-safety.md](cost-and-safety.md#rate-limits)). A whole venue behind one public IP shares it. |
 | "Paste a full product link starting with https://." | The URL isn't a plain http(s) link with a host. |
 | "This scan isn't waiting for confirmation." | 409: the scan was already confirmed, failed, or is still running (e.g. a confirm sent twice). Reload the scan page. |
 | "No scan with this id." | 404: wrong id, or the scan was deleted. |

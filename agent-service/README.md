@@ -13,7 +13,7 @@ uv run playwright install chromium   # the headless browser (ENABLE_BROWSER)
 Copy-Item .env.example .env          # then fill in the values
 ```
 
-Every variable is described in [../docs/configuration.md](../docs/configuration.md). Six are required: `OPENAI_API_KEY`, `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `DEMO_ACCESS_CODE` and `DAILY_BUDGET_USD`. The app refuses to start without them and names the missing ones (never their values).
+Every variable is described in [../docs/configuration.md](../docs/configuration.md). Five are required: `OPENAI_API_KEY`, `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and `DAILY_BUDGET_USD`. The app refuses to start without them and names the missing ones (never their values).
 
 The database needs the schema from `sql/schema.sql`, run by hand in the Supabase SQL editor ([../docs/database.md](../docs/database.md)). LangGraph's checkpoint tables are created automatically at startup.
 
@@ -37,7 +37,7 @@ Check that it is up:
 curl.exe -m 5 http://127.0.0.1:8765/health     # {"ok":true}
 ```
 
-`GET /health/db` also checks the database; it needs the `x-access-code` header ([../docs/api.md](../docs/api.md)).
+`GET /health/db` also checks the database ([../docs/api.md](../docs/api.md)).
 
 ## Tests
 
@@ -75,7 +75,7 @@ uv add --dev <package>    # development only (e.g. pytest)
 | `app/model3d/` | Background jobs that build a 3D model from the store's photos, photo choice, the provider interface and the Hugging Face Space provider |
 | `app/observability/` | Trace events (stream and background writer) and optional LangSmith tracing |
 | `app/rag/` | Reusing confirmed sizes (`confirmations.py`) and category norms with the Luna classifier (`norms.py`) |
-| `app/safety/` | Access code, rate limits, the SSRF guard, and the guarded proxy for the browser |
+| `app/safety/` | Rate limits, the SSRF guard, and the guarded proxy for the browser |
 | `app/storage/` | Uploads to and downloads from Supabase Storage |
 | `app/tools/` | Safe fetching, headless browser, structured-data and platform parsers, regex dimensions, units, identity, variants, door depths, the agent's tools, dev fixtures |
 | `app/verify/` | The verifier's rules, its decision, the LLM judge and the confidence score |

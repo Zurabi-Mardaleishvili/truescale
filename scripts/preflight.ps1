@@ -7,10 +7,7 @@ Checks the backend, the database through the backend, the ngrok tunnel, the Verc
 site, the demo GLBs in Supabase Storage, the replay recordings, the offline GLBs in
 frontend/public/demo, and that the running backend was started without --reload.
 
-The access code is a SecureString parameter: leave it out and the script asks for it
-with masked input. It is never read from a file, never printed, and only sent as the
-x-access-code header of the /health/db request. The script prints no response bodies
-and no command lines. The exit code is the number of failed checks (0: all passed).
+The script prints no response bodies and no command lines. The exit code is the number of failed checks (0: all passed).
 
 .EXAMPLE
 cd C:\Users\User\Desktop\Projects\truescale
@@ -18,8 +15,6 @@ powershell -ExecutionPolicy Bypass -File scripts\preflight.ps1
 #>
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory = $true, HelpMessage = "The demo access code (DEMO_ACCESS_CODE); typed input is masked")]
-    [Security.SecureString]$AccessCode,
     [string]$Backend = "http://127.0.0.1:8765",
     [string]$PublicUrl = "https://quotation-labrador-scolding.ngrok-free.dev",
     [string]$SiteUrl = "https://truescale-flax.vercel.app",
@@ -95,20 +90,13 @@ try {
     Write-Check "backend /health ($Backend)" $false (Get-ErrorText $_)
 }
 
-# --- 2. /health/db with the access code --------------------------------------------------------
-$bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($AccessCode)
+# --- 2. /health/db ------------------------------------------------------------------------------
 try {
-    $headers = @{ "x-access-code" = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) }
-    $r = Invoke-Check "$Backend/health/db" $headers
+    $r = Invoke-Check "$Backend/health/db"
     $ok = ($r.Content | ConvertFrom-Json).db -eq $true
     Write-Check "backend /health/db (Supabase through the backend)" $ok ($(if ($ok) { "" } else { "the database check didn't pass" }))
 } catch {
-    $detail = Get-ErrorText $_
-    if ($detail -like "HTTP 403*") { $detail = "HTTP 403: wrong access code" }
-    Write-Check "backend /health/db (Supabase through the backend)" $false $detail
-} finally {
-    [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
-    $headers = $null
+    Write-Check "backend /health/db (Supabase through the backend)" $false (Get-ErrorText $_)
 }
 
 # --- 3. the ngrok tunnel answers with JSON, not ngrok's HTML page -------------------------------

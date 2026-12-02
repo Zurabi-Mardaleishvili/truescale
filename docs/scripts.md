@@ -135,7 +135,7 @@ Options:
 | `--model-wait <seconds>` | `300` | How long to wait for the 3D model |
 | `--no-db` | off | Skip the `demo_recordings` upsert |
 
-Needs `DEMO_ACCESS_CODE` (read from the environment, never printed). Every entry is a real scan. Details: [demo.md](demo.md#recording-the-demo-urls).
+Needs `DATABASE_URL` for the table unless `--no-db` is passed (read from the environment, never printed). Every entry is a real scan. Details: [demo.md](demo.md#recording-the-demo-urls).
 
 ## eval/run_eval.py
 
@@ -152,4 +152,4 @@ cd C:\Users\User\Desktop\Projects\truescale
 powershell -ExecutionPolicy Bypass -File scripts\preflight.ps1
 ```
 
-Eight PASS/FAIL checks before a demo. It asks for the access code with masked input and never prints it. The exit code is the number of failures. See [demo.md](demo.md#pre-flight-checks).
+Eight PASS/FAIL checks before a demo. The exit code is the number of failures. See [demo.md](demo.md#pre-flight-checks).

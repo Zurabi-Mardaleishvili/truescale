@@ -36,7 +36,6 @@ SECRET_ENV_NAMES = (
     "OPENAI_API_KEY",
     "DATABASE_URL",
     "SUPABASE_SECRET_KEY",
-    "DEMO_ACCESS_CODE",
     "LANGSMITH_API_KEY",
 )
 MIN_SECRET_LENGTH = 4  # shorter values would blank out ordinary words and numbers

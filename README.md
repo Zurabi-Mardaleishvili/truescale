@@ -8,7 +8,7 @@ It is a solo project for the AI Agents Builder Program (HIGGS × KIU).
 
 ## A short walkthrough
 
-1. **Paste a link** on the home page, for example a dining table on jysk.ge. The first time, you also type the access code.
+1. **Paste a link** on the home page, for example a dining table on jysk.ge.
 2. **Watch it measure.** The scan page shows a live trace of every step: fetching the page, reading its structured data, searching the text, asking an AI model, searching the web, checking the result.
 3. **Confirm the size.** A form shows the proposed size in centimetres, a confidence level (high, medium or low), and the evidence behind each number with a link to its source. Change any number, or pick another source, then confirm.
 4. **See it at real size.** The result page shows the Fit Box in 3D. On a phone, "View in your room" opens AR (Scene Viewer on Android, Quick Look on iPhone). On a desktop, scan the QR code to open the same page on your phone. If a 3D model of the product can be built, it appears a minute or so later and you can switch between it and the Fit Box.
@@ -90,7 +90,7 @@ pnpm dev
 curl.exe -m 5 http://127.0.0.1:8765/health
 ```
 
-Open http://localhost:3000, type the access code (the `DEMO_ACCESS_CODE` you set) and paste a product link.
+Open http://localhost:3000 and paste a product link.
 
 Always start the backend with `--loop asyncio:SelectorEventLoop`: async psycopg can't run on Windows' default Proactor loop. Use `curl.exe`, not `curl`, which is a PowerShell alias. More in [docs/troubleshooting.md](docs/troubleshooting.md).
 
@@ -120,7 +120,7 @@ docs/                 documentation (private notes in docs/ are gitignored)
 | [docs/api.md](docs/api.md) | Every endpoint, header, streamed line and error |
 | [docs/configuration.md](docs/configuration.md) | Every environment variable, model prices |
 | [docs/database.md](docs/database.md) | Tables, columns, Storage buckets, schema changes |
-| [docs/cost-and-safety.md](docs/cost-and-safety.md) | Budgets, caps, rate limits, access code, SSRF guard, retries |
+| [docs/cost-and-safety.md](docs/cost-and-safety.md) | Budgets, caps, rate limits, SSRF guard, retries |
 | [docs/demo.md](docs/demo.md) | Recording demos, replay mode, the offline fallback, a pre-demo checklist |
 | [docs/evaluation.md](docs/evaluation.md) | The evaluation set and how to run it |
 | [docs/scripts.md](docs/scripts.md) | Every script, and which ones cost money |

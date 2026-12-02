@@ -30,14 +30,12 @@ from tests.fakes import PRODUCT_URL, FakeWeb, MemoryStore, page, product_page
 from tests.model_fakes import FakeFiles, FakeProvider
 from tests.model_fakes import fetch as fetch_photo
 
-CODE = "test-code"
-HEADERS = {"x-access-code": CODE}
+HEADERS: dict[str, str] = {}
 FAKE_ENV = {
     "OPENAI_API_KEY": "x",
     "DATABASE_URL": "postgresql://u:p@127.0.0.1:1/db",
     "SUPABASE_URL": "https://abc.supabase.co",
     "SUPABASE_SECRET_KEY": "sb_secret_x",
-    "DEMO_ACCESS_CODE": CODE,
     "DAILY_BUDGET_USD": "1",
 }
 BOX_DIMS = {"length_mm": 600.0, "width_mm": 425.0, "height_mm": 1700.0}
@@ -172,12 +170,6 @@ def test_partial_dims_reach_the_confirm_form(make_api):
     assert done["type"] == "done"
 
 
-@pytest.mark.parametrize("headers", [{}, {"x-access-code": "wrong"}])
-def test_scan_needs_the_access_code(api, headers):
-    assert api.scan(headers=headers).status_code == 403
-    assert api.store.scans == {} and api.web.fetched == []
-
-
 @pytest.mark.parametrize("url", ["ftp://shop.test/x", "shop.test/product", "javascript:alert(1)", "https://user:pw@shop.test/", "http://"])
 def test_scan_rejects_non_http_urls(api, url):
     response = api.scan(url=url)
@@ -237,12 +229,6 @@ def test_confirm_unknown_scan_is_404(api):
     assert api.confirm("nope").status_code == 404
 
 
-def test_confirm_needs_the_access_code(api):
-    api.scan()
-    assert api.confirm("scan1", headers={"x-access-code": "wrong"}).status_code == 403
-    assert api.store.scans["scan1"]["status"] == "awaiting_confirmation"
-
-
 @pytest.mark.parametrize("body", [
     {"shape": "box", "dims": {"diameter_mm": 300, "height_mm": 70}},
     {"shape": "cylinder", "dims": BOX_DIMS},
@@ -279,7 +265,7 @@ VIEW_KEYS = {
 
 def test_get_scan_while_awaiting(api):
     api.scan()
-    body = api.client.get("/scans/scan1").json()  # no access code: the result page opens on phones
+    body = api.client.get("/scans/scan1").json()  # public: the result page opens on phones
     assert body.keys() == VIEW_KEYS
     assert body["status"] == "awaiting_confirmation" and body["confirmed"] is False
     assert body["dims"]["shape"] == "box"
@@ -346,12 +332,6 @@ def test_spoofed_forwarded_for_cannot_dodge_the_limit(api):
         for i in range(11)
     ]
     assert statuses[:10] == [200] * 10 and statuses[10] == 429
-
-
-def test_wrong_codes_count_toward_the_limit(api):
-    guesser = {"x-access-code": "guess", "x-forwarded-for": "203.0.113.8"}
-    statuses = [api.scan(headers=guesser).status_code for _ in range(11)]
-    assert statuses[:10] == [403] * 10 and statuses[10] == 429
 
 
 def _request(headers: dict[str, str], client: tuple[str, int] | None = ("127.0.0.1", 5000)) -> Request:
@@ -613,12 +593,6 @@ def test_replay_confirm_and_result_come_from_the_recording(api, tmp_path):
     }
     view = api.client.get("/scans/demo-product").json()
     assert (view["scan_id"], view["status"], view["demo_slug"]) == ("demo-product", "done", "product")
-
-
-def test_replay_still_needs_the_access_code(api, tmp_path):
-    use_recordings(api, tmp_path)
-    assert api.scan(headers={"x-demo-replay": "1"}).status_code == 403
-    assert api.confirm("demo-product", headers={}).status_code == 403
 
 
 def test_without_the_header_a_demo_url_runs_the_graph(api, tmp_path):

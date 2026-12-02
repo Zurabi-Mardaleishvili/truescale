@@ -69,7 +69,7 @@ def test_skips_metadata_without_a_page(tmp_path):
 
 ENV = {
     "OPENAI_API_KEY": "x", "DATABASE_URL": "postgresql://u:p@h/db", "SUPABASE_URL": "https://abc.supabase.co",
-    "SUPABASE_SECRET_KEY": "s", "DEMO_ACCESS_CODE": "c", "DAILY_BUDGET_USD": "1",
+    "SUPABASE_SECRET_KEY": "s", "DAILY_BUDGET_USD": "1",
 }
 
 

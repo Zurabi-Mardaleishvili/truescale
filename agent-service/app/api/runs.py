@@ -269,8 +269,9 @@ PUBLIC_TRACE_FIELDS = ("seq", "ts", "node", "kind", "summary", "duration_ms")
 def scan_view(row: Mapping[str, Any], state: Mapping[str, Any], events: list[dict[str, Any]]) -> dict[str, Any]:
     """GET /scans/{id}: only what the result page (and a reload of the confirm form) shows.
 
-    The endpoint needs no access code, so it leaves out the pasted URL (it can
-    carry tokens), the product identity, token counts and costs.
+    Anyone with the scan id can read it (the result page opens on phones from a
+    QR code), so it leaves out the pasted URL (it can carry tokens), the product
+    identity, token counts and costs.
     """
     page = state.get("page") or {}
     done = row["status"] == "done"

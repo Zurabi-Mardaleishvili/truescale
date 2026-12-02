@@ -22,7 +22,6 @@ ENV = {
     "OPENAI_API_KEY": "sk-proj-" + "A" * 48,
     "DATABASE_URL": "postgresql://postgres.abc:Pa55word-xyz@aws-0.pooler.supabase.com:5432/postgres",
     "SUPABASE_SECRET_KEY": "sb_secret_abcdefgh",
-    "DEMO_ACCESS_CODE": "tbilisi-28",
     "LANGSMITH_API_KEY": "lsv2_pt_" + "b" * 32 + "_c1",
     "SUPABASE_URL": "https://abc.supabase.co",  # not a secret
 }
@@ -38,19 +37,19 @@ def test_env_secrets_include_the_database_password():
     secrets = env_secrets(ENV)
     assert set(secrets) == {
         ENV["OPENAI_API_KEY"], ENV["DATABASE_URL"], ENV["SUPABASE_SECRET_KEY"],
-        ENV["DEMO_ACCESS_CODE"], ENV["LANGSMITH_API_KEY"], "Pa55word-xyz",
+        ENV["LANGSMITH_API_KEY"], "Pa55word-xyz",
     }
 
 
 def test_env_secrets_skip_missing_and_tiny_values():
-    assert env_secrets({"DEMO_ACCESS_CODE": "abc", "DATABASE_URL": "not a url"}) == ["not a url"]
+    assert env_secrets({"SUPABASE_SECRET_KEY": "abc", "DATABASE_URL": "not a url"}) == ["not a url"]
     assert env_secrets({}) == []
 
 
 def test_anonymizer_scrubs_every_secret_wherever_it_appears():
     scrub = secret_anonymizer(env_secrets(ENV))
     inputs = {
-        "messages": [{"role": "user", "content": [{"type": "text", "text": f"code {ENV['DEMO_ACCESS_CODE']} here"}]}],
+        "messages": [{"role": "user", "content": [{"type": "text", "text": f"key {ENV['SUPABASE_SECRET_KEY']} here"}]}],
         "system": f"db {ENV['DATABASE_URL']}",
         "note": "password Pa55word-xyz alone",
         "keys": [ENV["OPENAI_API_KEY"], ENV["SUPABASE_SECRET_KEY"], ENV["LANGSMITH_API_KEY"]],
@@ -60,7 +59,7 @@ def test_anonymizer_scrubs_every_secret_wherever_it_appears():
     flat = repr(out)
     for secret in env_secrets(ENV):
         assert secret not in flat
-    assert out["messages"][0]["content"][0]["text"] == f"code {PLACEHOLDER} here"
+    assert out["messages"][0]["content"][0]["text"] == f"key {PLACEHOLDER} here"
     assert out["system"] == f"db {PLACEHOLDER}"  # the whole URL, not just its password
     assert out["site"] == ENV["SUPABASE_URL"]
 
@@ -89,8 +88,8 @@ def test_tracing_on_scrubs_runs_and_wraps_the_openai_client(monkeypatch):
     assert get_cached_client() is tracer
     hidden = tracer._hide_run_inputs({"system": f"use {ENV['OPENAI_API_KEY']}"})
     assert hidden == {"system": f"use {PLACEHOLDER}"}
-    error = tracer._hide_run_error(f"HTTP 500 with x-access-code {ENV['DEMO_ACCESS_CODE']}")
-    assert ENV["DEMO_ACCESS_CODE"] not in error
+    error = tracer._hide_run_error(f"HTTP 500 with apikey {ENV['SUPABASE_SECRET_KEY']}")
+    assert ENV["SUPABASE_SECRET_KEY"] not in error
     client = make_client("sk-proj-test", tracer)
     assert "create" in vars(client.responses)  # replaced by LangSmith's tracing wrapper
     # ...but not stream: the research agent keeps the SDK's own (unchecked with langsmith 0.15.1)

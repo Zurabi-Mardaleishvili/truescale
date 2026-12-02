@@ -27,7 +27,6 @@ from app.model3d.storage import SupabaseModelFiles
 from app.observability.langsmith import env_secrets, setup_tracing
 from app.observability.trace import TraceSink
 from app.rag.norms import catalog_from_rows
-from app.safety.access_code import require_access_code
 from app.safety.ratelimit import limiter
 from app.tools.browser import shutdown_browser
 
@@ -116,7 +115,7 @@ def health() -> dict[str, bool]:
     return {"ok": True}
 
 
-@app.get("/health/db", dependencies=[Depends(require_access_code)])
+@app.get("/health/db")
 async def health_db(pool: Annotated[Pool, Depends(get_pool)]) -> dict[str, bool]:
     async with pool.connection() as conn:
         cur = await conn.execute("select 1 as one")

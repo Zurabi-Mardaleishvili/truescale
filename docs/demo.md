@@ -22,7 +22,7 @@ Slugs are lower-case letters, digits and dashes, at most 27 characters. A slug n
 
 1. Start the backend **without** `--reload` (see [deployment.md](deployment.md)), then ngrok, and open `https://truescale-flax.vercel.app`.
 2. Run the pre-flight checks ([below](#pre-flight-checks)).
-3. Paste a demo URL, enter the access code, and walk through:
+3. Paste a demo URL and walk through:
    - the live trace (each graph step, searches, costs);
    - the confirm form, with the confidence and where each number came from;
    - the result page: the Fit Box in 3D, the QR code, and AR on a phone. Switch to the 3D model if it's ready.
@@ -106,7 +106,7 @@ cd C:\Users\User\Desktop\Projects\truescale\frontend
 pnpm start
 ```
 
-Open http://localhost:3000, enter the access code and paste a demo URL. In this mode every request is a replay. Any other link gets "This server only replays the recorded demo links right now." (HTTP 503).
+Open http://localhost:3000 and paste a demo URL. In this mode every request is a replay. Any other link gets "This server only replays the recorded demo links right now." (HTTP 503).
 
 - AR on a phone needs the phone to reach the site, so show the AR moment from the backup video.
 - Rehearse once with Wi-Fi off.
@@ -130,7 +130,7 @@ cd C:\Users\User\Desktop\Projects\truescale
 powershell -ExecutionPolicy Bypass -File scripts\preflight.ps1
 ```
 
-It asks for the access code with masked input (`-AccessCode` is a SecureString), sends it only as the `x-access-code` header of `/health/db`, and never prints it. The exit code is the number of failed checks (0 means all passed). Optional parameters: `-Backend`, `-PublicUrl`, `-SiteUrl`, `-TimeoutSec`.
+The exit code is the number of failed checks (0 means all passed). Optional parameters: `-Backend`, `-PublicUrl`, `-SiteUrl`, `-TimeoutSec`.
 
 ## Before the demo
 

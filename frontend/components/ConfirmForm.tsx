@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { AccessCodeField, saveTypedCode } from "@/components/AccessCodeField";
 import { ConfidenceBadge } from "@/components/ConfidenceBadge";
 import { EvidencePanel, ProductPhotos, packedWarnings, sourceOptions } from "@/components/EvidencePanel";
 import { BoxIcon, CylinderIcon, RetryIcon, Spinner, WarningIcon } from "@/components/Icons";
@@ -64,7 +63,6 @@ export function ConfirmForm({ request, busy, error, onConfirm, onRescan }: Props
   const [shape, setShape] = useState<Shape>(request.dims?.shape ?? "box");
   const [values, setValues] = useState(() => prefill(request.dims));
   const [invalid, setInvalid] = useState<DimField[]>([]);
-  const [code, setCode] = useState("");
 
   const fields = SHAPE_FIELDS[shape];
   const foundSomething = request.dims != null && Object.keys(request.dims).some((k) => k !== "shape");
@@ -92,7 +90,6 @@ export function ConfirmForm({ request, busy, error, onConfirm, onRescan }: Props
     }
     setInvalid(bad);
     if (bad.length > 0) return;
-    saveTypedCode(code);
     onConfirm({ shape, dims });
   }
 
@@ -260,8 +257,6 @@ export function ConfirmForm({ request, busy, error, onConfirm, onRescan }: Props
           );
         })}
       </div>
-
-      <AccessCodeField value={code} onChange={setCode} disabled={busy} />
 
       {error && (
         <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">

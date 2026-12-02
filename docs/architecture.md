@@ -28,7 +28,7 @@ sequenceDiagram
     participant DB as Postgres
     participant S as Storage
 
-    B->>API: POST /scans {url} (x-access-code)
+    B->>API: POST /scans {url}
     API->>DB: insert scans row (status running)
     API->>DB: daily budget check + confirmation by URL (parallel)
     API-->>B: {"type":"scan", "scan_id"}
@@ -157,7 +157,7 @@ flowchart LR
 - `ScanService` numbers each event (`seq`) and streams it to the browser at once. It also hands the event to the `TraceSink`, which writes batches from one background task. The stream never waits for the database. A failed batch is logged and dropped.
 - Before a confirm resumes the graph, the API flushes the sink (up to 3 s) and continues numbering after the highest saved `seq`.
 - Event kinds: `node_start`, `tool_call`, `tool_result`, `decision`, `retry`, `warning`, `error`, `node_end`. Summaries are short and user-facing (at most 300 characters); prompts, page text and tracebacks stay in the local log.
-- Model-call events carry `input_tokens`, `output_tokens` and `cost_usd_estimate` in the live stream. `GET /scans/{id}` returns only `seq`, `ts`, `node`, `kind`, `summary` and `duration_ms`, because it needs no access code.
+- Model-call events carry `input_tokens`, `output_tokens` and `cost_usd_estimate` in the live stream. `GET /scans/{id}` returns only `seq`, `ts`, `node`, `kind`, `summary` and `duration_ms`, because anyone with the scan id can read it.
 - Some events come from outside the graph: `budget` and `recall` notes before it runs, `human_confirm`'s "Waiting for you…" line, `model3d` progress from the 3D job, and `backend` errors written at startup for stale scans.
 
 ## LangSmith (optional)

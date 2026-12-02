@@ -9,7 +9,6 @@ VALID_ENV = {
     "DATABASE_URL": "postgresql://user:" + SECRET + "@host:5432/postgres",
     "SUPABASE_URL": "https://example.supabase.co",
     "SUPABASE_SECRET_KEY": SECRET,
-    "DEMO_ACCESS_CODE": SECRET,
     "DAILY_BUDGET_USD": "2.5",
 }
 
@@ -23,11 +22,11 @@ def test_loads_valid_env_with_defaults():
 
 
 def test_missing_variables_are_all_named():
-    env = {k: v for k, v in VALID_ENV.items() if k not in {"DATABASE_URL", "DEMO_ACCESS_CODE"}}
+    env = {k: v for k, v in VALID_ENV.items() if k not in {"DATABASE_URL", "SUPABASE_SECRET_KEY"}}
     with pytest.raises(ConfigError) as err:
         load_settings(env)
     assert "DATABASE_URL" in str(err.value)
-    assert "DEMO_ACCESS_CODE" in str(err.value)
+    assert "SUPABASE_SECRET_KEY" in str(err.value)
     assert SECRET not in str(err.value)
 
 

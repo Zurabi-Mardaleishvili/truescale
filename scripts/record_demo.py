@@ -23,7 +23,7 @@ Each URL is a real scan: it costs LLM credits and counts against the daily
 budget. Entries default to rescan: true, so a saved result isn't reused and
 the demo shows the real path. For isurve.ge (blocks after one request), run
 the backend with DEV_FIXTURES=true so the page comes from eval/fixtures/.
-Needs DEMO_ACCESS_CODE and, for the table, DATABASE_URL (values never printed).
+Needs DATABASE_URL for the table (its value is never printed).
 """
 
 import argparse
@@ -222,9 +222,6 @@ async def save_to_db(recordings: list[dict[str, Any]]) -> None:
 
 
 async def main(args: argparse.Namespace) -> int:
-    code = os.environ.get("DEMO_ACCESS_CODE", "").strip()
-    if not code:
-        raise SystemExit("DEMO_ACCESS_CODE is missing: run with uv run --env-file .env.")
     if not args.no_db and not os.environ.get("DATABASE_URL", "").strip():
         raise SystemExit("DATABASE_URL is missing: run with --env-file .env, or pass --no-db.")
     entries = read_entries(yaml.safe_load(URLS_FILE.read_text(encoding="utf-8")))
@@ -236,13 +233,13 @@ async def main(args: argparse.Namespace) -> int:
     if not entries:
         raise SystemExit("demo/urls.yaml has no entries yet.")
 
-    headers = {"x-access-code": code, "ngrok-skip-browser-warning": "true"}
+    headers = {"ngrok-skip-browser-warning": "true"}
     saved: list[dict[str, Any]] = []
     failed: list[str] = []
     RECORDINGS_DIR.mkdir(parents=True, exist_ok=True)
     async with (
         httpx.AsyncClient(base_url=args.api, headers=headers) as client,
-        httpx.AsyncClient(follow_redirects=True) as files,  # Supabase Storage: no access code sent there
+        httpx.AsyncClient(follow_redirects=True) as files,  # Supabase Storage
     ):
         for entry in entries:  # one at a time: never a burst of requests to a store
             try:
