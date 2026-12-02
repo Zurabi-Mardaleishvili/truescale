@@ -199,19 +199,26 @@ async def add_scan_usage(conn: Conn, scan_id: str, input_tokens: int, output_tok
     )
 
 
-async def ready_model_for(
+READY_MODEL_CANDIDATES = 10
+
+
+async def ready_models_for(
     conn: Conn, scan_id: str, canonical_url: str, identifiers: Sequence[str]
-) -> DictRow | None:
-    """The newest other scan of the same product (canonical URL or identifier) with a ready 3D model."""
+) -> list[DictRow]:
+    """Other scans of the same product (canonical URL or identifier) with a ready 3D model, newest first.
+
+    Several, not one: a scan that reused a model keeps no raw file of its own,
+    so the job tries each in turn until one has it (app/model3d/jobs.py).
+    """
     cur = await conn.execute(
         "select s.id as scan_id, s.model_source_image from confirmations c"
         " join scans s on s.id = c.scan_id"
         " where s.model_status = 'ready' and s.id <> %s"
         " and (c.canonical_url = %s or upper(c.identifier) = any(%s))"
-        " order by c.created_at desc limit 1",
-        (scan_id, canonical_url, list(identifiers)),
+        " order by c.created_at desc limit %s",
+        (scan_id, canonical_url, list(identifiers), READY_MODEL_CANDIDATES),
     )
-    return await cur.fetchone()
+    return await cur.fetchall()
 
 
 async def find_cached_scan(conn: Conn, canonical_url: str) -> DictRow | None:

@@ -34,9 +34,9 @@ class ScanStore(Protocol):
     async def confirmation_by_identifier(self, identifiers: Sequence[str]) -> PastConfirmation | None: ...
     # The auto 3D model (app/model3d/jobs.py)
     async def update_model(self, scan_id: str, fields: q.ScanUpdate) -> None: ...
-    async def ready_model_for(
+    async def ready_models_for(
         self, scan_id: str, canonical_url: str, identifiers: Sequence[str]
-    ) -> dict[str, Any] | None: ...
+    ) -> list[dict[str, Any]]: ...
     async def add_scan_usage(self, scan_id: str, usage: CallUsage) -> None: ...
     async def last_trace_seq(self, scan_id: str) -> int: ...
     async def fail_stale_models(self, reason: str, summary: str) -> list[str]: ...
@@ -145,12 +145,12 @@ class PgScanStore:
         async with self._pool.connection() as conn:
             await q.update_scan(conn, scan_id, fields)
 
-    async def ready_model_for(
+    async def ready_models_for(
         self, scan_id: str, canonical_url: str, identifiers: Sequence[str]
-    ) -> dict[str, Any] | None:
+    ) -> list[dict[str, Any]]:
         async with self._pool.connection() as conn:
-            row = await q.ready_model_for(conn, scan_id, canonical_url, identifiers)
-        return dict(row) if row else None
+            rows = await q.ready_models_for(conn, scan_id, canonical_url, identifiers)
+        return [dict(row) for row in rows]
 
     async def add_scan_usage(self, scan_id: str, usage: CallUsage) -> None:
         async with self._pool.connection() as conn:

@@ -68,6 +68,8 @@ class FakeFiles:
     def __init__(self) -> None:
         self.files: dict[str, bytes] = {}
         self.upload_errors: list[Exception] = []
+        self.download_errors: list[Exception] = []
+        self.missing_status = 400  # what Supabase answers for a missing public file
 
     async def upload(self, path: str, data: bytes, on_retry) -> str:
         if self.upload_errors:
@@ -76,8 +78,10 @@ class FakeFiles:
         return f"https://storage.test/models/{path}"
 
     async def download(self, path: str, on_retry) -> bytes:
+        if self.download_errors:
+            raise self.download_errors.pop(0)
         if path not in self.files:
-            raise StorageError("missing", status=404)
+            raise StorageError("missing", status=self.missing_status)
         return self.files[path]
 
 

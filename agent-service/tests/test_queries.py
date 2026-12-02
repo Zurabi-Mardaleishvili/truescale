@@ -12,7 +12,8 @@ from app.db.queries import (
     add_scan_usage,
     fail_stale_models,
     last_trace_seq,
-    ready_model_for,
+    READY_MODEL_CANDIDATES,
+    ready_models_for,
     add_daily_usage,
     _adapt_scan_value,
     _scan_update_query,
@@ -142,13 +143,15 @@ def test_model_columns_are_updatable():
 
 
 def test_ready_model_lookup_matches_url_or_identifier_and_skips_this_scan():
-    conn = RecordingConn(one={"scan_id": "old", "model_source_image": None})
-    row = asyncio.run(ready_model_for(conn, "new", "https://shop.test/p", ["KIVIK-1"]))  # type: ignore[arg-type]
-    assert row["scan_id"] == "old"
+    many = [{"scan_id": "newer", "model_source_image": None}, {"scan_id": "old", "model_source_image": None}]
+    conn = RecordingConn(many=many)
+    rows = asyncio.run(ready_models_for(conn, "new", "https://shop.test/p", ["KIVIK-1"]))  # type: ignore[arg-type]
+    assert [row["scan_id"] for row in rows] == ["newer", "old"]
     ((query, params),) = conn.calls
     assert "s.model_status = 'ready'" in query and "s.id <> %s" in query
     assert "c.canonical_url = %s or upper(c.identifier) = any(%s)" in query
-    assert params == ("new", "https://shop.test/p", ["KIVIK-1"])
+    assert "order by c.created_at desc limit %s" in query
+    assert params == ("new", "https://shop.test/p", ["KIVIK-1"], READY_MODEL_CANDIDATES)
 
 
 def test_scan_usage_is_added_not_overwritten():

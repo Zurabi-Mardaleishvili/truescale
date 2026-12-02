@@ -10,8 +10,10 @@ result page knows to poll; the job itself runs in an asyncio task. At most
 
 Each product is generated once: before generating, a job looks for another
 scan of the same canonical URL or product identifier with a ready model, and
-scales that one's raw (unscaled) model to its own confirmed size. The lookup
-runs once a job has its slot, so two queued scans of one product share it.
+scales that one's raw (unscaled) model to its own confirmed size. Only the
+scan that generated a model keeps its raw file, so the earlier scans are tried
+newest first until one has it; if none does, a new model is generated. The
+lookup runs once a job has its slot, so two queued scans of one product share it.
 
 Progress goes to the scan's trace as `model3d` events. Jobs left queued or
 generating by a stopped backend are failed at startup (fail_stale_models).
@@ -44,6 +46,8 @@ log = logging.getLogger(__name__)
 
 NODE = "model3d"
 MAX_WAITING = 4  # jobs queued behind the running ones; more than that fail at once
+# Supabase Storage answers a missing public file with 400 (checked 2026-12-02), some versions with 404.
+MISSING_FILE_STATUSES = (400, 404)
 
 NO_PHOTO = "no product photo large enough for a 3D model"
 QUEUE_FULL = "too many 3D models in progress, try again later"
@@ -164,14 +168,8 @@ class ModelJobs:
 
     async def _build(self, job: ModelJob, trace: ScanTrace) -> None:
         started = time.perf_counter()
-        reuse = await self.store.ready_model_for(job.scan_id, job.canonical_url, job.identifiers)
-        if reuse is not None:
-            await self._set(job.scan_id, {"model_status": "generating"})
-            self._record(trace, "decision", f"Reusing the 3D model already made for this product (scan {reuse['scan_id']})")
-            raw = await self._download(raw_model_path(reuse["scan_id"]), trace)
-            source_image = reuse.get("model_source_image")
-        else:
-            raw, source_image = await self._generate(job, trace)
+        reused = await self._reuse(job, trace)
+        raw, source_image = reused if reused is not None else await self._generate(job, trace)
         scene, stretch = await asyncio.to_thread(lambda: scale_to_dims(load_model(raw), job.dims))
         if stretch.warn:
             self._record(trace, "warning", f"The model was stretched up to {stretch.max:.0%} to fit the confirmed size")
@@ -185,6 +183,26 @@ class ModelJobs:
             trace, "node_end", f"3D model ready ({len(data) / 1_048_576:.1f} MB), scaled to the confirmed size",
             duration_ms=_ms_since(started),
         )
+
+    async def _reuse(self, job: ModelJob, trace: ScanTrace) -> tuple[bytes, str | None] | None:
+        """The raw model of an earlier scan of this product, or None to generate one.
+
+        Only a scan that generated its model keeps the raw file; one that reused a
+        model doesn't, so the candidates are tried newest first until one has it.
+        """
+        candidates = await self.store.ready_models_for(job.scan_id, job.canonical_url, job.identifiers)
+        for candidate in candidates:
+            raw = await self._download_if_present(raw_model_path(candidate["scan_id"]), trace)
+            if raw is None:
+                continue
+            await self._set(job.scan_id, {"model_status": "generating"})
+            self._record(
+                trace, "decision", f"Reusing the 3D model already made for this product (scan {candidate['scan_id']})"
+            )
+            return raw, candidate.get("model_source_image")
+        if candidates:
+            self._record(trace, "decision", "No saved 3D model of this product to reuse; generating a new one")
+        return None
 
     async def _generate(self, job: ModelJob, trace: ScanTrace) -> tuple[bytes, str]:
         """Choose a photo, generate, optimise and keep the raw model. Returns (raw GLB, photo URL)."""
@@ -245,10 +263,13 @@ class ModelJobs:
             log.warning("3D model upload failed: %s", exc)
             raise ModelFailure(STORAGE_FAILED) from None
 
-    async def _download(self, path: str, trace: ScanTrace) -> bytes:
+    async def _download_if_present(self, path: str, trace: ScanTrace) -> bytes | None:
+        """The file's bytes, or None when Storage has no such file (other failures still fail the job)."""
         try:
             return await self.files.download(path, self._retry_reporter(trace))
         except StorageError as exc:
+            if exc.status in MISSING_FILE_STATUSES:
+                return None
             log.warning("3D model download failed: %s", exc)
             raise ModelFailure(STORAGE_FAILED) from None
 

@@ -281,15 +281,16 @@ class MemoryStore:
         self.model_updates.append((scan_id, dict(fields)))
         self.scans[scan_id].update(fields)
 
-    async def ready_model_for(
+    async def ready_models_for(
         self, scan_id: str, canonical_url: str, identifiers: Sequence[str]
-    ) -> dict[str, Any] | None:
+    ) -> list[dict[str, Any]]:
+        found = []
         for past, other in reversed(list(zip(self.confirmations, self.confirmed_scans, strict=True))):
             scan = self.scans.get(other) or {}
             same = past.canonical_url == canonical_url or (past.identifier or "").upper() in identifiers
             if other != scan_id and same and scan.get("model_status") == "ready":
-                return {"scan_id": other, "model_source_image": scan.get("model_source_image")}
-        return None
+                found.append({"scan_id": other, "model_source_image": scan.get("model_source_image")})
+        return found
 
     async def add_scan_usage(self, scan_id: str, usage: Any) -> None:
         scan = self.scans[scan_id]

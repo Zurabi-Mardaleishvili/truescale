@@ -261,6 +261,65 @@ def test_same_identifier_on_another_url_reuses_the_model():
     assert world.row(ids[1])["model_status"] == "ready"
 
 
+def test_a_third_scan_reuses_the_generated_model_past_a_scan_that_reused_it():
+    # The 2026-12-02 bug: the newest ready scan had reused its model, so it had no raw
+    # file, and every later scan of the product failed with "couldn't be saved".
+    world = World()
+    ids: list[str] = []
+
+    async def body(jobs):
+        for _ in range(3):
+            ids.append(await world.scan())
+            await jobs.enqueue(ids[-1], 0)
+            await jobs.wait_idle()
+
+    run(world, body)
+    first, second, third = ids
+    assert len(world.provider.images) == 1, "each product is generated once"
+    assert f"raw/{second}.glb" not in world.files.files
+    assert [world.row(i)["model_status"] for i in ids] == ["ready", "ready", "ready"]
+    assert world.row(third)["model_source_image"] == MAIN
+    assert ("decision", f"Reusing the 3D model already made for this product (scan {first})") in world.events(third)
+
+
+@pytest.mark.parametrize("status", [400, 404])
+def test_no_raw_file_to_reuse_generates_a_new_model(status):
+    world = World()
+    ids: list[str] = []
+
+    async def body(jobs):
+        ids.append(await world.scan())
+        await jobs.enqueue(ids[0], 0)
+        await jobs.wait_idle()
+        del world.files.files[f"raw/{ids[0]}.glb"]  # a scan from before raw files were kept
+        world.files.missing_status = status
+        ids.append(await world.scan())
+        await jobs.enqueue(ids[1], 0)
+
+    run(world, body)
+    assert len(world.provider.images) == 2
+    assert world.row(ids[1])["model_status"] == "ready"
+    assert f"raw/{ids[1]}.glb" in world.files.files
+    assert ("decision", "No saved 3D model of this product to reuse; generating a new one") in world.events(ids[1])
+
+
+def test_reuse_download_failing_for_another_reason_fails_the_job():
+    world = World()
+    ids: list[str] = []
+
+    async def body(jobs):
+        ids.append(await world.scan())
+        await jobs.enqueue(ids[0], 0)
+        await jobs.wait_idle()
+        world.files.download_errors = [StorageError("down", status=500)]  # after its retries
+        ids.append(await world.scan())
+        await jobs.enqueue(ids[1], 0)
+
+    run(world, body)
+    assert len(world.provider.images) == 1, "a storage outage doesn't spend GPU quota"
+    assert (world.row(ids[1])["model_status"], world.row(ids[1])["model_error"]) == ("failed", mj.STORAGE_FAILED)
+
+
 def test_two_queued_scans_of_one_product_generate_once():
     world = World()
     ids: list[str] = []
