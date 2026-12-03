@@ -23,9 +23,9 @@ flowchart LR
     subgraph vercel[Vercel]
         fe[Next.js frontend<br/>truescale-flax.vercel.app]
     end
-    subgraph laptop["Developer's machine"]
-        ngrok[ngrok agent]
-        be[FastAPI + LangGraph backend<br/>127.0.0.1:8765]
+    subgraph aws["AWS EC2, Singapore (Docker)"]
+        caddy[Caddy<br/>HTTPS, ports 80 and 443]
+        be[FastAPI + LangGraph backend<br/>port 8765, Docker network only]
         chromium[Headless Chromium<br/>Playwright]
     end
     subgraph supabase[Supabase, Singapore]
@@ -38,8 +38,8 @@ flowchart LR
     stores[Online stores]
 
     user --> fe
-    user -- "API calls (lib/api.ts)" --> ngrokdomain[quotation-labrador-scolding.ngrok-free.dev]
-    ngrokdomain --> ngrok --> be
+    user -- "API calls over https (lib/api.ts)<br/>56-228-100-236.sslip.io" --> caddy
+    caddy --> be
     user -- "GLB files" --> storage
     be --> pg
     be --> storage
@@ -52,11 +52,13 @@ flowchart LR
 ```
 
 - The **frontend** is a static-first Next.js app on Vercel. The browser calls the backend directly, through `frontend/lib/api.ts`.
-- The **backend** runs on the developer's machine and listens on `127.0.0.1` only. The public reaches it through an ngrok static domain.
-- **Supabase** holds the database and the GLB files. Phones download the 3D files straight from Supabase Storage, not through the tunnel.
+- The **backend** runs in Docker on one AWS EC2 server in Singapore, next to the database. **Caddy** in front of it provides HTTPS; the backend's port isn't open to the internet. An ngrok tunnel to a backend on the developer's PC remains as a fallback ([docs/deployment.md](docs/deployment.md#fallback-ngrok)).
+- **Supabase** holds the database and the GLB files. Phones download the 3D files straight from Supabase Storage, not through the backend.
 - **OpenAI** provides the two models and web search. **Hugging Face** runs the image-to-3D model. **LangSmith** is used only when tracing is switched on.
 
 See [docs/architecture.md](docs/architecture.md) for the full picture.
+
+**Production:** the site is `https://truescale-flax.vercel.app` and the backend is `https://56-228-100-236.sslip.io` ([docs/deployment.md](docs/deployment.md)).
 
 ## Tech stack
 
@@ -67,7 +69,7 @@ See [docs/architecture.md](docs/architecture.md) for the full picture.
 | 3D | TRELLIS.2 on a Hugging Face Space (ZeroGPU) through `gradio_client` |
 | Frontend | Next.js 16.4 (App Router, `cacheComponents`), React 19, Tailwind CSS 4, `@google/model-viewer`, `qrcode.react`, vitest; managed with pnpm |
 | Data | Supabase Postgres and Supabase Storage (region ap-southeast-1) |
-| Hosting | Vercel (frontend), developer's machine + ngrok static domain (backend) |
+| Hosting | Vercel (frontend); AWS EC2 `t3.small` in Singapore with Docker Compose and Caddy (backend); ngrok static domain to a local backend as a fallback |
 
 ## Quick start (Windows PowerShell)
 
@@ -125,7 +127,7 @@ docs/                 documentation (private notes in docs/ are gitignored)
 | [docs/evaluation.md](docs/evaluation.md) | The evaluation set and how to run it |
 | [docs/scripts.md](docs/scripts.md) | Every script, and which ones cost money |
 | [docs/testing.md](docs/testing.md) | pytest and vitest, fakes, live checks |
-| [docs/deployment.md](docs/deployment.md) | Vercel, the local backend behind ngrok, Supabase from zero |
+| [docs/deployment.md](docs/deployment.md) | The backend on AWS (EC2, Docker, Caddy): setup, deploys, costs; Vercel; Supabase from zero; local development; the ngrok fallback |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | Known problems and fixes |
 | [docs/glossary.md](docs/glossary.md) | Project terms |
 

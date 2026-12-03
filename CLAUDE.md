@@ -9,37 +9,50 @@ Solo project for the AI Agents Builder Program (HIGGS × KIU). **Demo Day: Novem
 Source of truth: `docs/plan.md` (technical plan v4.1). Read the relevant section before starting a task.
 
 ## Architecture
-- **Backend:** FastAPI + LangGraph in `agent-service/` (Python 3.12, managed with uv), listening on `127.0.0.1:8765` only.
+- **Backend:** FastAPI + LangGraph in `agent-service/` (Python 3.12, managed with uv). Locally it listens on `127.0.0.1:8765` only.
   - Graph: fetch_page → parse_structured → (research_agent ⇄ verifier, max 2 rounds) → human_confirm (interrupt) → build_fitbox → publish.
   - Checkpointer: `AsyncPostgresSaver` on one shared psycopg async pool (Supabase session pooler).
   - Layout follows plan §8: `app/api`, `app/graph`, `app/tools`, `app/verify`, `app/rag`, `app/geometry`, `app/llm`, `app/budget`, `app/db`, `app/safety`, `tests/`.
+  - **Production:** AWS EC2 `t3.small`, Ubuntu 24.04, Singapore (ap-southeast-1), Elastic IP `56.228.100.236`, paid from AWS credits (about $25 a month).
+  - `docker compose up -d --build` in `~/truescale` runs two containers from `compose.yaml`: `backend` (`agent-service/Dockerfile`, uvicorn on port 8765, exposed only inside Docker) and `caddy` (`caddy:2`, ports 80 and 443, automatic Let's Encrypt certificate, `flush_interval -1` so the NDJSON trace streams).
+  - The image installs from `uv.lock` (`uv sync --frozen --no-dev --no-install-project`; there is no `requirements.txt`). Its Playwright base image version must equal `playwright` in `uv.lock`.
+  - Production secrets: `~/truescale/agent-service/.env` on the server (chmod 600, copied with scp, never committed). Its `ALLOWED_ORIGINS` is `https://truescale-flax.vercel.app`.
+  - Full guide: `docs/deployment.md`.
 - **Frontend:** Next.js 16.4 (App Router, `cacheComponents`), React 19, Tailwind 4, pnpm, in `frontend/`. Deployed on Vercel: `truescale-flax.vercel.app`.
 - **Database and storage:** Supabase, region Singapore (ap-southeast-1): Postgres, pgvector, Storage (`fitboxes` and `models` buckets).
   - The database is far away: keep writes per node few and write trace events in the background so the stream never waits.
   - Schema lives in `agent-service/sql/schema.sql` (plain SQL, run by hand in the Supabase SQL editor).
-- **Public access:** ngrok static domain `quotation-labrador-scolding.ngrok-free.dev` → `127.0.0.1:8765`.
+- **Public access:** `https://56-228-100-236.sslip.io` (sslip.io maps the name to the Elastic IP) → Caddy on EC2 → `backend:8765`.
+  - Security group: SSH 22 from my IP only; HTTP 80 and HTTPS 443 from anywhere. Port 8765 is never published.
+  - Vercel's `NEXT_PUBLIC_API_URL` = `https://56-228-100-236.sslip.io` (type Config, Production and Preview). A change needs a redeploy.
+  - Rate limits key on the last `X-Forwarded-For` entry, which Caddy sets (`app/safety/ratelimit.py`).
+  - **Fallback only:** ngrok static domain `quotation-labrador-scolding.ngrok-free.dev` → local `127.0.0.1:8765`. To switch, set `NEXT_PUBLIC_API_URL` to it, redeploy, run the local backend and ngrok.
   - Local frontend talks to `http://127.0.0.1:8765` directly (use `127.0.0.1`, not `localhost`).
-  - 3D files are served from Supabase Storage, not through the tunnel.
+  - 3D files are served from Supabase Storage, not through the backend.
 
-## Commands (Windows PowerShell; never write bash)
+## Commands (Windows PowerShell on the PC; never write bash, except the server block below)
 ```powershell
 # Backend (development, auto-reload)
 cd C:\Users\User\Desktop\Projects\truescale\agent-service
 uv run --env-file .env uvicorn app.main:app --host 127.0.0.1 --port 8765 --loop asyncio:SelectorEventLoop --reload
 
-# Backend (Demo Day and rehearsals: no --reload)
+# Backend (local rehearsals, recording demos, the ngrok fallback: no --reload)
 uv run --env-file .env uvicorn app.main:app --host 127.0.0.1 --port 8765 --loop asyncio:SelectorEventLoop
 
 # Frontend
 cd C:\Users\User\Desktop\Projects\truescale\frontend
 pnpm dev
 
-# Tunnel (only for Vercel or phone testing; stop it when done)
+# Tunnel: FALLBACK ONLY, when the AWS backend can't be used (stop it when done)
 ngrok http --url=quotation-labrador-scolding.ngrok-free.dev 127.0.0.1:8765
 
-# Health checks (both should print {"ok":true})
-curl.exe -m 5 http://127.0.0.1:8765/health
-curl.exe -m 10 -H "ngrok-skip-browser-warning: true" https://quotation-labrador-scolding.ngrok-free.dev/health
+# Health checks (each should print {"ok":true})
+curl.exe -m 5 http://127.0.0.1:8765/health                       # local backend
+curl.exe -m 10 https://56-228-100-236.sslip.io/health            # production (AWS)
+curl.exe -m 10 -H "ngrok-skip-browser-warning: true" https://quotation-labrador-scolding.ngrok-free.dev/health   # fallback only
+
+# Connect to the production server (from the PC)
+ssh -i $HOME\.ssh\truescale.pem ubuntu@56.228.100.236
 
 # Tests (from agent-service/)
 uv run pytest
@@ -49,8 +62,20 @@ uv add <package>            # backend, from agent-service/
 uv add --dev <package>      # backend dev-only (e.g. pytest)
 pnpm add <package>          # frontend, from frontend/
 ```
-Always pass `--loop asyncio:SelectorEventLoop`: async psycopg can't run on Windows' default Proactor loop.
-Use `curl.exe`, not `curl` (a PowerShell alias). Restart the backend after any `.env` change; `--reload` only watches code.
+
+### Production (AWS): bash, run ON THE SERVER after ssh, in ~/truescale
+The only bash in this project. Everything above runs in PowerShell on the PC.
+```bash
+docker compose ps                                  # what's running
+docker compose logs -f backend                     # backend logs (caddy: docker compose logs -f caddy)
+git pull && docker compose up -d --build           # deploy new code
+docker compose up -d --force-recreate backend      # apply a .env change (a plain restart doesn't reload .env)
+```
+Copy a new `.env` from the PC (PowerShell): `scp -i $HOME\.ssh\truescale.pem C:\Users\User\Desktop\Projects\truescale\agent-service\.env ubuntu@56.228.100.236:~/truescale/agent-service/.env`, then `chmod 600` it on the server and recreate the backend.
+Don't deploy during a demo: a rebuild restarts the backend and kills running scans and 3D jobs.
+
+Always pass `--loop asyncio:SelectorEventLoop` locally: async psycopg can't run on Windows' default Proactor loop. The Docker image runs on Linux and doesn't need it.
+Use `curl.exe`, not `curl` (a PowerShell alias). Restart the backend after any `.env` change; `--reload` only watches code. On AWS, use `--force-recreate` (above).
 
 ## Rules
 - **Models (overrides plan §3.6, since December 2, 2026):** the app's runtime models are OpenAI's `gpt-6-luna` and `gpt-6.1-sol`. Never put any other model name in app code.
@@ -71,7 +96,7 @@ Use `curl.exe`, not `curl` (a PowerShell alias). Restart the backend after any `
   - Dimension drawings (method `diagram`, behind `ENABLE_DIAGRAM_READER`): the store's own drawing 0.65, a drawing on another site whose page names the model 0.60; a drawing that prints no unit gets a verifier warning (−0.30).
 - **Next.js 16.4 has breaking changes:** follow `frontend/AGENTS.md` and the bundled docs in `frontend/node_modules/next/dist/docs/`.
   - Components that fetch uncached data go inside `<Suspense>`.
-- **Every backend call from the frontend goes through `frontend/lib/api.ts`** (it adds the ngrok header).
+- **Every backend call from the frontend goes through `frontend/lib/api.ts`** (it adds the ngrok header: harmless to Caddy, and kept so the ngrok fallback is a one-variable switch).
 - **Units:** store dimensions in millimetres; glTF is metres, Y-up. Convert once at export. Always set `ar-scale="fixed"`.
 - **Backend code:** every piece of logic gets pytest tests; keep functions small and typed.
 - **Playwright:** run all Playwright code through `browser_loop.run(...)` in `app/tools/browser.py` (its own Proactor loop in a thread); never call it directly on the server loop.
@@ -96,4 +121,4 @@ Use `curl.exe`, not `curl` (a PowerShell alias). Restart the backend after any `
 - Own fetch tool through `safe_fetch`, with local PDF text extraction and a token cap: the agent could then read any URL, and the verifier would get page text to check quotes against.
 
 ## Current stage
-November 20: building the thin end-to-end slice (plan §9 and §11 "Then, in order", steps 1–3); repository cleanup and task 0 (event-loop check) still open.
+December 3, 2026: the production backend moved from the PC behind ngrok to AWS (EC2 + Docker Compose + Caddy, live and verified at `https://56-228-100-236.sslip.io`). ngrok is kept as a fallback. Local development is unchanged. `docs/plan.md` still describes the laptop + ngrok setup; `docs/deployment.md` is the source for hosting.

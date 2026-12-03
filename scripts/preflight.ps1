@@ -3,26 +3,35 @@
 Demo Day morning checks (docs/plan.md section 10): one PASS or FAIL line per check.
 
 .DESCRIPTION
-Checks the backend, the database through the backend, the ngrok tunnel, the Vercel
-site, the demo GLBs in Supabase Storage, the replay recordings, the offline GLBs in
-frontend/public/demo, and that the running backend was started without --reload.
+Checks the public backend (production on AWS by default), the database through a
+backend, the Vercel site, the demo GLBs in Supabase Storage, the replay recordings, the
+offline GLBs in frontend/public/demo and, when a local backend is running, its /health and
+that it was started without --reload.
+
+The local-backend checks print SKIP when nothing listens on the -Backend port (production
+runs on AWS, not on this PC). The database check then goes through -PublicUrl instead.
+A SKIP is not a failure.
 
 The script prints no response bodies and no command lines. The exit code is the number of failed checks (0: all passed).
 
 .EXAMPLE
 cd C:\Users\User\Desktop\Projects\truescale
 powershell -ExecutionPolicy Bypass -File scripts\preflight.ps1
+
+.EXAMPLE
+# The ngrok fallback (local backend + ngrok running):
+powershell -ExecutionPolicy Bypass -File scripts\preflight.ps1 -PublicUrl https://quotation-labrador-scolding.ngrok-free.dev
 #>
 [CmdletBinding()]
 param(
     [string]$Backend = "http://127.0.0.1:8765",
-    [string]$PublicUrl = "https://quotation-labrador-scolding.ngrok-free.dev",
+    [string]$PublicUrl = "https://56-228-100-236.sslip.io",
     [string]$SiteUrl = "https://truescale-flax.vercel.app",
     [int]$TimeoutSec = 10
 )
 
 $ErrorActionPreference = "Stop"
-# Windows PowerShell 5.1 may not offer TLS 1.2 by default; Supabase, Vercel and ngrok need it.
+# Windows PowerShell 5.1 may not offer TLS 1.2 by default; Supabase, Vercel and the public backend need it.
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
 $Root = Split-Path -Parent $PSScriptRoot
@@ -30,6 +39,7 @@ $UrlsFile = Join-Path $Root "demo\urls.yaml"
 $RecordingsDir = Join-Path $Root "demo\recordings"
 $GlbDir = Join-Path $Root "frontend\public\demo"
 $script:Failures = 0
+$script:Skipped = 0
 
 function Write-Check([string]$Name, [bool]$Ok, [string]$Detail = "") {
     # One line per check, written at once, so it stays one line when the output is captured too.
@@ -37,6 +47,12 @@ function Write-Check([string]$Name, [bool]$Ok, [string]$Detail = "") {
     $line = "{0}  {1}" -f $(if ($Ok) { "PASS" } else { "FAIL" }), $Name
     if ($Detail) { $line += " - $Detail" }
     Write-Host $line -ForegroundColor $(if ($Ok) { "Green" } else { "Red" })
+}
+
+function Write-Skip([string]$Name, [string]$Detail) {
+    # A check that doesn't apply here; it doesn't count as a failure.
+    $script:Skipped++
+    Write-Host ("SKIP  {0} - {1}" -f $Name, $Detail) -ForegroundColor Yellow
 }
 
 function Get-ErrorText($ErrorRecord) {
@@ -80,37 +96,66 @@ function Read-Recording([string]$Slug) {
 }
 
 $port = ([Uri]$Backend).Port
+# The ngrok header is harmless to Caddy and needed when -PublicUrl is the ngrok fallback.
+$publicHeaders = @{ "ngrok-skip-browser-warning" = "true" }
 
-# --- 1. backend /health ----------------------------------------------------------------------
-try {
-    $r = Invoke-Check "$Backend/health"
-    $ok = ($r.Content | ConvertFrom-Json).ok -eq $true
-    Write-Check "backend /health ($Backend)" $ok ($(if ($ok) { "" } else { "unexpected answer" }))
-} catch {
-    Write-Check "backend /health ($Backend)" $false (Get-ErrorText $_)
+# Is a backend running on this PC? Only a loopback -Backend can be checked for a listener.
+$backendHost = ([Uri]$Backend).Host
+$backendIsLocal = $backendHost -in @("127.0.0.1", "localhost", "::1", "[::1]")
+$localUp = $true
+$localSkipReason = ""
+if ($backendIsLocal) {
+    $listening = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($null -eq $listening) {
+        $localUp = $false
+        $localSkipReason = "no local backend on port $port (production runs on AWS)"
+    }
 }
 
-# --- 2. /health/db ------------------------------------------------------------------------------
+# --- 1. local backend /health -------------------------------------------------------------------
+$name = "backend /health ($Backend)"
+if (-not $localUp) {
+    Write-Skip $name $localSkipReason
+} else {
+    try {
+        $r = Invoke-Check "$Backend/health"
+        $ok = ($r.Content | ConvertFrom-Json).ok -eq $true
+        Write-Check $name $ok ($(if ($ok) { "" } else { "unexpected answer" }))
+    } catch {
+        Write-Check $name $false (Get-ErrorText $_)
+    }
+}
+
+# --- 2. /health/db: through the local backend if it runs, else through the public URL ------------
+if ($localUp) {
+    $dbBase = $Backend
+    $dbHeaders = @{}
+} else {
+    $dbBase = $PublicUrl
+    $dbHeaders = $publicHeaders
+}
+$name = "/health/db (Supabase through $dbBase)"
 try {
-    $r = Invoke-Check "$Backend/health/db"
+    $r = Invoke-Check "$dbBase/health/db" $dbHeaders
     $ok = ($r.Content | ConvertFrom-Json).db -eq $true
-    Write-Check "backend /health/db (Supabase through the backend)" $ok ($(if ($ok) { "" } else { "the database check didn't pass" }))
+    Write-Check $name $ok ($(if ($ok) { "" } else { "the database check didn't pass" }))
 } catch {
-    Write-Check "backend /health/db (Supabase through the backend)" $false (Get-ErrorText $_)
+    Write-Check $name $false (Get-ErrorText $_)
 }
 
-# --- 3. the ngrok tunnel answers with JSON, not ngrok's HTML page -------------------------------
+# --- 3. the public backend answers with JSON (not an HTML error or ngrok page) -------------------
+$name = "public /health returns JSON ($PublicUrl)"
 try {
-    $r = Invoke-Check "$PublicUrl/health" @{ "ngrok-skip-browser-warning" = "true" }
+    $r = Invoke-Check "$PublicUrl/health" $publicHeaders
     $type = [string]$r.Headers["Content-Type"]
     if ($type -notlike "application/json*") {
-        Write-Check "ngrok public /health returns JSON" $false ("Content-Type is '{0}'" -f $type)
+        Write-Check $name $false ("Content-Type is '{0}'" -f $type)
     } else {
         $ok = ($r.Content | ConvertFrom-Json).ok -eq $true
-        Write-Check "ngrok public /health returns JSON" $ok ($(if ($ok) { "" } else { "unexpected answer" }))
+        Write-Check $name $ok ($(if ($ok) { "" } else { "unexpected answer" }))
     }
 } catch {
-    Write-Check "ngrok public /health returns JSON" $false (Get-ErrorText $_)
+    Write-Check $name $false (Get-ErrorText $_)
 }
 
 # --- 4. the Vercel site -------------------------------------------------------------------------
@@ -204,9 +249,14 @@ if ($urlsError) {
 # The command lines of the listener and its parents (uv, the shell) are searched; none is printed.
 $name = "backend started without --reload (port $port)"
 try {
-    $listener = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($null -eq $listener) {
-        Write-Check $name $false "nothing is listening on port $port"
+    $listener = $null
+    if ($backendIsLocal) {
+        $listener = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
+    }
+    if (-not $backendIsLocal) {
+        Write-Skip $name "-Backend isn't on this PC"
+    } elseif ($null -eq $listener) {
+        Write-Skip $name "no local backend on port $port (production runs on AWS, without --reload)"
     } else {
         $reload = $false
         $seen = 0
@@ -234,9 +284,10 @@ try {
 }
 
 Write-Host ""
+$skipNote = if ($script:Skipped) { " ({0} skipped)" -f $script:Skipped } else { "" }
 if ($script:Failures -eq 0) {
-    Write-Host "All checks passed." -ForegroundColor Green
+    Write-Host ("All checks passed{0}." -f $skipNote) -ForegroundColor Green
 } else {
-    Write-Host ("{0} check(s) failed." -f $script:Failures) -ForegroundColor Red
+    Write-Host ("{0} check(s) failed{1}." -f $script:Failures, $skipNote) -ForegroundColor Red
 }
 exit $script:Failures

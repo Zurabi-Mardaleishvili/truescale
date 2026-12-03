@@ -326,7 +326,7 @@ def test_scans_are_rate_limited_per_forwarded_address(api):
 
 
 def test_spoofed_forwarded_for_cannot_dodge_the_limit(api):
-    # The client writes its own X-Forwarded-For; ngrok appends the real address last.
+    # The client writes its own X-Forwarded-For; the proxy (Caddy, or ngrok in the fallback) puts the real address last.
     statuses = [
         api.scan(headers={**HEADERS, "x-forwarded-for": f"10.9.8.{i}, 203.0.113.7"}).status_code
         for i in range(11)

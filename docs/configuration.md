@@ -2,7 +2,9 @@
 
 The backend reads its settings from environment variables when it starts (`agent-service/app/config.py`). In development they come from `agent-service/.env`, loaded with `uv run --env-file .env ...`. `agent-service/.env.example` lists every variable name and an example value; copy it to `.env` and fill it in.
 
-- **Restart the backend after any `.env` change.** `--reload` watches code only.
+In production (AWS) they come from `~/truescale/agent-service/.env` **on the server**: a copy of the local file sent with `scp`, locked with `chmod 600`, and loaded by Docker Compose (`env_file` in `compose.yaml`). On the server these lines must read `ALLOWED_ORIGINS=https://truescale-flax.vercel.app`, `DEV_FIXTURES=false` and `DEMO_REPLAY_ONLY=false` ([deployment.md](deployment.md#step-5-code-secrets-start)).
+
+- **Restart the backend after any `.env` change.** `--reload` watches code only. On the server, run `docker compose up -d --force-recreate backend`: a plain `docker compose restart` doesn't reload `.env`.
 - If a required variable is missing, or a value is invalid, the backend refuses to start. The error names the variable and the problem, never its value.
 - Never print, copy or commit `.env` values. `.env` and `.env.*` are gitignored, except `.env.example`.
 
@@ -26,11 +28,11 @@ For example, `ENABLE_AUTO_3D` is off when the variable is missing (config.py def
 | `SUPABASE_URL` | **yes** | — | empty | The project URL, e.g. `https://<project-id>.supabase.co`. Used to upload to and build public URLs for Storage. |
 | `SUPABASE_SECRET_KEY` | **yes** · secret | — | empty | Supabase secret (service-role) key, sent only to Storage for uploads. |
 | `DAILY_BUDGET_USD` | **yes** | — | empty | Estimated AI spend allowed per UTC day. A number ≥ 0; `0` turns every AI step off. See [cost-and-safety.md](cost-and-safety.md). |
-| `ALLOWED_ORIGINS` | no | `http://localhost:3000` | `http://localhost:3000` | Comma-separated CORS origins. Must list at least one. Add `https://truescale-flax.vercel.app` for the deployed site. |
+| `ALLOWED_ORIGINS` | no | `http://localhost:3000` | `http://localhost:3000` | Comma-separated CORS origins. Must list at least one. On the AWS server it is exactly `https://truescale-flax.vercel.app` (no slash at the end). Locally keep `http://localhost:3000`, and add the Vercel domain only for the ngrok fallback. |
 | `MAX_SCAN_USD` | no | `0.10` | `0.10` | Estimated AI spend allowed per scan (cache reads and writes and web searches included). A number ≥ 0. |
-| `ENABLE_BROWSER` | no | `true` | `true` | Headless Chromium for 401/403 pages, JavaScript pages and the agent's `render_page`. Needs `uv run playwright install chromium`. Off in `DEV_FIXTURES` mode. |
+| `ENABLE_BROWSER` | no | `true` | `true` | Headless Chromium for 401/403 pages, JavaScript pages and the agent's `render_page`. Locally it needs `uv run playwright install chromium`; the Docker image ships Chromium with its Playwright base image. Off in `DEV_FIXTURES` mode. |
 | `ENABLE_LOCAL_EMBEDDINGS` | no | `false` | `true` | Read and validated, but **not used** by any code yet (embeddings are a future feature). |
-| `DEV_FIXTURES` | no | `false` | `false` | Development only: store pages are served from `eval/fixtures/` instead of the network, and the browser is off. A URL without a fixture is never fetched; the scan falls back to manual entry. |
+| `DEV_FIXTURES` | no | `false` | `false` | Development only: store pages are served from `eval/fixtures/` instead of the network, and the browser is off. A URL without a fixture is never fetched; the scan falls back to manual entry. Must be `false` on the AWS server: `eval/` isn't in the Docker image. |
 | `LANGSMITH_TRACING` | no | `false` | `false` | Trace model calls and graph runs to LangSmith. When on, `LANGSMITH_API_KEY` is required. |
 | `LANGSMITH_API_KEY` | only with tracing · secret | — | empty | LangSmith API key. Read by the LangSmith library. |
 | `LANGSMITH_PROJECT` | no | — (not read by `config.py`; LangSmith picks its own default) | `truescale` | The LangSmith project. Read by the LangSmith library, not by `config.py`. |
@@ -46,14 +48,14 @@ Accepted spellings for true/false: `true`, `1`, `yes`, `on` and `false`, `0`, `n
 
 ### Rules checked at startup
 
-- All six required variables are present and non-empty.
+- All five required variables are present and non-empty.
 - `DAILY_BUDGET_USD` and `MAX_SCAN_USD` are numbers and not negative.
 - `MODEL3D_TIMEOUT_S` and `MODEL3D_MAX_JOBS` are whole numbers of at least 1.
 - `ALLOWED_ORIGINS` lists at least one origin.
 - `LANGSMITH_TRACING=true` needs `LANGSMITH_API_KEY`.
 - `ENABLE_AUTO_3D=true` needs `HF_TOKEN`.
 
-`DEMO_REPLAY_ONLY=true` still needs the six required variables to be set, because they are checked before anything else, even though it never connects to those services. Any non-empty placeholder satisfies the check.
+`DEMO_REPLAY_ONLY=true` still needs the five required variables to be set, because they are checked before anything else, even though it never connects to those services. Any non-empty placeholder satisfies the check.
 
 ## Frontend variables
 
@@ -61,7 +63,7 @@ These are build-time variables: Next.js inlines them into the JavaScript sent to
 
 | Variable | Default | What it does |
 |---|---|---|
-| `NEXT_PUBLIC_API_URL` | `http://127.0.0.1:8765` | Backend base URL. On Vercel: `https://quotation-labrador-scolding.ngrok-free.dev`. |
+| `NEXT_PUBLIC_API_URL` | `http://127.0.0.1:8765` | Backend base URL. Locally leave it unset (the default). On Vercel: `https://56-228-100-236.sslip.io`, type **Config** (a `NEXT_PUBLIC_` variable can't be a Secret), for Production and Preview. In the ngrok fallback: `https://quotation-labrador-scolding.ngrok-free.dev`. A change needs a redeploy ([deployment.md](deployment.md#frontend-vercel)). |
 | `NEXT_PUBLIC_OFFLINE` | unset | `1` makes replayed scans load their GLBs from `frontend/public/demo/` ([demo.md](demo.md)). |
 
 `OPENAI_API_KEY`, `DATABASE_URL`, `SUPABASE_SECRET_KEY`, `LANGSMITH_API_KEY` and `HF_TOKEN` must **never** go into the frontend or any `NEXT_PUBLIC_*` variable.

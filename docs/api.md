@@ -1,6 +1,6 @@
 # Backend API
 
-The FastAPI backend in `agent-service/`. Locally the base URL is `http://127.0.0.1:8765`; publicly it is `https://quotation-labrador-scolding.ngrok-free.dev`. The frontend calls it only through `frontend/lib/api.ts`.
+The FastAPI backend in `agent-service/`. In production the base URL is `https://56-228-100-236.sslip.io` (Caddy on AWS, [deployment.md](deployment.md)). Locally it is `http://127.0.0.1:8765`. In the ngrok fallback it is `https://quotation-labrador-scolding.ngrok-free.dev`. The frontend calls it only through `frontend/lib/api.ts`.
 
 | Method | Path | Rate limit (per client) | Returns |
 |---|---|---|---|
@@ -15,30 +15,32 @@ The FastAPI backend in `agent-service/`. Locally the base URL is `http://127.0.0
 | Header | Direction | Meaning |
 |---|---|---|
 | `x-demo-replay` | request | `1`, `true`, `on` or `yes` turns on replay mode for this request ([demo.md](demo.md)). |
-| `ngrok-skip-browser-warning` | request | Any value. Without it, ngrok's free plan may answer a browser with its HTML warning page instead of the backend's JSON. `lib/api.ts` always sends `true`. The backend itself ignores it. |
+| `ngrok-skip-browser-warning` | request | Any value. Only matters in the ngrok fallback: without it, ngrok's free plan may answer a browser with its HTML warning page instead of the backend's JSON. `lib/api.ts` always sends `true`, so switching to the fallback needs no code change. Caddy passes it through and the backend ignores it. |
 | `Content-Type: application/json` | request | For the two POST bodies. |
-| `X-Forwarded-For` | request (set by ngrok) | The rate-limit key is its **last** address, the one ngrok appended, so a spoofed header can't dodge the limit. Without it (local development), the key is the socket address. |
+| `X-Forwarded-For` | request (set by Caddy; by ngrok in the fallback) | The rate-limit key is its **last** address. Caddy trusts no proxies, so it ignores any value the client sent and sets the client's address; ngrok appends it after the client's own entries. Either way a spoofed header can't dodge the limit. Without it (local development), the key is the socket address. |
 | `Content-Type: application/x-ndjson` | response | The two POST streams. Also `Cache-Control: no-cache` and `X-Accel-Buffering: no`, so nothing buffers the stream. |
 
 CORS allows the origins in `ALLOWED_ORIGINS`, with all methods and headers.
 
 ## GET /health
 
-No database access. Use it to check that the process and the tunnel are up.
+No database access. Use it to check that the process and the proxy in front of it are up. In PowerShell:
 
 ```powershell
-curl.exe -m 5 http://127.0.0.1:8765/health
-curl.exe -m 10 -H "ngrok-skip-browser-warning: true" https://quotation-labrador-scolding.ngrok-free.dev/health
+curl.exe -m 10 https://56-228-100-236.sslip.io/health      # production (AWS)
+curl.exe -m 5 http://127.0.0.1:8765/health                 # local backend
+curl.exe -m 10 -H "ngrok-skip-browser-warning: true" https://quotation-labrador-scolding.ngrok-free.dev/health   # ngrok fallback
 ```
 
-Both print `{"ok":true}`.
+Each prints `{"ok":true}`.
 
 ## GET /health/db
 
 Runs `select 1` on the database pool and returns `{"db": true}`:
 
 ```powershell
-curl.exe -m 10 http://127.0.0.1:8765/health/db
+curl.exe -m 10 https://56-228-100-236.sslip.io/health/db   # production (AWS)
+curl.exe -m 10 http://127.0.0.1:8765/health/db             # local backend
 ```
 
 Don't use it in `DEMO_REPLAY_ONLY` mode: there is no database pool, so the call fails with a server error.
@@ -206,6 +208,8 @@ With `ENABLE_AUTO_3D`, the 3D model is queued just before this line; poll `GET /
 The scan is marked `failed` (with the model usage it had so far). Details go to the backend's log, never to the browser.
 
 ## A full example in PowerShell
+
+Against the local backend. For production, use `https://56-228-100-236.sslip.io` instead of `http://127.0.0.1:8765` (the ngrok header is then harmless).
 
 ```powershell
 $headers = @{ "ngrok-skip-browser-warning" = "true" }

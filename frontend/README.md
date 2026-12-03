@@ -24,8 +24,18 @@ Both are read at **build time** (they are inlined into the browser bundle). Loca
 
 | Variable | Default | What it does |
 |---|---|---|
-| `NEXT_PUBLIC_API_URL` | `http://127.0.0.1:8765` | The backend's base URL. Locally leave it unset or use `http://127.0.0.1:8765` (not `localhost`). On Vercel: `https://quotation-labrador-scolding.ngrok-free.dev`. |
+| `NEXT_PUBLIC_API_URL` | `http://127.0.0.1:8765` | The backend's base URL. See the values below. |
 | `NEXT_PUBLIC_OFFLINE` | unset | `1` builds the offline demo: the result page of a replayed scan loads its GLBs from `/demo/<slug>.glb` instead of Supabase Storage ([../docs/demo.md](../docs/demo.md)). |
+
+`NEXT_PUBLIC_API_URL` values:
+
+| Where | Value |
+|---|---|
+| Local (`pnpm dev`) | Leave it unset, or `http://127.0.0.1:8765` (not `localhost`). |
+| Vercel (production) | `https://56-228-100-236.sslip.io`, the backend on AWS. Type **Config** (a `NEXT_PUBLIC_` variable can't be a Secret), for Production and Preview. |
+| Vercel, ngrok fallback | `https://quotation-labrador-scolding.ngrok-free.dev`, a local backend behind ngrok. |
+
+A change on Vercel needs a redeploy, because the value is built into the bundle ([../docs/deployment.md](../docs/deployment.md#frontend-vercel)).
 
 Anything named `NEXT_PUBLIC_*` is public. Never put `OPENAI_API_KEY`, `DATABASE_URL`, `SUPABASE_SECRET_KEY` or any other backend secret in a frontend variable.
 
@@ -85,7 +95,7 @@ The scan and result pages read their `id` inside `<Suspense>`: the heading is th
 Every request goes through `apiFetch(path, init)`. It:
 
 - prefixes `NEXT_PUBLIC_API_URL`;
-- always sends `ngrok-skip-browser-warning: true`, so ngrok's free plan doesn't answer with its HTML warning page;
+- always sends `ngrok-skip-browser-warning: true`, so ngrok's free plan doesn't answer with its HTML warning page. Production runs behind Caddy, which passes the header through, and the backend ignores it. It stays so that switching to the ngrok fallback is only a change of `NEXT_PUBLIC_API_URL`;
 - sends `x-demo-replay: 1` while replay mode is on.
 
 `errorFrom(response)` turns a failed response into a user-facing message. Don't call `fetch` on the backend anywhere else.

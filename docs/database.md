@@ -123,4 +123,4 @@ Public URLs have this form:
 https://nrofqbibwkpirwrihwyo.supabase.co/storage/v1/object/public/fitboxes/<scan_id>.glb
 ```
 
-Browsers and phones download GLBs straight from Storage, never through the ngrok tunnel. Create both buckets as public in the dashboard before the first scan.
+Browsers and phones download GLBs straight from Storage, never through the backend (Caddy on AWS, or the ngrok tunnel in the fallback). Create both buckets as public in the dashboard before the first scan.

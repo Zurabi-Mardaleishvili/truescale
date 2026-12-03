@@ -7,16 +7,16 @@ This page explains how TrueScale's parts fit together. It covers the components,
 | Component | Where it runs | Role |
 |---|---|---|
 | Frontend | Vercel (`truescale-flax.vercel.app`), or `pnpm dev` on port 3000 | Next.js site. Every backend call goes through `frontend/lib/api.ts`. |
-| Backend | The developer's machine, `127.0.0.1:8765` | FastAPI app (`agent-service/app/main.py`) that runs the scan graph and the 3D model jobs. |
-| ngrok | The developer's machine | Exposes the backend at `https://quotation-labrador-scolding.ngrok-free.dev`. |
-| Headless Chromium | The developer's machine, in the backend process | Renders pages that need JavaScript. Runs on its own event loop in a thread; every connection goes through a guarded proxy. |
+| Backend | AWS EC2 in Singapore, in the `backend` Docker container (port 8765, reachable only inside Docker); locally `127.0.0.1:8765` | FastAPI app (`agent-service/app/main.py`) that runs the scan graph and the 3D model jobs. |
+| Caddy | AWS EC2, in the `caddy` Docker container (ports 80 and 443) | HTTPS for `https://56-228-100-236.sslip.io` with an automatic Let's Encrypt certificate; proxies to the backend with `flush_interval -1` so the trace streams ([deployment.md](deployment.md)). In the fallback, ngrok takes its place for a backend on the developer's PC. |
+| Headless Chromium | In the backend process (shipped with the Docker image's Playwright base; locally installed with `playwright install`) | Renders pages that need JavaScript. Runs on its own event loop in a thread; every connection goes through a guarded proxy. |
 | Supabase Postgres | Supabase, Singapore (ap-southeast-1) | Scans, trace events, confirmations, category norms, daily usage, demo recordings, and LangGraph checkpoints ([database.md](database.md)). |
 | Supabase Storage | Supabase | Public buckets `fitboxes` and `models`. Browsers and phones download GLBs straight from here. |
 | OpenAI | OpenAI | Responses API: `gpt-6-luna`, `gpt-6.1-sol` and the built-in `web_search` tool. |
 | Hugging Face Space | Hugging Face (ZeroGPU) | `microsoft/TRELLIS.2` turns a product photo into a textured 3D model ([3d-models.md](3d-models.md)). |
 | LangSmith | LangSmith (optional) | Traces model calls and graph runs, only when `LANGSMITH_TRACING=true`. |
 
-The database is far away (Singapore), so the backend keeps database round trips per node few, writes trace events from a background task, and writes the checkpoint only when the graph pauses or ends.
+In production the backend runs in the same region as the database. Locally the database is far away (Singapore), so the backend keeps database round trips per node few, writes trace events from a background task, and writes the checkpoint only when the graph pauses or ends.
 
 ## What happens during a scan
 
@@ -156,7 +156,7 @@ flowchart LR
 - Nodes emit events through LangGraph's custom stream (`runtime.stream_writer`). The `@traced` decorator adds `node_start` and `node_end` (with `duration_ms`) around each node, and `error` if it raises.
 - `ScanService` numbers each event (`seq`) and streams it to the browser at once. It also hands the event to the `TraceSink`, which writes batches from one background task. The stream never waits for the database. A failed batch is logged and dropped.
 - Before a confirm resumes the graph, the API flushes the sink (up to 3 s) and continues numbering after the highest saved `seq`.
-- Event kinds: `node_start`, `tool_call`, `tool_result`, `decision`, `retry`, `warning`, `error`, `node_end`. Summaries are short and user-facing (at most 300 characters); prompts, page text and tracebacks stay in the local log.
+- Event kinds: `node_start`, `tool_call`, `tool_result`, `decision`, `retry`, `warning`, `error`, `node_end`. Summaries are short and user-facing (at most 300 characters); prompts, page text and tracebacks stay in the backend's own log (on AWS: `docker compose logs backend`).
 - Model-call events carry `input_tokens`, `output_tokens` and `cost_usd_estimate` in the live stream. `GET /scans/{id}` returns only `seq`, `ts`, `node`, `kind`, `summary` and `duration_ms`, because anyone with the scan id can read it.
 - Some events come from outside the graph: `budget` and `recall` notes before it runs, `human_confirm`'s "Waiting for you…" line, `model3d` progress from the 3D job, and `backend` errors written at startup for stale scans.
 

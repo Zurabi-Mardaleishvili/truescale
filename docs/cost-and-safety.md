@@ -1,6 +1,6 @@
 # Cost and safety
 
-TrueScale runs on the developer's machine, is reachable from the internet through ngrok, fetches any URL a user pastes, and spends money on OpenAI and Hugging Face. This page lists every limit that keeps that safe and cheap.
+TrueScale's backend runs on an AWS server that anyone on the internet can reach through Caddy. It fetches any URL a user pastes, and spends money on AWS, OpenAI and Hugging Face. This page lists every limit that keeps that safe and cheap.
 
 ## Where money is spent
 
@@ -10,8 +10,9 @@ TrueScale runs on the developer's machine, is reachable from the internet throug
 | OpenAI `gpt-6.1-sol` | Research agent; same-product judge; dimension-drawing reader | A research turn with 2 searches cost $0.058 in the demo recording |
 | OpenAI `web_search` | Inside research requests | $10 per 1,000 billed searches, plus the returned content as tokens |
 | Hugging Face ZeroGPU | One automatic 3D model (`ENABLE_AUTO_3D`) | Daily GPU-seconds quota, not money ([3d-models.md](3d-models.md#the-zerogpu-quota)) |
+| AWS (EC2 `t3.small`, Elastic IP, 20 GiB disk) | All the time the instance runs | About $25 a month, paid from AWS Free plan credits, not the card. A stopped instance still costs about $5.65 a month for the IP and disk ([deployment.md](deployment.md#what-it-costs)). |
 
-Prices are in [configuration.md](configuration.md#model-prices). Every model call's cost is **estimated** from its usage and those prices. The estimate feeds the per-scan cap, the daily budget, the trace, the `scans` row and the evaluation reports.
+Model prices are in [configuration.md](configuration.md#model-prices). Every model call's cost is **estimated** from its usage and those prices. The estimate feeds the per-scan cap, the daily budget, the trace, the `scans` row and the evaluation reports.
 
 A scan whose page has structured data or a clear size line costs **nothing**: no model is called.
 
@@ -48,7 +49,7 @@ Without AI, a scan still works on the parsers, recall of earlier confirmations a
 
 ## Rate limits
 
-The backend is public through ngrok and needs no code or login, so what bounds the endpoints that cost money is the rate limits below, the per-scan caps and the daily budget.
+The backend is public (through Caddy on AWS, or ngrok in the fallback) and needs no code or login, so what bounds the endpoints that cost money is the rate limits below, the per-scan caps and the daily budget.
 
 - **Rate limits** (slowapi, per client address, in memory):
 
@@ -58,14 +59,24 @@ The backend is public through ngrok and needs no code or login, so what bounds t
 | `POST /scans/{id}/confirm` | 20 per minute |
 | `GET /scans/{id}` | 60 per minute |
 
-- The client address is the **last** `X-Forwarded-For` entry, the one ngrok appended. A client can't spoof it by sending its own header. Without the header, it's the socket address.
+- The client address is the **last** `X-Forwarded-For` entry. On AWS, Caddy sets it: it trusts no proxies, so it ignores any `X-Forwarded-For` the client sent and writes the client's address. In the ngrok fallback, it's the entry ngrok appended after anything the client wrote. Either way a client can't spoof it by sending its own header. Without the header (local development), it's the socket address.
 - One public IP may be a whole venue behind NAT, so the scan limits are generous.
 - **CORS** allows only `ALLOWED_ORIGINS`.
 - Phones open results from a QR code through `GET /scans/{id}`, which anyone with the scan id can read. It never returns the pasted URL, the product identity, tokens or costs.
 
+## Exposure on AWS
+
+What the internet can reach on the EC2 server ([deployment.md](deployment.md)):
+
+- **Security group:** SSH (22) only from the developer's IP; HTTP (80) and HTTPS (443) from anywhere. Nothing else is open.
+- **Caddy** is the only way in. It answers on 80 (the Let's Encrypt check and a redirect) and 443, with an automatic certificate for `56-228-100-236.sslip.io`.
+- **The backend's port 8765 is not published.** `compose.yaml` only `expose`s it on the Docker network, so only Caddy reaches it.
+- **Secrets** are in `~/truescale/agent-service/.env` on the server, `chmod 600`, copied with `scp` and never committed. `.dockerignore` keeps every `.env` out of the image.
+- **Cloud metadata:** `safe_fetch` and the browser proxy refuse `169.254.169.254` and other metadata addresses, which matters more now that the backend runs on EC2 (see below).
+
 ## Fetching user URLs safely (SSRF)
 
-A pasted URL could point at the developer's own machine or network. Every fetch of a user-supplied URL goes through `safe_fetch` (`app/tools/safe_fetch.py`, `app/safety/ssrf.py`):
+A pasted URL could point at the server's own network or at the cloud's metadata endpoint. Every fetch of a user-supplied URL goes through `safe_fetch` (`app/tools/safe_fetch.py`, `app/safety/ssrf.py`):
 
 - **Only plain http and https**, with a host and no username or password. Anything else is refused before any network access (`POST /scans` answers 400).
 - **Every address is checked.** A guarded network backend under httpx resolves the host itself and refuses it if **any** address is not a normal public address: private, loopback, link-local, multicast, reserved, unspecified, CGNAT, documentation ranges, cloud metadata endpoints (`169.254.169.254` and others), and IPv6 forms that embed a blocked IPv4 address. It then connects to an address it checked, so DNS rebinding can't swap in a private address. TLS is still verified against the original host name.
@@ -101,12 +112,12 @@ Store pages and search results are untrusted data:
 
 ## Secrets
 
-- Secrets live only in `agent-service/.env` (gitignored): `OPENAI_API_KEY`, `DATABASE_URL`, `SUPABASE_SECRET_KEY`, `HF_TOKEN`, `LANGSMITH_API_KEY`. None of them may go into the frontend or a `NEXT_PUBLIC_*` variable.
+- Secrets live only in `agent-service/.env` (gitignored), on the PC and on the server: `OPENAI_API_KEY`, `DATABASE_URL`, `SUPABASE_SECRET_KEY`, `HF_TOKEN`, `LANGSMITH_API_KEY`. None of them may go into the frontend or a `NEXT_PUBLIC_*` variable.
 - Startup errors name the variable, never its value.
 - slowapi is pointed at a config file that doesn't exist, so it never loads `./.env` into its own settings.
 - The Hugging Face token is redacted from 3D error messages; users see only short, fixed reasons.
 - With LangSmith tracing on, the secret `.env` values and common secret patterns are scrubbed from traces before upload.
-- Trace summaries are short and user-facing. Prompts, page text and tracebacks stay in the backend's local log.
+- Trace summaries are short and user-facing. Prompts, page text and tracebacks stay in the backend's own log (on AWS: `docker compose logs backend`, readable only over SSH).
 
 ## Retries
 

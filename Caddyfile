@@ -1,6 +1,6 @@
-# Replace the host name with your Elastic IP, dots changed to dashes, + .sslip.io
-# Example: Elastic IP 13.212.45.67  ->  13-212-45-67.sslip.io
-13-212-45-67.sslip.io {
+# Host name = the Elastic IP (56.228.100.236) with dots changed to dashes, + .sslip.io.
+# If the Elastic IP changes, change it here and in Vercel's NEXT_PUBLIC_API_URL.
+56-228-100-236.sslip.io {
 	reverse_proxy backend:8765 {
 		# Send each line of the live scan trace to the browser at once.
 		flush_interval -1

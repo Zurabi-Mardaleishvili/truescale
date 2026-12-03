@@ -43,7 +43,7 @@ uv run --env-file .env python ..\scripts\seed_norms.py --insert  # upsert into c
 
 - It checks `scripts/norms_draft.yaml` (80 categories).
 - With `--insert`, it inserts or updates every entry by id in one transaction (needs `DATABASE_URL`). Rows the file no longer has are listed, not deleted, because `confirmations.category_id` points at them.
-- **Restart the backend afterwards**: it reads the catalog once at startup.
+- **Restart the backend afterwards**: it reads the catalog once at startup. On AWS, run `docker compose restart backend` on the server ([deployment.md](deployment.md#day-to-day)).
 
 `norms_draft.yaml` explains its own format at the top: sides in mm, `min_mm`/`max_mm` per side, `aspect_rules` as `"a/b": [min, max]`. Its ranges are deliberately generous; they catch unit mistakes, swapped axes and packed sizes.
 
@@ -131,7 +131,7 @@ Options:
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--api <url>` | `http://127.0.0.1:8765` | The backend to use |
+| `--api <url>` | `http://127.0.0.1:8765` | The backend to use (`https://56-228-100-236.sslip.io` for the AWS backend) |
 | `--model-wait <seconds>` | `300` | How long to wait for the 3D model |
 | `--no-db` | off | Skip the `demo_recordings` upsert |
 
@@ -152,4 +152,8 @@ cd C:\Users\User\Desktop\Projects\truescale
 powershell -ExecutionPolicy Bypass -File scripts\preflight.ps1
 ```
 
-Eight PASS/FAIL checks before a demo. The exit code is the number of failures. See [demo.md](demo.md#pre-flight-checks).
+Eight checks before a demo, each PASS, FAIL or SKIP. The exit code is the number of failures (a SKIP isn't one). See [demo.md](demo.md#pre-flight-checks).
+
+- The public checks target the AWS backend by default (`-PublicUrl https://56-228-100-236.sslip.io`).
+- The two local-backend checks (`/health` and "started without `--reload`") print SKIP when nothing listens on port 8765. The `/health/db` check then goes through the public URL.
+- To check the ngrok fallback instead: `-PublicUrl https://quotation-labrador-scolding.ngrok-free.dev`.
